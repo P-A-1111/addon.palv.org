@@ -1,4 +1,16 @@
 {
+  "id": "bitchord-streaming-modules",
+  "name": "BitChord Streaming Modules",
+  "version": "0.2.0",
+  "description": "Credentialless Tidal & Qobuz streaming modules for BitChord",
+  "author": "community",
+  "resources": [
+    "search",
+    "stream"
+  ],
+  "types": [
+    "music"
+  ],
   "category:music": [
     {
       "id": "monochrome-tidal",
