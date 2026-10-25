@@ -1,9 +1,9 @@
 {
   "id": "bsm-ppwh",
-  "name": "palv's Streaming Server",
+  "name": "palv's Credentialless Server",
   "version": "0.5.0",
   "description": "Credentialless FLAC streaming modules for BitChord",
-"author": "palv", "palv",
+"author": "palv, palv",
   "resources": [
     "search",
     "stream"

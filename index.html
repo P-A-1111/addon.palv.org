@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BitChord Streaming Modules</title>
+  <link rel="preconnect" href="REDACTED">
+  <link rel="preconnect" href="REDACTED" crossorigin>
+  <link href="REDACTED/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card-bg: rgba(22, 30, 46, 0.7);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.15);
+      --emerald: #10b981;
+      --emerald-glow: rgba(16, 185, 129, 0.12);
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --code-bg: #070a10;
+      --code-border: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 2.5rem 1.25rem;
+      min-height: 100vh;
+      background-image: 
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(56, 189, 248, 0.12), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(16, 185, 129, 0.06), transparent);
+      background-attachment: fixed;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 2rem;
+    }
+
+    .badge-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      background: var(--card-border);
+      color: var(--text-muted);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .pill-accent {
+      background: var(--accent-glow);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    h1 {
+      font-size: 2.35rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      background: linear-gradient(135deg, #ffffff 40%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.75rem;
+    }
+
+    .subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .subtitle strong {
+      color: #cbd5e1;
+    }
+
+    .intro {
+      font-size: 1.05rem;
+      color: #cbd5e1;
+    }
+
+    .intro a, a {
+      color: var(--accent);
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    a:hover {
+      text-decoration: underline;
+      filter: brightness(1.2);
+    }
+
+    /* Cards / Sections */
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 1.75rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-top: 1.25rem;
+      margin-bottom: 0.6rem;
+      color: #f1f5f9;
+    }
+
+    p {
+      margin-bottom: 1rem;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Warning Banner */
+    .banner-warning {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .banner-warning strong {
+      color: #fbbf24;
+    }
+
+    /* URL Copy Blocks */
+    .url-group {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .url-item {
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      transition: border-color 0.2s ease;
+    }
+
+    .url-item:focus-within, .url-item:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .url-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .url-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+    }
+
+    .url-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.825rem;
+      color: #38bdf8;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .btn-copy {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .btn-copy:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-copy.copied {
+      background: var(--emerald-glow);
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    /* Error Box */
+    .error-card {
+      background: rgba(244, 63, 94, 0.05);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.25rem;
+    }
+
+    .error-card h3 {
+      color: #fda4af;
+      margin-top: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    ul, ol {
+      padding-left: 1.4rem;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+      color: #cbd5e1;
+    }
+
+    li {
+      margin-bottom: 0.4rem;
+    }
+
+    blockquote {
+      background: rgba(0, 0, 0, 0.4);
+      border-left: 3px solid var(--rose);
+      padding: 0.65rem 1rem;
+      border-radius: 0 8px 8px 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #fca5a5;
+      margin: 0.85rem 0;
+    }
+
+    /* Code block */
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+      margin: 0.85rem 0;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+      color: #7dd3fc;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* Steps list */
+    .steps-list {
+      counter-reset: step-counter;
+      list-style: none;
+      padding-left: 0;
+      margin: 1rem 0;
+    }
+
+    .steps-list li {
+      position: relative;
+      padding-left: 2.25rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .steps-list li::before {
+      counter-increment: step-counter;
+      content: counter(step-counter);
+      position: absolute;
+      left: 0;
+      top: 0.15rem;
+      width: 1.4rem;
+      height: 1.4rem;
+      background: var(--accent-glow);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Module spec card */
+    .module-item {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .module-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .module-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 0.6rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .module-title code {
+      font-size: 0.85rem;
+    }
+
+    .module-specs {
+      list-style: none;
+      padding-left: 0;
+      margin-bottom: 0;
+    }
+
+    .module-specs li {
+      margin-bottom: 0.45rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .module-specs strong {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--card-border);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="badge-bar">
+        <span class="pill pill-accent">BitChord Addon</span>
+        <span class="pill">v1.5.2+ Compatible</span>
+        <span class="pill">Lossless FLAC</span>
+      </div>
+      <h1>BitChord Streaming Modules</h1>
+      <div class="subtitle">Modified and archived by <strong>palv</strong> &bull; Original by <strong>palv</strong></div>
+      <p class="intro">Credentialless Tidal and Qobuz streaming modules for <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">BitChord</a> (<code>v1.5.2</code> and newer).</p>
+    </header>
+
+    <!-- Section: How to Add -->
+    <section class="section-card">
+      <h2>⚠️ Important: How to Add in BitChord</h2>
+      
+      <div class="banner-warning">
+        When adding a custom source in <strong>BitChord &gt; Settings &gt; Sources</strong>, you <strong>MUST</strong> use a <strong>raw JSON URL</strong>.
+      </div>
+
+      <h3 style="margin-top: 1.5rem; color: #34d399;">✅ Working URLs (Copy one of these into BitChord):</h3>
+      
+      <div class="url-group">
+        <!-- URL 1 -->
+        <div class="url-item">
+          <div class="url-label">
+            <span>Direct Raw URL (Recommended)</span>
+          </div>
+          <div class="url-box">
+            <span class="url-text" id="url-1">https://raw.githubusercontent.com/palv/bitchord-streaming-modules/main/index.json</span>
+            <button class="btn-copy" onclick="copyText('url-1', this)">Copy</button>
+          </div>
+        </div>
+
+        <!-- URL 2 -->
+        <div class="url-item">
+          <div class="url-label">
+            <span>Alternative (manifest.json format)</span>
+          </div>
+          <div class="url-box">
+            <span class="url-text" id="url-2">https://raw.githubusercontent.com/palv/bitchord-streaming-modules/main/manifest.json</span>
+            <button class="btn-copy" onclick="copyText('url-2', this)">Copy</button>
+          </div>
+        </div>
+
+        <!-- URL 3 -->
+        <div class="url-item">
+          <div class="url-label">
+            <span>CDN Mirror (jsDelivr)</span>
+          </div>
+          <div class="url-box">
+            <span class="url-text" id="url-3">https://cdn.jsdelivr.net/gh/palv/bitchord-streaming-modules@main/index.json</span>
+            <button class="btn-copy" onclick="copyText('url-3', this)">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Why GitHub fails -->
+      <div class="error-card">
+        <h3>❌ Why <code>github.com</code> URLs cause &ldquo;Unrecognised JSON — it holds meta, payload&rdquo;</h3>
+        <p>If you paste standard GitHub browser URLs:</p>
+        <ul>
+          <li><code>https://github.com/palv/bitchord-streaming-modules</code></li>
+          <li><code>https://github.com/palv/bitchord-streaming-modules/blob/main/index.json</code></li>
+          <li><code>https://github.com/palv/bitchord-streaming-modules/blob/main/manifest.json</code></li>
+        </ul>
+        <p>BitChord sends an HTTP request with <code>Accept: application/json</code>. GitHub responds with its internal web-app React SPA state instead of raw file contents:</p>
+        <pre><code>{
+  "meta": { ... },
+  "payload": { ... }
+}</code></pre>
+        <p>BitChord inspects the keys (<code>meta</code>, <code>payload</code>) and rejects it with:</p>
+        <blockquote>Unrecognised JSON — it holds meta, payload (from SourceFormats.kt:193)</blockquote>
+        <p>Using <code>raw.githubusercontent.com</code> returns the actual JSON payload with <code>"category:music"</code> and manifest descriptors, allowing BitChord to correctly identify and load the modules.</p>
+      </div>
+    </section>
+
+    <!-- Section: How BitChord Handles Playlists -->
+    <section class="section-card">
+      <h2>How BitChord Handles Playlists</h2>
+      <p>BitChord does not browse external Tidal/Qobuz playlists natively. Instead, BitChord integrates streaming modules via <strong>track substitution</strong>:</p>
+      <ol class="steps-list">
+        <li>When you play an album, playlist, radio station, or search result from YouTube Music, BitChord's <code>SourceResolver.substituteForYouTube()</code> checks your active sources.</li>
+        <li>If your custom module is ranked above YouTube (default rank 0 vs YouTube rank 3), BitChord calls <code>module.exports.searchTracks()</code> for the track's artist and title.</li>
+        <li><code>TrackMatcher</code> validates whether the candidate is a genuine match.</li>
+        <li>BitChord calls <code>module.exports.getTrackStreamUrl()</code> to retrieve the lossless stream.</li>
+        <li>If the module returns a valid stream, BitChord plays the Tidal/Qobuz stream bit-exact; if unavailable or missing, it seamlessly falls back to YouTube Music.</li>
+      </ol>
+    </section>
+
+    <!-- Section: Included Modules -->
+    <section class="section-card">
+      <h2>Included Modules</h2>
+
+      <div class="module-item">
+        <div class="module-title">
+          1. Tidal FLAC via tracks.monochrome.st <code>bitchord-tidal-REDACTED</code>
+        </div>
+        <ul class="module-specs">
+          <li><strong>Credentialless:</strong> Public read-only Tidal index. No account, no token.</li>
+          <li><strong>Stream:</strong> Direct <code>/track/{id}?quality=LOSSLESS</code> proxy URL, claimed only after a 4-byte <code>fLaC</code> Range-probe check.</li>
+          <li><strong>Timeouts:</strong> 6s search / 6s probe, retried only on fast 5xx — timeouts fail fast so one slow link never becomes a 30s upgrade.</li>
+          <li><strong>Holds:</strong> Studio masters, including niche shoegaze (Pure Hex studio, Porch Light band, Whirr, Glixen, Fleshwater — verified Oct 2026).</li>
+        </ul>
+      </div>
+
+      <div class="module-item">
+        <div class="module-title">
+          2. Internet Archive FLAC <code>archive-REDACTED</code>
+        </div>
+        <ul class="module-specs">
+          <li><strong>Credentialless:</strong> Public <code>advancedsearch.php</code> + <code>metadata/{id}</code> + <code>/download/{id}/{file}</code>. No account, no token.</li>
+          <li><strong>Stream:</strong> Direct <code>REDACTED/download</code> URL, same 4-byte <code>fLaC</code> check. Range probes answer in ~0.4s vs ~3.8s for the Tidal proxy.</li>
+          <li><strong>Search:</strong> One query + parallel fan-out over 4 items (~1.5-4.7s measured). Free-text relevance ranking — fielded queries go to zero on "Artist Title" flat strings.</li>
+          <li><strong>Holds:</strong> Live tapes and bootlegs Tidal never will (Pure Hex 2022-2023 SF lives incl. "02 Still Dark", Slowdive 1993-2023 lives). Studio Porch Light is a Tidal-only miss here — by design the two modules race and cover each other.</li>
+          <li><strong>App fit:</strong> BitChord races every module in the index at once (<code>ModuleSource</code> 8s live / 25s patient budgets, round-robin interleave). Two hosts failing differently beats one host retried: when Tidal hangs past 10s, Archive wins the live budget, and vice versa.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section: Contract Verification -->
+    <section class="section-card">
+      <h2>Contract Verification</h2>
+      <p>Both <code>index.json</code> and <code>manifest.json</code> conform to the BitChord QuickJS and Addon specifications:</p>
+      <pre><code>python3 test_contract.py</code></pre>
+    </section>
+
+    <footer>
+      BitChord Streaming Modules &bull; Fast, lightweight, credentialless streaming.
+    </footer>
+  </div>
+
+  <script>
+    function copyText(elementId, btn) {
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const originalText = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerText = originalText;
+          btn.classList.remove('copied');
+        }, 2000);
+      });
+    }
+  </script>
+  <!-- instant.page for prefetching on hover / touchstart -->
+  <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0RckBh23fHSXRiEDQD5505FbqVqm2bmhXYLu6JsF42ckiTO2e"></script>
+</body>
+</html>
