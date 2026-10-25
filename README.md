@@ -1,5 +1,7 @@
 # BitChord Streaming Modules
 
+Modified and archived by palv | Original by palv
+
 Credentialless Tidal and Qobuz streaming modules for [BitChord](https://github.com/kushagrasinghx/BitChord) (`v1.5.2` and newer).
 
 ---
