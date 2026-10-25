@@ -1,0 +1,16 @@
+{
+  "functions": {
+    "api/index.php": {
+      "runtime": "vercel-php@0.7.3"
+    }
+  },
+  "routes": [
+    { "src": "/privacy", "dest": "/public/privacy.html" },
+    { "src": "/terms", "dest": "/public/terms.html" },
+    { "src": "/dmca", "dest": "/public/dmca.html" },
+    { "src": "/modules/(.*)", "dest": "/modules/$1" },
+    { "src": "/index.json", "dest": "/api/index.php?endpoint=index.json" },
+    { "src": "/([a-f0-9]{64})", "dest": "/api/index.php?token=[REDACTED]" },
+    { "src": "/(.*)", "dest": "/api/index.php" }
+  ]
+}
