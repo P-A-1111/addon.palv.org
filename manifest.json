@@ -1,6 +1,6 @@
 {
-  "id": "bitchord-streaming-modules",
-  "name": "BitChord Streaming Modules",
+  "id": "bsm-ppwh",
+  "name": "palv's Streaming Server",
   "version": "0.5.0",
   "description": "Credentialless FLAC streaming modules for BitChord",
   "author": "community",
@@ -14,9 +14,9 @@
   "category:music": [
     {
       "id": "bitchord-tidal-REDACTED",
-      "name": "Tidal FLAC (tracks.monochrome.st)",
+      "name": "Tidal - FLAC",
       "author": "community",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "code": 4,
       "type": "MODULE",
       "description": "Credentialless Tidal FLAC search and playback via tracks.monochrome.st, with per-host failover, a 4-byte fLaC signature check before any rendition is claimed, and retry on the CDN 520s this upstream returns intermittently. Replaces monochrome-tidal, whose eight hosts are all dead or auth-broken.",
@@ -39,7 +39,7 @@
       "version": "1.0.0",
       "code": 4,
       "type": "MODULE",
-      "description": "Credentialless live/bootleg FLAC via REDACTED advancedsearch + metadata fan-out, with 4-byte fLaC check. Races Tidal so one slow host never defines the upgrade; holds tapers Tidal misses (Pure Hex lives, niche shoegaze).",
+      "description": "Credentialless live/bootleg FLAC via REDACTED advancedsearch + metadata fan-out, with 4-byte Flac check. Races Tidal so one slow host never defines the upgrade; holds tapers Tidal misses (Pure Hex lives, niche shoegaze).",
       "tags": [
         "ARCHIVE",
         "LOSSLESS",
