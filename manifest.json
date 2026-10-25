@@ -3,7 +3,7 @@
   "name": "prodpwh's Streaming Server",
   "version": "0.5.0",
   "description": "Credentialless FLAC streaming modules for BitChord",
-  "author": "community",
+"author": "OreoMuncher45", "prodpwh",
   "resources": [
     "search",
     "stream"
@@ -16,7 +16,7 @@
       "id": "bitchord-tidal-REDACTED",
       "name": "Tidal - FLAC",
       "author": "community",
-      "version": "0.5.0",
+      "version": "1.0.0",
       "code": 4,
       "type": "MODULE",
       "description": "Credentialless Tidal FLAC search and playback via tracks.monochrome.st, with per-host failover, a 4-byte fLaC signature check before any rendition is claimed, and retry on the CDN 520s this upstream returns intermittently. Replaces monochrome-tidal, whose eight hosts are all dead or auth-broken.",
