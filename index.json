@@ -52,6 +52,26 @@
       "trusted": false,
       "featured": true,
       "lastUpdated": "2026-10-05"
+    },
+    {
+      "id": "audius-music",
+      "name": "Audius Music (Decentralized)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Credentialless decentralized music catalog and streaming via public Audius nodes (api.audius.co), serving high-bitrate audio without accounts or tokens.",
+      "tags": [
+        "AUDIUS",
+        "STREAMING",
+        "HIGH QUALITY",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/audius-music.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-06"
     }
   ]
 }
