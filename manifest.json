@@ -13,24 +13,24 @@
   ],
   "category:music": [
     {
-      "id": "bitchord-tidal-flac",
-      "name": "Tidal - FLAC",
+      "id": "kuwo-music",
+      "name": "KuWo Music (Direct 320kbps)",
       "author": "community",
       "version": "1.0.0",
       "code": 4,
       "type": "MODULE",
-      "description": "Credentialless Tidal FLAC search and playback via tracks.monochrome.st, with per-host failover, a 4-byte fLaC signature check before any rendition is claimed, and retry on the CDN 520s this upstream returns intermittently. Replaces monochrome-tidal, whose eight hosts are all dead or auth-broken.",
+      "description": "Credentialless commercial music search and high quality direct 320 kbps MP3 stream resolution via KuWo antiserver CDN without requiring login or account.",
       "tags": [
-        "TIDAL",
-        "LOSSLESS",
-        "FLAC",
+        "KUWO",
+        "HIGH QUALITY",
+        "320KBPS",
         "NO LOGIN",
         "NO ACCOUNT"
       ],
-      "download": "modules/bitchord-tidal-flac.js",
+      "download": "modules/kuwo-music.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-10-02"
+      "lastUpdated": "2026-11-06"
     },
     {
       "id": "archive-flac",
