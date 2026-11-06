@@ -266,27 +266,7 @@ function executeAddonSearch($q) {
             }
         }
 
-        // Engine C: Deezer Catalog & Audio Previews
-        $rawDeezer = @file_get_contents("https://api.deezer.com/search?q=" . urlencode($q) . "&limit=8", false, $ctx);
-        if ($rawDeezer) {
-            $resDeezer = json_decode($rawDeezer, true);
-            if (!empty($resDeezer['data'])) {
-                foreach ($resDeezer['data'] as $dz) {
-                    $tracks[] = [
-                        "id" => "deezer_" . $dz['id'],
-                        "title" => (string)($dz['title'] ?? ''),
-                        "artist" => (string)($dz['artist']['name'] ?? ''),
-                        "album" => (string)($dz['album']['title'] ?? ''),
-                        "duration" => (int)($dz['duration'] ?? 0),
-                        "artworkURL" => $dz['album']['cover_xl'] ?? ($dz['album']['cover_medium'] ?? ''),
-                        "format" => "mp3",
-                        "audioQuality" => "HIGH"
-                    ];
-                }
-            }
-        }
-
-        // Engine E: NetEase Music (Commercial Hi-Res Lossless FLAC)
+        // Engine C: NetEase Music (Commercial Hi-Res Lossless FLAC)
         $rawNetEase = @file_get_contents("REDACTED?s=" . urlencode($q) . "&type=1&limit=10", false, $ctx);
         if ($rawNetEase) {
             $resNetEase = json_decode($rawNetEase, true);
@@ -457,27 +437,6 @@ function executeAddonStream($trackId) {
         }
     }
 
-    // Resolução Deezer (Preview / Direct MP3)
-    if (str_starts_with($trackId, 'deezer_')) {
-        $realId = substr($trackId, 7);
-        $raw = @file_get_contents("https://api.deezer.com/track/" . urlencode($realId));
-        if ($raw) {
-            $trackData = json_decode($raw, true);
-            if (!empty($trackData['preview'])) {
-                echo json_encode([
-                    "url" => $trackData['preview'],
-                    "format" => "mp3",
-                    "quality" => "Preview · 128 kbps (Deezer)",
-                    "codec" => "mp3",
-                    "container" => "mp3",
-                    "manifest" => "none",
-                    "encrypted" => false
-                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-                exit;
-            }
-        }
-    }
-
     // Resolução NetEase (FLAC 24-bit / 96 kHz Hi-Res Lossless)
     if (str_starts_with($trackId, 'netease_')) {
         $realId = substr($trackId, 8);
@@ -577,24 +536,6 @@ function executeAddonStream($trackId) {
             "manifest" => "none",
             "encrypted" => false,
             "sampleRate" => 48000,
-            "bitDepth" => 16
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        exit;
-    }
-
-    // Resolução Tidal (Failover Fallback)
-    if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
-        $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
-        echo json_encode([
-            "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
-            "format" => "REDACTED",
-            "quality" => "Lossless · 16-bit / 44.1 kHz",
-            "audioQuality" => "LOSSLESS",
-            "codec" => "REDACTED",
-            "container" => "REDACTED",
-            "manifest" => "none",
-            "encrypted" => false,
-            "sampleRate" => 44100,
             "bitDepth" => 16
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         exit;
