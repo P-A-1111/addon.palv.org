@@ -1,20 +1,33 @@
 <?php
 /**
  * BitChord Addon Protocol Gateway - Multi-Engine (Tidal + Archive.org)
- * Configurado com Discord OAuth2
- * Maintained by palv | Original by palv
+ * Configurado para addon.palv.org
  */
 
 session_start();
 error_reporting(0);
 date_default_timezone_set('UTC');
 
-define('TOKEN_SECRET', 'bitchord_secure_hash_secret_palv_2026');
+// CORS Headers
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, Range, X-Requested-With');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
 
-// Credenciais do Discord configuradas
-define('DISCORD_CLIENT_ID', '1366535260938043482');
-define('DISCORD_CLIENT_SECRET', '');
-define('DISCORD_REDIRECT_URI', 'https://addon.palv.cc/?action=discord_callback');
+// Configurações e segredos
+define('TOKEN_SECRET', getenv('TOKEN_SECRET') ?: '');
+define('DISCORD_CLIENT_ID', getenv('DISCORD_CLIENT_ID') ?: '1366535260938043482');
+define('DISCORD_CLIENT_SECRET', getenv('DISCORD_CLIENT_SECRET') ?: '');
+
+$host = $_SERVER['HTTP_HOST'] ?? 'addon.palv.org';
+$proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || 
+         (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') 
+         ? 'https' : 'https';
+define('DEFAULT_BASE_URL', "{$proto}://{$host}");
+define('DISCORD_REDIRECT_URI', getenv('DISCORD_REDIRECT_URI') ?: (DEFAULT_BASE_URL . '/?action=discord_callback'));
 
 $storageFile = sys_get_temp_dir() . '/bitchord_storage.json';
 function loadStorage() {
@@ -62,11 +75,46 @@ function censorIp($ip) {
 }
 $censoredIp = censorIp($clientIp);
 
-if (isset($_GET['action']) && $_GET['action'] === 'ping') {
-    header('Content-Type: text/plain');
+$path = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
+
+// Ping healthcheck
+if ((isset($_GET['action']) && $_GET['action'] === 'ping') || $path === 'ping') {
+    header('Content-Type: text/plain; charset=utf-8');
     http_response_code(200);
     echo "pong";
     exit;
+}
+
+// Suporte para download direto de manifest / index.json na raiz
+if ($path === 'manifest.json' || $path === 'index.json') {
+    $targetFile = __DIR__ . '/../' . $path;
+    if (file_exists($targetFile)) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: public, max-age=3600');
+        readfile($targetFile);
+        exit;
+    }
+}
+
+// Suporte para download de scripts de módulos QuickJS (/modules/*.js)
+if (str_starts_with($path, 'modules/') && preg_match('/^[a-zA-Z0-9_\-\/]+\.js$/', $path)) {
+    $targetFile = __DIR__ . '/../' . $path;
+    if (file_exists($targetFile)) {
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Cache-Control: public, max-age=86400');
+        readfile($targetFile);
+        exit;
+    }
+}
+
+// Suporte para páginas estáticas
+if ($path === 'privacy' || $path === 'terms' || $path === 'dmca') {
+    $targetFile = __DIR__ . '/../public/' . $path . '.html';
+    if (file_exists($targetFile)) {
+        header('Content-Type: text/html; charset=utf-8');
+        readfile($targetFile);
+        exit;
+    }
 }
 
 // Token de 24 horas atrelado ao Discord ID
@@ -80,7 +128,7 @@ function generateDiscordToken($discordId) {
 function verifyDiscordToken($token) {
     $hexPayload = substr($token, 0, strlen($token) - 32);
     $sign = substr($token, -32);
-    $payload = hex2bin($hexPayload);
+    $payload = @hex2bin($hexPayload);
     if (!$payload || !str_contains($payload, '|')) return false;
 
     [$discordId, $exp] = explode('|', $payload);
@@ -103,10 +151,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'discord_login') {
 }
 
 if (isset($_GET['action']) && $_GET['action'] === 'discord_callback' && isset($_GET['code'])) {
-    $tokenRes = file_get_contents("https://discord.com/api/oauth2/token", false, stream_context_create([
+    $tokenRes = @file_get_contents("https://discord.com/api/oauth2/token", false, stream_context_create([
         'http' => [
             'method' => 'POST',
-            'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
+            'header' => "Content-Type: application/x-www-form-urlencoded\r\nUser-Agent: BitChordAddon/1.0\r\n",
             'content' => http_build_query([
                 'client_id' => DISCORD_CLIENT_ID,
                 'client_secret' => DISCORD_CLIENT_SECRET,
@@ -119,8 +167,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'discord_callback' && isset($_
 
     $tokenData = json_decode($tokenRes, true);
     if (!empty($tokenData['access_token'])) {
-        $userRes = file_get_contents("https://discord.com/api/users/@me", false, stream_context_create([
-            'http' => ['header' => "Authorization: Bearer " . $tokenData['access_token'] . "\r\n"]
+        $userRes = @file_get_contents("https://discord.com/api/users/@me", false, stream_context_create([
+            'http' => [
+                'header' => "Authorization: Bearer " . $tokenData['access_token'] . "\r\nUser-Agent: BitChordAddon/1.0\r\n"
+            ]
         ]));
         $user = json_decode($userRes, true);
 
@@ -148,7 +198,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'discord_callback' && isset($_
 }
 
 // Roteamento BitChord Addon Protocol (GET /{token}/...)
-$path = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 $parts = explode('/', $path);
 $tokenCandidate = $parts[0] ?? '';
 
@@ -168,9 +217,10 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: private, max-age=600');
         echo json_encode([
-            "id" => "cc.palv.lossless-addon",
-            "name" => "BitChord Multi-Source Addon",
+            "id" => "org.palv.bitchord-addon",
+            "name" => "BitChord Streaming Addon",
             "version" => "1.5.3",
+            "description" => "FLAC streaming addon gateway for BitChord",
             "resources" => ["search", "stream"],
             "allowDownloads" => 1,
             "checkValidLossless" => 0,
@@ -189,57 +239,65 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
         header('Content-Type: application/json; charset=utf-8');
         $tracks = [];
 
-        // Engine A: Tidal Monochrome (bitchord-tidal-REDACTED.js)
-        $ctx = stream_context_create(['http' => ['timeout' => 4]]);
-        $rawTidal = @file_get_contents("https://tracks.monochrome.st/search/tracks?q=" . urlencode($q) . "&limit=12", false, $ctx);
-        if ($rawTidal) {
-            $resTidal = json_decode($rawTidal, true);
-            if (!empty($resTidal['tracks'])) {
-                foreach ($resTidal['tracks'] as $t) {
-                    if ($t['playable'] === false) continue;
-                    $tracks[] = [
-                        "id" => "tidal_" . $t['id'],
-                        "title" => (string)$t['title'],
-                        "artist" => is_array($t['artistNames']) ? implode(', ', $t['artistNames']) : (string)$t['artistNames'],
-                        "album" => "",
-                        "duration" => round(($t['duration'] ?? 0) / 1000),
-                        "artworkURL" => $t['artwork'] ?? "",
-                        "format" => "REDACTED",
-                        "audioQuality" => "LOSSLESS"
-                    ];
-                }
-            }
-        }
+        if ($q !== '') {
+            $ctx = stream_context_create([
+                'http' => [
+                    'timeout' => 4,
+                    'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nAccept: application/json\r\n"
+                ]
+            ]);
 
-        // Engine B: Internet Archive FLAC (archive-REDACTED.js)
-        $archiveQuery = urlencode("mediatype:(audio) AND format:(Flac) AND (" . $q . ")");
-        $rawArchive = @file_get_contents("REDACTED/advancedsearch.php?q={$archiveQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json", false, $ctx);
-        if ($rawArchive) {
-            $resArchive = json_decode($rawArchive, true);
-            $docs = $resArchive['response']['docs'] ?? [];
-            foreach ($docs as $doc) {
-                $id = $doc['identifier'] ?? '';
-                if (!$id) continue;
-                $rawMeta = @file_get_contents("REDACTED/metadata/" . urlencode($id), false, $ctx);
-                if ($rawMeta) {
-                    $meta = json_decode($rawMeta, true);
-                    foreach ($meta['files'] ?? [] as $file) {
-                        $name = $file['name'] ?? '';
-                        if (!preg_match('/\.REDACTED$/i', $name)) continue;
-                        $duration = (float)($file['length'] ?? 0);
-                        if ($duration < 20 || $duration > 2700) continue;
-
-                        $title = preg_replace('/\.REDACTED$/i', '', str_replace('_', ' ', $name));
+            // Engine A: Tidal Monochrome (bitchord-tidal-REDACTED.js)
+            $rawTidal = @file_get_contents("https://tracks.monochrome.st/search/tracks?q=" . urlencode($q) . "&limit=12", false, $ctx);
+            if ($rawTidal) {
+                $resTidal = json_decode($rawTidal, true);
+                if (!empty($resTidal['tracks'])) {
+                    foreach ($resTidal['tracks'] as $t) {
+                        if (($t['playable'] ?? true) === false) continue;
                         $tracks[] = [
-                            "id" => "archive_" . base64_encode($id . "|" . $name),
-                            "title" => $title,
-                            "artist" => (string)($doc['creator'] ?? 'Archive Live Master'),
-                            "album" => (string)($doc['title'] ?? ''),
-                            "duration" => round($duration),
-                            "artworkURL" => "REDACTED/services/img/" . urlencode($id),
+                            "id" => "tidal_" . $t['id'],
+                            "title" => (string)($t['title'] ?? ''),
+                            "artist" => is_array($t['artistNames'] ?? null) ? implode(', ', $t['artistNames']) : (string)($t['artistNames'] ?? ''),
+                            "album" => (string)($t['album']['title'] ?? ''),
+                            "duration" => round(($t['duration'] ?? 0) / 1000),
+                            "artworkURL" => $t['artwork'] ?? "",
                             "format" => "REDACTED",
                             "audioQuality" => "LOSSLESS"
                         ];
+                    }
+                }
+            }
+
+            // Engine B: Internet Archive FLAC (archive-REDACTED.js)
+            $archiveQuery = urlencode("mediatype:(audio) AND format:(Flac) AND (" . $q . ")");
+            $rawArchive = @file_get_contents("REDACTED/advancedsearch.php?q={$archiveQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json", false, $ctx);
+            if ($rawArchive) {
+                $resArchive = json_decode($rawArchive, true);
+                $docs = $resArchive['response']['docs'] ?? [];
+                foreach ($docs as $doc) {
+                    $id = $doc['identifier'] ?? '';
+                    if (!$id) continue;
+                    $rawMeta = @file_get_contents("REDACTED/metadata/" . urlencode($id), false, $ctx);
+                    if ($rawMeta) {
+                        $meta = json_decode($rawMeta, true);
+                        foreach ($meta['files'] ?? [] as $file) {
+                            $name = $file['name'] ?? '';
+                            if (!preg_match('/\.REDACTED$/i', $name)) continue;
+                            $duration = (float)($file['length'] ?? 0);
+                            if ($duration < 20 || $duration > 2700) continue;
+
+                            $title = preg_replace('/\.REDACTED$/i', '', str_replace('_', ' ', $name));
+                            $tracks[] = [
+                                "id" => "archive_" . base64_encode($id . "|" . $name),
+                                "title" => $title,
+                                "artist" => (string)($doc['creator'] ?? 'Archive Live Master'),
+                                "album" => (string)($doc['title'] ?? ''),
+                                "duration" => round($duration),
+                                "artworkURL" => "REDACTED/services/img/" . urlencode($id),
+                                "format" => "REDACTED",
+                                "audioQuality" => "LOSSLESS"
+                            ];
+                        }
                     }
                 }
             }
@@ -255,8 +313,8 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
         header('Content-Type: application/json; charset=utf-8');
 
         // Resolução Tidal
-        if (str_starts_with($trackId, 'tidal_')) {
-            $realId = substr($trackId, 6);
+        if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
+            $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
             echo json_encode([
                 "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
                 "format" => "REDACTED",
@@ -274,23 +332,26 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
         // Resolução Internet Archive
         if (str_starts_with($trackId, 'archive_')) {
             $decoded = base64_decode(substr($trackId, 8));
-            [$archiveId, $fileName] = explode('|', $decoded);
-            $directUrl = "REDACTED/download/" . urlencode($archiveId) . "/" . rawurlencode($fileName);
-            echo json_encode([
-                "url" => $directUrl,
-                "format" => "REDACTED",
-                "quality" => "Lossless · Live FLAC",
-                "codec" => "REDACTED",
-                "container" => "REDACTED",
-                "manifest" => "none",
-                "encrypted" => false,
-                "sampleRate" => 44100,
-                "bitDepth" => 16
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-            exit;
+            if (str_contains($decoded, '|')) {
+                [$archiveId, $fileName] = explode('|', $decoded, 2);
+                $directUrl = "REDACTED/download/" . urlencode($archiveId) . "/" . rawurlencode($fileName);
+                echo json_encode([
+                    "url" => $directUrl,
+                    "format" => "REDACTED",
+                    "quality" => "Lossless · Live FLAC",
+                    "codec" => "REDACTED",
+                    "container" => "REDACTED",
+                    "manifest" => "none",
+                    "encrypted" => false,
+                    "sampleRate" => 44100,
+                    "bitDepth" => 16
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                exit;
+            }
         }
 
         http_response_code(404);
+        echo json_encode(["error" => "not_found", "message" => "Track stream not found"]);
         exit;
     }
 }
@@ -310,12 +371,140 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
         $ans = (int)($_POST['captcha_input'] ?? 0);
         if ($ans === (int)$_SESSION['captcha_answer']) {
             $token = generateDiscordToken($_SESSION['discord_user']['id']);
-            $generatedTokenUrl = "https://" . ($_SERVER['HTTP_HOST'] ?? 'addon.palv.cc') . "/{$token}";
+            $generatedTokenUrl = DEFAULT_BASE_URL . "/{$token}";
             unset($_SESSION['captcha_answer']);
         } else {
-            $captchaError = "Incorrect answer. Try again.";
+            $captchaError = "Resposta incorreta. Tente novamente.";
         }
     }
 }
 ?>
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>BitChord Streaming Addon Protocol | Reference Gateway</title><link rel="stylesheet" href="/css/index.min.css"><link rel="preconnect" href="REDACTED"><link rel="preconnect" href="REDACTED" crossorigin><link href="REDACTED" rel="stylesheet"></head><body><div class="wrapper"><header class="top-bar"><div class="badge-bar"><div class="pulse" id="pingPulse"></div><span>Latency:</span><span class="mono" id="pingMs">-- ms</span><span id="pingQuality" style="color:var(--muted);border-left:1px solid var(--border);padding-left:0.5rem">Checking...</span></div><div class="pill">Discord Authenticated</div></header><section class="hero"><div style="display:flex;gap:0.5rem;margin-bottom:0.5rem"><span class="pill pill-accent">Official Addon Protocol</span><span class="pill">Tidal & Archive FLAC</span></div><h1>BitChord Streaming Addon</h1><div class="credits">Protocol Specification v1 &bull; Maintained by <strong>palv</strong> | Original by <strong>palv</strong></div><p class="lead">Universal high-fidelity gateway for BitChord. Server-side metadata queries, live stream negotiations, and signed audio handshakes.</p></section><div class="ad-slot"><span class="ad-label">Advertisement &bull; Sponsor</span><div class="ad-box"><span>Responsive Leaderboard Ad Unit (728x90)</span></div></div><section class="card"><div class="card-title">Generate Authenticated 24-Hour Addon Endpoint</div><p class="card-desc">Login with your Discord account and complete the challenge to issue your personalized 24-hour BitChord source URL.</p><div class="token-box"><?php if(empty($_SESSION['discord_user'])):?><div style="text-align:center;padding:1.5rem 0"><p style="margin-bottom:1rem;color:var(--muted)">Sign in with Discord to verify your identity and generate your endpoint.</p><a href="/?action=discord_login" class="discord-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg> Login with Discord</a></div><?php else:?><div class="token-meta"><div style="display:flex;align-items:center;gap:0.6rem"><img src="<?php echo $_SESSION['discord_user']['avatar'];?>" style="width:28px;height:28px;border-radius:50%"><span>Logged as <strong><?php echo htmlspecialchars($_SESSION['discord_user']['username']);?></strong></span></div><span style="color:var(--amber);font-family:'JetBrains Mono',monospace">24h TTL</span></div><?php if(!$generatedTokenUrl):?><form method="POST" class="captcha-card"><label style="font-size:0.85rem;color:var(--muted)">Human Challenge: <strong><?php echo $_SESSION['captcha_prompt'];?></strong></label><div class="captcha-input-row"><input type="number" name="captcha_input" class="captcha-input" placeholder="Result..." required><button type="submit" name="submit_captcha" class="btn btn-primary">Generate</button></div><?php if($captchaError):?><span style="color:#f43f5e;font-size:0.8rem"><?php echo $captchaError;?></span><?php endif;?></form><?php else:?><div class="url-row"><div class="url-field" id="tokenUrl"><?php echo $generatedTokenUrl;?></div><button class="btn btn-secondary" id="copyBtn" onclick="copyTokenUrl()"><span id="copyText">Copy</span></button></div><?php endif;?><?php endif;?></div></section><div class="ad-slot"><span class="ad-label">Advertisement &bull; Sponsor</span><div class="ad-box"><span>In-Content Responsive Display Ad (300x250)</span></div></div><footer><div class="session-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem"><strong style="font-size:0.875rem;color:#fff">Network Diagnostics &bull; Client Session</strong><span style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.8rem;background:rgba(255,255,255,0.05);padding:0.2rem 0.55rem;border-radius:4px;border:1px solid var(--border)"><i class="flag flag-<?php echo strtolower($cfCountry);?>"></i><span><?php echo $cfCountry;?></span></span></div><div class="session-grid"><div class="session-item"><span class="session-label">Real Carrier / ISP</span><span class="session-val"><?php echo htmlspecialchars($cfIsp);?></span></div><div class="session-item"><span class="session-label">Session IP</span><div style="display:flex;align-items:center"><span class="session-val" id="displayIp"><?php echo $censoredIp;?></span><button class="btn-toggle" onclick="toggleIpVisibility()" id="toggleBtn">Reveal</button></div></div></div><div class="session-notice">não se preocupe, nós nao armazenamos seus dados, estão todos guardados no seu client, a filtragem por ip serve pra marjoritariamente robos, e usuarios mal intesionados, fora isso, isso ajuda a filtrar quem realmente necessita usar nosso serviço e economizar recursos, garantindo uma baixa latencia e um serviço rapido e de qualidade pra você.</div></div><div class="footer-top"><div>&copy; 2026 BitChord Addon Protocol &bull; palv</div><ul class="footer-nav"><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="/dmca">DMCA</a></li></ul></div></footer></div><script>window.CLIENT_IP="<?php echo htmlspecialchars($clientIp);?>";window.CENSORED_IP="<?php echo $censoredIp;?>";</script><script src="/js/index.min.js"></script><script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0RckBh23fHSXRiEDQD5505FbqVqm2bmhXYLu6JsF42ckiTO2e"></script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BitChord Streaming Addon Protocol | addon.palv.org</title>
+    <link rel="stylesheet" href="/css/index.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+    <link rel="preconnect" href="REDACTED">
+    <link rel="preconnect" href="REDACTED" crossorigin>
+    <link href="REDACTED" rel="stylesheet">
+</head>
+<body>
+    <div class="wrapper">
+        <header class="top-bar">
+            <div class="badge-bar">
+                <div class="pulse" id="pingPulse"></div>
+                <span>Latência:</span>
+                <span class="mono" id="pingMs">-- ms</span>
+                <span id="pingQuality" style="color: var(--muted); border-left: 1px solid var(--border); padding-left: 0.5rem">Verificando...</span>
+            </div>
+            <div class="pill">Autenticação Discord</div>
+        </header>
+
+        <section class="hero">
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem">
+                <span class="pill pill-accent">BitChord Addon Gateway</span>
+                <span class="pill">Tidal & Archive FLAC</span>
+            </div>
+            <h1>BitChord Streaming Addon</h1>
+            <div class="credits">Protocolo v1 &bull; Gateway exclusivo para BitChord &bull; <strong>addon.palv.org</strong></div>
+            <p class="lead">Gateway de alta fidelidade para BitChord. Consultas de metadados no servidor, negociação de stream direto e handshake de áudio em tempo real.</p>
+        </section>
+
+        <div class="ad-slot">
+            <span class="ad-label">Addon &bull; Informações</span>
+            <div class="ad-box">
+                <span>Adicione como fonte no BitChord via URL gerada abaixo ou usando o manifest padrão.</span>
+            </div>
+        </div>
+
+        <section class="card">
+            <div class="card-title">Gerar Endpoint do Addon (24 Horas)</div>
+            <p class="card-desc">Faça login com sua conta do Discord e resolva o desafio para emitir sua URL personalizada de fonte BitChord com validade de 24 horas.</p>
+            <div class="token-box">
+                <?php if (empty($_SESSION['discord_user'])): ?>
+                    <div style="text-align: center; padding: 1.5rem 0">
+                        <p style="margin-bottom: 1rem; color: var(--muted)">Faça login com o Discord para autenticar e gerar seu endpoint.</p>
+                        <a href="/?action=discord_login" class="discord-btn">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+                            </svg> Entrar com o Discord
+                        </a>
+                    </div>
+                <?php else: ?>
+                    <div class="token-meta">
+                        <div style="display: flex; align-items: center; gap: 0.6rem">
+                            <img src="<?php echo htmlspecialchars($_SESSION['discord_user']['avatar']); ?>" style="width: 28px; height: 28px; border-radius: 50%" alt="avatar">
+                            <span>Conectado como <strong><?php echo htmlspecialchars($_SESSION['discord_user']['username']); ?></strong></span>
+                        </div>
+                        <span style="color: var(--amber); font-family: 'JetBrains Mono', monospace">24h TTL</span>
+                    </div>
+
+                    <?php if (!$generatedTokenUrl): ?>
+                        <form method="POST" class="captcha-card">
+                            <label style="font-size: 0.85rem; color: var(--muted)">Desafio Humano: <strong><?php echo htmlspecialchars($_SESSION['captcha_prompt']); ?></strong></label>
+                            <div class="captcha-input-row">
+                                <input type="number" name="captcha_input" class="captcha-input" placeholder="Resultado..." required autofocus>
+                                <button type="submit" name="submit_captcha" class="btn btn-primary">Gerar URL</button>
+                            </div>
+                            <?php if ($captchaError): ?>
+                                <span style="color: #f43f5e; font-size: 0.8rem"><?php echo htmlspecialchars($captchaError); ?></span>
+                            <?php endif; ?>
+                        </form>
+                    <?php else: ?>
+                        <div class="url-row">
+                            <div class="url-field" id="tokenUrl"><?php echo htmlspecialchars($generatedTokenUrl); ?></div>
+                            <button class="btn btn-secondary" id="copyBtn" onclick="copyTokenUrl()"><span id="copyText">Copiar</span></button>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+        </section>
+
+        <footer>
+            <div class="session-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
+                    <strong style="font-size: 0.875rem; color: #fff">Diagnóstico de Rede &bull; Sessão</strong>
+                    <span style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; background: rgba(255,255,255,0.05); padding: 0.2rem 0.55rem; border-radius: 4px; border: 1px solid var(--border)">
+                        <span class="fi fi-<?php echo strtolower($cfCountry); ?>"></span>
+                        <span><?php echo htmlspecialchars($cfCountry); ?></span>
+                    </span>
+                </div>
+                <div class="session-grid">
+                    <div class="session-item">
+                        <span class="session-label">Provedor / ISP</span>
+                        <span class="session-val"><?php echo htmlspecialchars($cfIsp); ?></span>
+                    </div>
+                    <div class="session-item">
+                        <span class="session-label">IP da Sessão</span>
+                        <div style="display: flex; align-items: center">
+                            <span class="session-val" id="displayIp"><?php echo htmlspecialchars($censoredIp); ?></span>
+                            <button class="btn-toggle" onclick="toggleIpVisibility()" id="toggleBtn">Revelar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="session-notice">
+                    Não se preocupe, nós não armazenamos seus dados pessoais. O serviço opera exclusivamente como gateway de streaming e manifesto para o BitChord. A filtragem por IP e rate limit serve exclusivamente para prevenção de robôs e abuso, garantindo baixa latência e estabilidade para todos.
+                </div>
+            </div>
+
+            <div class="footer-top">
+                <div>&copy; 2026 BitChord Addon Protocol &bull; addon.palv.org</div>
+                <ul class="footer-nav">
+                    <li><a href="/privacy">Privacidade</a></li>
+                    <li><a href="/terms">Termos de Uso</a></li>
+                    <li><a href="/dmca">DMCA</a></li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        window.CLIENT_IP = "<?php echo htmlspecialchars($clientIp); ?>";
+        window.CENSORED_IP = "<?php echo htmlspecialchars($censoredIp); ?>";
+    </script>
+    <script src="/js/index.min.js"></script>
+</body>
+</html>
