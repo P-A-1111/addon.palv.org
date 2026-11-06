@@ -1,4 +1,4 @@
-@import url('https://media.prodpwh.cc/icons/flags.min.css');
+@import url('https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css');
 :root{--bg:#090d16;--card:#121826;--border:rgba(255,255,255,0.08);--text:#f1f5f9;--muted:#94a3b8;--accent:#38bdf8;--accent-dim:rgba(56,189,248,0.12);--emerald:#10b981;--amber:#f59e0b;--code:#05080f}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background-color:var(--bg);color:var(--text);line-height:1.6;padding:1.5rem 1rem 4rem;min-height:100vh;background-image:radial-gradient(ellipse 90% 40% at 50% -10%,rgba(56,189,248,0.12),transparent);background-attachment:fixed}
