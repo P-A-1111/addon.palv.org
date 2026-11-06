@@ -197,7 +197,260 @@ if (isset($_GET['action']) && $_GET['action'] === 'discord_callback' && isset($_
     exit;
 }
 
-// Roteamento BitChord Addon Protocol (GET /{token}/...)
+// ── Funções de Execução do BitChord Addon Protocol ─────────────────────────
+
+function executeAddonSearch($q) {
+    header('Content-Type: application/json; charset=utf-8');
+    $tracks = [];
+
+    if ($q !== '') {
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 4,
+                'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nAccept: application/json\r\n"
+            ]
+        ]);
+
+        // Engine A: Audius Decentralized (100% Credential-Free, High Bitrate)
+        $rawAudius = @file_get_contents("REDACTED/tracks/search?query=" . urlencode($q) . "&limit=12", false, $ctx);
+        if ($rawAudius) {
+            $resAudius = json_decode($rawAudius, true);
+            if (!empty($resAudius['data'])) {
+                foreach ($resAudius['data'] as $item) {
+                    if (($item['is_streamable'] ?? true) === false) continue;
+                    $tracks[] = [
+                        "id" => "audius_" . $item['id'],
+                        "title" => (string)($item['title'] ?? 'Untitled Track'),
+                        "artist" => (string)($item['user']['name'] ?? ($item['user']['handle'] ?? 'Audius Artist')),
+                        "album" => (string)($item['genre'] ?? 'Audius Release'),
+                        "duration" => (int)($item['duration'] ?? 0),
+                        "artworkURL" => $item['artwork']['1000x1000'] ?? ($item['artwork']['480x480'] ?? ($item['artwork']['150x150'] ?? '')),
+                        "format" => "mp3",
+                        "audioQuality" => "HIGH"
+                    ];
+                }
+            }
+        }
+
+        // Engine B: Internet Archive FLAC (True Lossless Live/Archive Masters)
+        $archiveQuery = urlencode("mediatype:(audio) AND format:(Flac) AND (" . $q . ")");
+        $rawArchive = @file_get_contents("REDACTED/advancedsearch.php?q={$archiveQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json", false, $ctx);
+        if ($rawArchive) {
+            $resArchive = json_decode($rawArchive, true);
+            $docs = $resArchive['response']['docs'] ?? [];
+            foreach ($docs as $doc) {
+                $id = $doc['identifier'] ?? '';
+                if (!$id) continue;
+                $rawMeta = @file_get_contents("REDACTED/metadata/" . urlencode($id), false, $ctx);
+                if ($rawMeta) {
+                    $meta = json_decode($rawMeta, true);
+                    foreach ($meta['files'] ?? [] as $file) {
+                        $name = $file['name'] ?? '';
+                        if (!preg_match('/\.REDACTED$/i', $name)) continue;
+                        $duration = (float)($file['length'] ?? 0);
+                        if ($duration < 20 || $duration > 2700) continue;
+
+                        $title = preg_replace('/\.REDACTED$/i', '', str_replace('_', ' ', $name));
+                        $tracks[] = [
+                            "id" => "archive_" . base64_encode($id . "|" . $name),
+                            "title" => $title,
+                            "artist" => (string)($doc['creator'] ?? 'Archive Live Master'),
+                            "album" => (string)($doc['title'] ?? ''),
+                            "duration" => round($duration),
+                            "artworkURL" => "REDACTED/services/img/" . urlencode($id),
+                            "format" => "REDACTED",
+                            "audioQuality" => "LOSSLESS"
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Engine C: Deezer Catalog & Audio Previews
+        $rawDeezer = @file_get_contents("https://api.deezer.com/search?q=" . urlencode($q) . "&limit=8", false, $ctx);
+        if ($rawDeezer) {
+            $resDeezer = json_decode($rawDeezer, true);
+            if (!empty($resDeezer['data'])) {
+                foreach ($resDeezer['data'] as $dz) {
+                    $tracks[] = [
+                        "id" => "deezer_" . $dz['id'],
+                        "title" => (string)($dz['title'] ?? ''),
+                        "artist" => (string)($dz['artist']['name'] ?? ''),
+                        "album" => (string)($dz['album']['title'] ?? ''),
+                        "duration" => (int)($dz['duration'] ?? 0),
+                        "artworkURL" => $dz['album']['cover_xl'] ?? ($dz['album']['cover_medium'] ?? ''),
+                        "format" => "mp3",
+                        "audioQuality" => "HIGH"
+                    ];
+                }
+            }
+        }
+
+        // Engine D: Tidal Monochrome (Short 2s Timeout with Failover Guard)
+        $ctxFast = stream_context_create([
+            'http' => [
+                'timeout' => 2,
+                'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nAccept: application/json\r\n"
+            ]
+        ]);
+        $rawTidal = @file_get_contents("https://tracks.monochrome.st/search/tracks?q=" . urlencode($q) . "&limit=8", false, $ctxFast);
+        if ($rawTidal) {
+            $resTidal = json_decode($rawTidal, true);
+            if (!empty($resTidal['tracks'])) {
+                foreach ($resTidal['tracks'] as $t) {
+                    if (($t['playable'] ?? true) === false) continue;
+                    $tracks[] = [
+                        "id" => "tidal_" . $t['id'],
+                        "title" => (string)($t['title'] ?? ''),
+                        "artist" => is_array($t['artistNames'] ?? null) ? implode(', ', $t['artistNames']) : (string)($t['artistNames'] ?? ''),
+                        "album" => (string)($t['album']['title'] ?? ''),
+                        "duration" => round(($t['duration'] ?? 0) / 1000),
+                        "artworkURL" => $t['artwork'] ?? "",
+                        "format" => "REDACTED",
+                        "audioQuality" => "LOSSLESS"
+                    ];
+                }
+            }
+        }
+    }
+
+    echo json_encode(["tracks" => $tracks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function executeAddonStream($trackId) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    // Resolução Audius (MP3 High Quality / 320 kbps)
+    if (str_starts_with($trackId, 'audius_')) {
+        $realId = substr($trackId, 7);
+        $streamEndpoint = "REDACTED/tracks/" . urlencode($realId) . "/stream";
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 3,
+                'follow_location' => 0,
+                'header' => "User-Agent: BitChordAddon/1.0\r\n"
+            ]
+        ]);
+        @file_get_contents($streamEndpoint, false, $ctx);
+        $resolvedUrl = $streamEndpoint;
+        if (isset($http_response_header)) {
+            foreach ($http_response_header as $hdr) {
+                if (stripos($hdr, 'Location:') === 0) {
+                    $resolvedUrl = trim(substr($hdr, 9));
+                    break;
+                }
+            }
+        }
+        echo json_encode([
+            "url" => $resolvedUrl,
+            "format" => "mp3",
+            "quality" => "High · 320 kbps (Audius)",
+            "codec" => "mp3",
+            "container" => "mp3",
+            "manifest" => "none",
+            "encrypted" => false
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Resolução Internet Archive (FLAC 16-bit / 44.1 kHz)
+    if (str_starts_with($trackId, 'archive_')) {
+        $decoded = base64_decode(substr($trackId, 8));
+        if (str_contains($decoded, '|')) {
+            [$archiveId, $fileName] = explode('|', $decoded, 2);
+            $directUrl = "REDACTED/download/" . urlencode($archiveId) . "/" . rawurlencode($fileName);
+            echo json_encode([
+                "url" => $directUrl,
+                "format" => "REDACTED",
+                "quality" => "Lossless · 16-bit / 44.1 kHz FLAC",
+                "codec" => "REDACTED",
+                "container" => "REDACTED",
+                "manifest" => "none",
+                "encrypted" => false,
+                "sampleRate" => 44100,
+                "bitDepth" => 16
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
+
+    // Resolução Deezer (Preview / Direct MP3)
+    if (str_starts_with($trackId, 'deezer_')) {
+        $realId = substr($trackId, 7);
+        $raw = @file_get_contents("https://api.deezer.com/track/" . urlencode($realId));
+        if ($raw) {
+            $trackData = json_decode($raw, true);
+            if (!empty($trackData['preview'])) {
+                echo json_encode([
+                    "url" => $trackData['preview'],
+                    "format" => "mp3",
+                    "quality" => "Preview · 128 kbps (Deezer)",
+                    "codec" => "mp3",
+                    "container" => "mp3",
+                    "manifest" => "none",
+                    "encrypted" => false
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                exit;
+            }
+        }
+    }
+
+    // Resolução Tidal
+    if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
+        $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
+        echo json_encode([
+            "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
+            "format" => "REDACTED",
+            "quality" => "Lossless · 24-bit / 96 kHz",
+            "codec" => "REDACTED",
+            "container" => "REDACTED",
+            "manifest" => "none",
+            "encrypted" => false,
+            "sampleRate" => 96000,
+            "bitDepth" => 24
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    http_response_code(404);
+    echo json_encode(["error" => "not_found", "message" => "Track stream not found"]);
+    exit;
+}
+
+// ── Roteamento Direto BitChord Addon Protocol (sem token) ─────────────────
+if ($path === 'manifest' || $path === 'manifest.json') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: public, max-age=3600');
+    echo json_encode([
+        "id" => "org.palv.bitchord-addon",
+        "name" => "BitChord Streaming Addon",
+        "version" => "1.5.3",
+        "description" => "Credentialless FLAC & high quality streaming addon gateway for BitChord",
+        "resources" => ["search", "stream"],
+        "allowDownloads" => 1,
+        "checkValidLossless" => 0,
+        "settings" => [
+            ["key" => "quality", "type" => "select", "default" => "lossless", "options" => [
+                ["label" => "Lossless FLAC", "value" => "lossless"],
+                ["label" => "High Quality", "value" => "high"]
+            ]]
+        ]
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if ($path === 'search') {
+    $q = trim($_GET['q'] ?? '');
+    executeAddonSearch($q);
+}
+
+if (str_starts_with($path, 'stream/')) {
+    $trackId = substr($path, 7);
+    executeAddonStream($trackId);
+}
+
+// ── Roteamento Tokenizado BitChord Addon Protocol (GET /{token}/...) ──────
 $parts = explode('/', $path);
 $tokenCandidate = $parts[0] ?? '';
 
@@ -220,139 +473,30 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
             "id" => "org.palv.bitchord-addon",
             "name" => "BitChord Streaming Addon",
             "version" => "1.5.3",
-            "description" => "FLAC streaming addon gateway for BitChord",
+            "description" => "Credentialless FLAC & high quality streaming addon gateway for BitChord",
             "resources" => ["search", "stream"],
             "allowDownloads" => 1,
             "checkValidLossless" => 0,
             "settings" => [
                 ["key" => "quality", "type" => "select", "default" => "lossless", "options" => [
-                    ["label" => "Lossless FLAC", "value" => "lossless"]
+                    ["label" => "Lossless FLAC", "value" => "lossless"],
+                    ["label" => "High Quality", "value" => "high"]
                 ]]
             ]
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         exit;
     }
 
-    // 2. SEARCH (MATCH) - Conecta Tidal + Internet Archive
+    // 2. SEARCH (MATCH)
     if ($route === 'search') {
         $q = trim($_GET['q'] ?? '');
-        header('Content-Type: application/json; charset=utf-8');
-        $tracks = [];
-
-        if ($q !== '') {
-            $ctx = stream_context_create([
-                'http' => [
-                    'timeout' => 4,
-                    'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nAccept: application/json\r\n"
-                ]
-            ]);
-
-            // Engine A: Tidal Monochrome (bitchord-tidal-REDACTED.js)
-            $rawTidal = @file_get_contents("https://tracks.monochrome.st/search/tracks?q=" . urlencode($q) . "&limit=12", false, $ctx);
-            if ($rawTidal) {
-                $resTidal = json_decode($rawTidal, true);
-                if (!empty($resTidal['tracks'])) {
-                    foreach ($resTidal['tracks'] as $t) {
-                        if (($t['playable'] ?? true) === false) continue;
-                        $tracks[] = [
-                            "id" => "tidal_" . $t['id'],
-                            "title" => (string)($t['title'] ?? ''),
-                            "artist" => is_array($t['artistNames'] ?? null) ? implode(', ', $t['artistNames']) : (string)($t['artistNames'] ?? ''),
-                            "album" => (string)($t['album']['title'] ?? ''),
-                            "duration" => round(($t['duration'] ?? 0) / 1000),
-                            "artworkURL" => $t['artwork'] ?? "",
-                            "format" => "REDACTED",
-                            "audioQuality" => "LOSSLESS"
-                        ];
-                    }
-                }
-            }
-
-            // Engine B: Internet Archive FLAC (archive-REDACTED.js)
-            $archiveQuery = urlencode("mediatype:(audio) AND format:(Flac) AND (" . $q . ")");
-            $rawArchive = @file_get_contents("REDACTED/advancedsearch.php?q={$archiveQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json", false, $ctx);
-            if ($rawArchive) {
-                $resArchive = json_decode($rawArchive, true);
-                $docs = $resArchive['response']['docs'] ?? [];
-                foreach ($docs as $doc) {
-                    $id = $doc['identifier'] ?? '';
-                    if (!$id) continue;
-                    $rawMeta = @file_get_contents("REDACTED/metadata/" . urlencode($id), false, $ctx);
-                    if ($rawMeta) {
-                        $meta = json_decode($rawMeta, true);
-                        foreach ($meta['files'] ?? [] as $file) {
-                            $name = $file['name'] ?? '';
-                            if (!preg_match('/\.REDACTED$/i', $name)) continue;
-                            $duration = (float)($file['length'] ?? 0);
-                            if ($duration < 20 || $duration > 2700) continue;
-
-                            $title = preg_replace('/\.REDACTED$/i', '', str_replace('_', ' ', $name));
-                            $tracks[] = [
-                                "id" => "archive_" . base64_encode($id . "|" . $name),
-                                "title" => $title,
-                                "artist" => (string)($doc['creator'] ?? 'Archive Live Master'),
-                                "album" => (string)($doc['title'] ?? ''),
-                                "duration" => round($duration),
-                                "artworkURL" => "REDACTED/services/img/" . urlencode($id),
-                                "format" => "REDACTED",
-                                "audioQuality" => "LOSSLESS"
-                            ];
-                        }
-                    }
-                }
-            }
-        }
-
-        echo json_encode(["tracks" => $tracks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        exit;
+        executeAddonSearch($q);
     }
 
     // 3. STREAM (RESOLVE)
     if ($route === 'stream') {
         $trackId = $parts[2] ?? '';
-        header('Content-Type: application/json; charset=utf-8');
-
-        // Resolução Tidal
-        if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
-            $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
-            echo json_encode([
-                "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
-                "format" => "REDACTED",
-                "quality" => "Lossless · 24-bit / 96 kHz",
-                "codec" => "REDACTED",
-                "container" => "REDACTED",
-                "manifest" => "none",
-                "encrypted" => false,
-                "sampleRate" => 96000,
-                "bitDepth" => 24
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-            exit;
-        }
-
-        // Resolução Internet Archive
-        if (str_starts_with($trackId, 'archive_')) {
-            $decoded = base64_decode(substr($trackId, 8));
-            if (str_contains($decoded, '|')) {
-                [$archiveId, $fileName] = explode('|', $decoded, 2);
-                $directUrl = "REDACTED/download/" . urlencode($archiveId) . "/" . rawurlencode($fileName);
-                echo json_encode([
-                    "url" => $directUrl,
-                    "format" => "REDACTED",
-                    "quality" => "Lossless · Live FLAC",
-                    "codec" => "REDACTED",
-                    "container" => "REDACTED",
-                    "manifest" => "none",
-                    "encrypted" => false,
-                    "sampleRate" => 44100,
-                    "bitDepth" => 16
-                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-                exit;
-            }
-        }
-
-        http_response_code(404);
-        echo json_encode(["error" => "not_found", "message" => "Track stream not found"]);
-        exit;
+        executeAddonStream($trackId);
     }
 }
 
