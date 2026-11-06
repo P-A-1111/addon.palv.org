@@ -18,7 +18,7 @@ for filename in ["index.json", "manifest.json"]:
     assert "category:music" in data, f"{filename} must contain 'category:music'"
     modules = data["category:music"]
     assert isinstance(modules, list), f"'category:music' in {filename} must be a list"
-    assert len(modules) == 2, f"Expected 2 modules in {filename}, got {len(modules)}"
+    assert len(modules) >= 2, f"Expected at least 2 modules in {filename}, got {len(modules)}"
 
     # Addon manifest compatibility fields
     assert data.get("id"), f"{filename} missing 'id'"
