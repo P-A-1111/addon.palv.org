@@ -72,6 +72,47 @@
       "trusted": false,
       "featured": true,
       "lastUpdated": "2026-11-06"
+    },
+    {
+      "id": "netease-flac",
+      "name": "NetEase Cloud Music (Hi-Res FLAC)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Credentialless commercial catalog with authentic 24-bit / 96 kHz Hi-Res Lossless FLAC streams via Meting CDN resolution without login.",
+      "tags": [
+        "NETEASE",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/netease-flac.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-06"
+    },
+    {
+      "id": "qobuz-official",
+      "name": "Qobuz Studio Hi-Res (24-bit/192kHz)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "True Studio Master Hi-Res audio (up to 24-bit / 192 kHz) streaming directly from Qobuz CDN.",
+      "tags": [
+        "QOBUZ",
+        "HI-RES",
+        "STUDIO MASTER",
+        "FLAC",
+        "24-BIT"
+      ],
+      "download": "modules/qobuz-official.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-06"
     }
   ]
 }
