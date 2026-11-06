@@ -287,7 +287,7 @@ function executeAddonSearch($q) {
         }
 
         // Engine E: NetEase Music (Commercial Hi-Res Lossless FLAC)
-        $rawNetEase = @file_get_contents("https://music.163.com/api/cloudsearch/pc?s=" . urlencode($q) . "&type=1&limit=12", false, $ctx);
+        $rawNetEase = @file_get_contents("https://music.163.com/api/cloudsearch/pc?s=" . urlencode($q) . "&type=1&limit=10", false, $ctx);
         if ($rawNetEase) {
             $resNetEase = json_decode($rawNetEase, true);
             if (!empty($resNetEase['result']['songs'])) {
@@ -315,32 +315,81 @@ function executeAddonSearch($q) {
             }
         }
 
-        // Engine D: Tidal Monochrome (Short 2s Timeout with Failover Guard)
-        $ctxFast = stream_context_create([
-            'http' => [
-                'timeout' => 2,
-                'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nAccept: application/json\r\n"
-            ]
-        ]);
-        $rawTidal = @file_get_contents("https://tracks.monochrome.st/search/tracks?q=" . urlencode($q) . "&limit=8", false, $ctxFast);
-        if ($rawTidal) {
-            $resTidal = json_decode($rawTidal, true);
-            if (!empty($resTidal['tracks'])) {
-                foreach ($resTidal['tracks'] as $t) {
-                    if (($t['playable'] ?? true) === false) continue;
-                    $isAtmos = !empty($t['audioModes']) && in_array('DOLBY_ATMOS', (array)$t['audioModes']);
+        // Engine D: KuWo Music (Fast 320 kbps MP3 & Commercial Catalog)
+        $rawKuWo = @file_get_contents("http://search.kuwo.cn/r.s?client=kt&all=" . urlencode($q) . "&pn=0&rn=8&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json", false, $ctx);
+        if ($rawKuWo) {
+            $validKuWo = str_replace("'", '"', $rawKuWo);
+            $resKuWo = json_decode($validKuWo, true);
+            if (!empty($resKuWo['abslist'])) {
+                foreach ($resKuWo['abslist'] as $kw) {
+                    $rid = str_replace('MUSIC_', '', (string)($kw['MUSICRID'] ?? ''));
+                    if (!$rid) continue;
+                    $title = html_entity_decode(str_replace('&nbsp;', ' ', (string)($kw['SONGNAME'] ?? '')), ENT_QUOTES, 'UTF-8');
+                    $artist = html_entity_decode(str_replace('&nbsp;', ' ', (string)($kw['ARTIST'] ?? 'KuWo Artist')), ENT_QUOTES, 'UTF-8');
                     $tracks[] = [
-                        "id" => "tidal_" . $t['id'],
-                        "title" => (string)($t['title'] ?? ''),
-                        "artist" => is_array($t['artistNames'] ?? null) ? implode(', ', $t['artistNames']) : (string)($t['artistNames'] ?? ''),
-                        "album" => (string)($t['album']['title'] ?? ''),
-                        "duration" => round(($t['duration'] ?? 0) / 1000),
-                        "artworkURL" => $t['artwork'] ?? "",
-                        "format" => $isAtmos ? "mp4" : "flac",
-                        "audioQuality" => "HI_RES_LOSSLESS",
-                        "audioModes" => $isAtmos ? ["DOLBY_ATMOS"] : ["STEREO"],
-                        "audioMode" => $isAtmos ? "DOLBY_ATMOS" : "STEREO",
-                        "atmos" => $isAtmos
+                        "id" => "kuwo_" . $rid,
+                        "title" => $title,
+                        "artist" => $artist,
+                        "album" => (string)($kw['ALBUM'] ?? ''),
+                        "duration" => (int)($kw['DURATION'] ?? 0),
+                        "artworkURL" => !empty($kw['albumpic']) ? $kw['albumpic'] : '',
+                        "format" => "mp3",
+                        "audioQuality" => "HIGH"
+                    ];
+                }
+            }
+        }
+
+        // Engine F: QQ Music / Tencent (High Bitrate 320 kbps MP3)
+        $rawQQ = @file_get_contents("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=" . urlencode($q) . "&format=json&n=8", false, stream_context_create([
+            'http' => [
+                'timeout' => 3,
+                'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\nReferer: https://y.qq.com/\r\n"
+            ]
+        ]));
+        if ($rawQQ) {
+            $resQQ = json_decode($rawQQ, true);
+            if (!empty($resQQ['data']['song']['list'])) {
+                foreach ($resQQ['data']['song']['list'] as $s) {
+                    $mid = (string)($s['songmid'] ?? '');
+                    if (!$mid) continue;
+                    $singers = [];
+                    foreach ($s['singer'] ?? [] as $sg) {
+                        if (!empty($sg['name'])) $singers[] = $sg['name'];
+                    }
+                    $coverMid = (string)($s['albummid'] ?? '');
+                    $cover = $coverMid ? "https://y.gtimg.cn/music/photo_new/T002R300x300M000{$coverMid}.jpg" : '';
+                    $tracks[] = [
+                        "id" => "qq_" . $mid,
+                        "title" => (string)($s['songname'] ?? 'Untitled Track'),
+                        "artist" => !empty($singers) ? implode(', ', $singers) : 'QQ Artist',
+                        "album" => (string)($s['albumname'] ?? ''),
+                        "duration" => (int)($s['interval'] ?? 0),
+                        "artworkURL" => $cover,
+                        "format" => "mp3",
+                        "audioQuality" => "HIGH"
+                    ];
+                }
+            }
+        }
+
+        // Engine G: KuGou Music (High Bitrate 320 kbps)
+        $rawKuGou = @file_get_contents("http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=" . urlencode($q) . "&page=1&pagesize=8&showtype=1", false, $ctx);
+        if ($rawKuGou) {
+            $resKuGou = json_decode($rawKuGou, true);
+            if (!empty($resKuGou['data']['info'])) {
+                foreach ($resKuGou['data']['info'] as $kg) {
+                    $hash = (string)($kg['hash'] ?? '');
+                    if (!$hash) continue;
+                    $tracks[] = [
+                        "id" => "kugou_" . $hash,
+                        "title" => (string)($kg['songname'] ?? 'Untitled Track'),
+                        "artist" => (string)($kg['singername'] ?? 'KuGou Artist'),
+                        "album" => (string)($kg['album_name'] ?? ''),
+                        "duration" => (int)($kg['duration'] ?? 0),
+                        "artworkURL" => "",
+                        "format" => "mp3",
+                        "audioQuality" => "HIGH"
                     ];
                 }
             }
@@ -432,23 +481,35 @@ function executeAddonStream($trackId) {
     // Resolução NetEase (FLAC 24-bit / 96 kHz Hi-Res Lossless)
     if (str_starts_with($trackId, 'netease_')) {
         $realId = substr($trackId, 8);
-        $resolverEndpoint = "https://api.qijieya.cn/meting/?server=netease&type=url&id=" . urlencode($realId) . "&br=999000";
-        $ctx = stream_context_create([
-            'http' => [
-                'timeout' => 4,
-                'follow_location' => 0,
-                'header' => "User-Agent: Mozilla/5.0\r\n"
-            ]
-        ]);
-        @file_get_contents($resolverEndpoint, false, $ctx);
-        $resolvedUrl = $resolverEndpoint;
-        if (isset($http_response_header)) {
-            foreach ($http_response_header as $hdr) {
-                if (stripos($hdr, 'Location:') === 0) {
-                    $resolvedUrl = trim(substr($hdr, 9));
-                    break;
+        $mirrors = [
+            "https://meting-api-omega.vercel.app/api?server=netease&type=url&id=" . urlencode($realId) . "&br=999000",
+            "https://meting-vercel-mu.vercel.app/api?server=netease&type=url&id=" . urlencode($realId) . "&br=999000",
+            "https://api.qijieya.cn/meting/?server=netease&type=url&id=" . urlencode($realId) . "&br=999000"
+        ];
+        $resolvedUrl = '';
+        foreach ($mirrors as $m) {
+            $ctx = stream_context_create([
+                'http' => [
+                    'timeout' => 3,
+                    'follow_location' => 0,
+                    'header' => "User-Agent: Mozilla/5.0\r\n"
+                ]
+            ]);
+            @file_get_contents($m, false, $ctx);
+            if (isset($http_response_header)) {
+                foreach ($http_response_header as $hdr) {
+                    if (stripos($hdr, 'Location:') === 0) {
+                        $loc = trim(substr($hdr, 9));
+                        if (!str_contains($loc, '/404')) {
+                            $resolvedUrl = $loc;
+                            break 2;
+                        }
+                    }
                 }
             }
+        }
+        if (!$resolvedUrl) {
+            $resolvedUrl = "https://meting-api-omega.vercel.app/api?server=netease&type=url&id=" . urlencode($realId) . "&br=999000";
         }
         echo json_encode([
             "url" => $resolvedUrl,
@@ -465,41 +526,76 @@ function executeAddonStream($trackId) {
         exit;
     }
 
-    // Resolução Tidal (Lossless & Dolby Atmos Spatial Audio)
-    if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
-        $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
-        $isAtmos = (isset($_GET['atmos']) && in_array(strtolower($_GET['atmos']), ['1', 'true', 'auto'])) || str_contains($trackId, 'atmos');
-
-        if ($isAtmos) {
+    // Resolução KuWo Music (Direct 320 kbps MP3 Stream)
+    if (str_starts_with($trackId, 'kuwo_')) {
+        $realId = substr($trackId, 5);
+        $directAudioUrl = @file_get_contents("http://antiserver.kuwo.cn/anti.s?type=convert_url&rid=" . urlencode($realId) . "&format=mp3&response=url");
+        if ($directAudioUrl && str_starts_with($directAudioUrl, 'http')) {
             echo json_encode([
-                "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOW",
-                "format" => "mp4",
-                "quality" => "Dolby Atmos · Spatial Audio",
-                "audioQuality" => "HI_RES_LOSSLESS",
-                "audioMode" => "DOLBY_ATMOS",
-                "audioModes" => ["DOLBY_ATMOS"],
-                "atmos" => true,
-                "codec" => "eac3",
-                "container" => "mp4",
+                "url" => trim($directAudioUrl),
+                "format" => "mp3",
+                "quality" => "High · 320 kbps (KuWo Master)",
+                "codec" => "mp3",
+                "container" => "mp3",
                 "manifest" => "none",
                 "encrypted" => false,
                 "sampleRate" => 48000,
-                "bitDepth" => 24
+                "bitDepth" => 16
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
             exit;
         }
+    }
 
+    // Resolução QQ Music (Tencent via Meting CDN)
+    if (str_starts_with($trackId, 'qq_')) {
+        $songmid = substr($trackId, 3);
+        $streamUrl = "https://api.qijieya.cn/meting/?server=tencent&type=url&id=" . urlencode($songmid);
+        echo json_encode([
+            "url" => $streamUrl,
+            "format" => "mp3",
+            "quality" => "High · 320 kbps (QQ Music)",
+            "codec" => "mp3",
+            "container" => "mp3",
+            "manifest" => "none",
+            "encrypted" => false,
+            "sampleRate" => 48000,
+            "bitDepth" => 16
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Resolução KuGou Music
+    if (str_starts_with($trackId, 'kugou_')) {
+        $hash = substr($trackId, 6);
+        $streamUrl = "https://api.qijieya.cn/meting/?server=kugou&type=url&id=" . urlencode($hash);
+        echo json_encode([
+            "url" => $streamUrl,
+            "format" => "mp3",
+            "quality" => "High · 320 kbps (KuGou)",
+            "codec" => "mp3",
+            "container" => "mp3",
+            "manifest" => "none",
+            "encrypted" => false,
+            "sampleRate" => 48000,
+            "bitDepth" => 16
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Resolução Tidal (Failover Fallback)
+    if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
+        $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
         echo json_encode([
             "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
             "format" => "flac",
-            "quality" => "Hi-Res Lossless · 24-bit / 96 kHz",
-            "audioQuality" => "HI_RES_LOSSLESS",
+            "quality" => "Lossless · 16-bit / 44.1 kHz",
+            "audioQuality" => "LOSSLESS",
             "codec" => "flac",
             "container" => "flac",
             "manifest" => "none",
             "encrypted" => false,
-            "sampleRate" => 96000,
-            "bitDepth" => 24
+            "sampleRate" => 44100,
+            "bitDepth" => 16
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         exit;
     }
@@ -509,38 +605,15 @@ function executeAddonStream($trackId) {
     exit;
 }
 
-// ── Roteamento Direto BitChord Addon Protocol (sem token) ─────────────────
-if ($path === 'manifest' || $path === 'manifest.json') {
+// ── Roteamento de Bloqueio sem Token (Autenticação Obrigatória) ───────────
+if ($path === 'search' || str_starts_with($path, 'stream/')) {
+    http_response_code(401);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: public, max-age=3600');
     echo json_encode([
-        "id" => "org.palv.bitchord-addon",
-        "name" => "BitChord Streaming Addon",
-        "version" => "1.5.3",
-        "description" => "Credentialless FLAC & high quality streaming addon gateway for BitChord",
-        "resources" => ["search", "stream"],
-        "allowDownloads" => 1,
-        "checkValidLossless" => 0,
-        "settings" => [
-            ["key" => "quality", "type" => "select", "default" => "hires", "options" => [
-                ["label" => "Hi-Res Lossless (24-bit/96kHz)", "value" => "hires"],
-                ["label" => "Lossless FLAC", "value" => "lossless"],
-                ["label" => "Dolby Atmos (Spatial)", "value" => "atmos"],
-                ["label" => "High Quality", "value" => "high"]
-            ]]
-        ]
-    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        "error" => "unauthorized",
+        "message" => "Autenticação obrigatória. Acesse " . DEFAULT_BASE_URL . " com sua conta do Discord para gerar seu endpoint exclusivo com rastreamento de sessão."
+    ]);
     exit;
-}
-
-if ($path === 'search') {
-    $q = trim($_GET['q'] ?? '');
-    executeAddonSearch($q);
-}
-
-if (str_starts_with($path, 'stream/')) {
-    $trackId = substr($path, 7);
-    executeAddonStream($trackId);
 }
 
 // ── Roteamento Tokenizado BitChord Addon Protocol (GET /{token}/...) ──────
@@ -558,15 +631,30 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
 
     $route = $parts[1] ?? '';
 
+    // Rastreamento e auditoria em tempo real
+    $storage = loadStorage();
+    if (!isset($storage['users'][$validDiscordId])) {
+        $storage['users'][$validDiscordId] = [
+            'id' => $validDiscordId,
+            'created_at' => time()
+        ];
+    }
+    $storage['users'][$validDiscordId]['last_active'] = time();
+    $storage['users'][$validDiscordId]['last_ip'] = $clientIp;
+    $storage['users'][$validDiscordId]['last_isp'] = $cfIsp;
+    $storage['users'][$validDiscordId]['last_country'] = $cfCountry;
+    $storage['users'][$validDiscordId]['requests'] = ($storage['users'][$validDiscordId]['requests'] ?? 0) + 1;
+
     // 1. MANIFEST (DISCOVER)
     if ($route === '' || $route === 'manifest.json') {
+        saveStorage($storage);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: private, max-age=600');
         echo json_encode([
             "id" => "org.palv.bitchord-addon",
             "name" => "BitChord Streaming Addon",
             "version" => "1.5.3",
-            "description" => "Credentialless FLAC & high quality streaming addon gateway for BitChord",
+            "description" => "Personal Tracked Streaming Addon for BitChord",
             "resources" => ["search", "stream"],
             "allowDownloads" => 1,
             "checkValidLossless" => 0,
@@ -574,7 +662,6 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
                 ["key" => "quality", "type" => "select", "default" => "hires", "options" => [
                     ["label" => "Hi-Res Lossless (24-bit/96kHz)", "value" => "hires"],
                     ["label" => "Lossless FLAC", "value" => "lossless"],
-                    ["label" => "Dolby Atmos (Spatial)", "value" => "atmos"],
                     ["label" => "High Quality", "value" => "high"]
                 ]]
             ]
@@ -585,12 +672,16 @@ if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
     // 2. SEARCH (MATCH)
     if ($route === 'search') {
         $q = trim($_GET['q'] ?? '');
+        $storage['users'][$validDiscordId]['last_search'] = $q;
+        saveStorage($storage);
         executeAddonSearch($q);
     }
 
     // 3. STREAM (RESOLVE)
     if ($route === 'stream') {
         $trackId = $parts[2] ?? '';
+        $storage['users'][$validDiscordId]['last_stream'] = $trackId;
+        saveStorage($storage);
         executeAddonStream($trackId);
     }
 }
@@ -605,12 +696,20 @@ if (!isset($_SESSION['captcha_answer'])) {
 
 $generatedTokenUrl = '';
 $captchaError = '';
+$activeToken = '';
+
+if (!empty($_SESSION['active_token']) && verifyDiscordToken($_SESSION['active_token'])) {
+    $activeToken = $_SESSION['active_token'];
+    $generatedTokenUrl = DEFAULT_BASE_URL . "/{$activeToken}";
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
     if (!empty($_SESSION['discord_user'])) {
         $ans = (int)($_POST['captcha_input'] ?? 0);
-        if ($ans === (int)$_SESSION['captcha_answer']) {
-            $token = generateDiscordToken($_SESSION['discord_user']['id']);
-            $generatedTokenUrl = DEFAULT_BASE_URL . "/{$token}";
+        if ($ans === (int)($_SESSION['captcha_answer'] ?? -1)) {
+            $activeToken = generateDiscordToken($_SESSION['discord_user']['id']);
+            $_SESSION['active_token'] = $activeToken;
+            $generatedTokenUrl = DEFAULT_BASE_URL . "/{$activeToken}";
             unset($_SESSION['captcha_answer']);
         } else {
             $captchaError = "Resposta incorreta. Tente novamente.";
@@ -640,54 +739,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
                 <span id="pingQuality" style="color: var(--muted); border-left: 1px solid var(--border); padding-left: 0.5rem">Verificando...</span>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                <span class="pill pill-accent">Hi-Res 24-bit / 96kHz</span>
-                <span class="pill" style="color:#f59e0b; border-color:rgba(245,158,11,0.3)">Dolby Atmos</span>
-                <span class="pill">100% Credential-Free</span>
+                <span class="pill pill-accent">Autenticação Obrigatória</span>
+                <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Hi-Res 24-bit / 96kHz</span>
+                <span class="pill">Sessão Auditada 24h</span>
             </div>
         </header>
 
         <section class="hero">
             <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem">
                 <span class="pill pill-accent">BitChord Addon Gateway</span>
-                <span class="pill">Hi-Res &bull; FLAC &bull; Dolby Atmos</span>
+                <span class="pill">NetEase &bull; KuWo &bull; QQ Music &bull; KuGou &bull; Audius</span>
             </div>
             <h1>BitChord Streaming Addon</h1>
             <div class="credits">Protocolo v1 &bull; Gateway oficial &bull; <strong>addon.palv.org</strong></div>
-            <p class="lead">Gateway de alta fidelidade e catálogo de módulos QuickJS para o aplicativo BitChord. Suporte completo a Hi-Res FLAC (24-bit/96kHz), Dolby Atmos espacial (E-AC-3) e MP3 320kbps descentralizado — tudo sem exigir contas ou logins dos usuários.</p>
+            <p class="lead">Gateway privado de alta fidelidade para o aplicativo BitChord. Para garantir estabilidade, prevenir abusos e monitorar a atividade das sessões, a autenticação via Discord é <strong>obrigatória</strong> para a emissão do endpoint de streaming.</p>
         </section>
 
-        <!-- Conexão Direta (Recomendado) -->
+        <!-- Emissão de Endpoint Tokenizado (Obrigatório) -->
         <section class="card">
             <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                Conectar ao BitChord (Sem Necessidade de Login)
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                Endpoint Pessoal de Acesso ao BitChord (24 Horas)
             </div>
-            <p class="card-desc">Você pode colar qualquer uma das URLs abaixo diretamente na aba de Fontes / Addons do aplicativo BitChord:</p>
+            <p class="card-desc">Conecte sua conta do Discord para autenticar sua sessão e emitir sua URL exclusiva do addon. Cada requisição ao player é vinculada com segurança ao seu usuário.</p>
             
-            <div style="display:flex; flex-direction:column; gap:1rem;">
-                <div>
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:0.35rem; display:block">URL Direta do Addon (Recomendado)</label>
-                    <div class="url-row">
-                        <div class="url-field" id="directAddonUrl">https://addon.palv.org</div>
-                        <button class="btn btn-primary" onclick="copyToClipboard('https://addon.palv.org', this, 'Copiar Addon')">Copiar Addon</button>
+            <div class="token-box">
+                <?php if (empty($_SESSION['discord_user'])): ?>
+                    <div style="text-align: center; padding: 2rem 1rem">
+                        <p style="margin-bottom: 1.25rem; color: var(--muted); font-size:0.95rem;">Faça login com o Discord para desbloquear seu endpoint pessoal do BitChord:</p>
+                        <a href="/?action=discord_login" class="discord-btn">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+                            </svg> Entrar com o Discord
+                        </a>
                     </div>
-                </div>
+                <?php else: ?>
+                    <div class="token-meta">
+                        <div style="display: flex; align-items: center; gap: 0.6rem">
+                            <img src="<?php echo htmlspecialchars($_SESSION['discord_user']['avatar']); ?>" style="width: 32px; height: 32px; border-radius: 50%" alt="avatar">
+                            <div>
+                                <span style="font-size:0.85rem;">Conectado como <strong><?php echo htmlspecialchars($_SESSION['discord_user']['username']); ?></strong></span>
+                                <div style="font-size:0.7rem; color:var(--muted); font-family:'JetBrains Mono', monospace">ID: <?php echo htmlspecialchars($_SESSION['discord_user']['id']); ?></div>
+                            </div>
+                        </div>
+                        <span class="pill pill-accent" style="color:var(--amber); border-color:rgba(245,158,11,0.3)">Sessão 24h</span>
+                    </div>
 
-                <div>
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:0.35rem; display:block">Manifesto Completo (JSON)</label>
-                    <div class="url-row">
-                        <div class="url-field" id="manifestUrl">https://addon.palv.org/manifest.json</div>
-                        <button class="btn btn-secondary" onclick="copyToClipboard('https://addon.palv.org/manifest.json', this, 'Copiar Manifest')">Copiar Manifest</button>
-                    </div>
-                </div>
-
-                <div>
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:0.35rem; display:block">Catálogo de Módulos QuickJS (Source Index)</label>
-                    <div class="url-row">
-                        <div class="url-field" id="indexJsonUrl">https://addon.palv.org/index.json</div>
-                        <button class="btn btn-secondary" onclick="copyToClipboard('https://addon.palv.org/index.json', this, 'Copiar Catálogo')">Copiar Catálogo</button>
-                    </div>
-                </div>
+                    <?php if (!$generatedTokenUrl): ?>
+                        <form method="POST" class="captcha-card">
+                            <label style="font-size: 0.85rem; color: var(--muted)">Desafio Humano Anti-Abuso: <strong><?php echo htmlspecialchars($_SESSION['captcha_prompt']); ?></strong></label>
+                            <div class="captcha-input-row">
+                                <input type="number" name="captcha_input" class="captcha-input" placeholder="Resultado numérico..." required autofocus>
+                                <button type="submit" name="submit_captcha" class="btn btn-primary">Gerar URL do Addon</button>
+                            </div>
+                            <?php if ($captchaError): ?>
+                                <span style="color: #f43f5e; font-size: 0.8rem"><?php echo htmlspecialchars($captchaError); ?></span>
+                            <?php endif; ?>
+                        </form>
+                    <?php else: ?>
+                        <div style="margin-top:0.5rem;">
+                            <label style="font-size:0.75rem; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:0.35rem; display:block">Sua URL Pessoal do Addon (Cole no BitChord)</label>
+                            <div class="url-row">
+                                <div class="url-field" id="tokenUrl"><?php echo htmlspecialchars($generatedTokenUrl); ?></div>
+                                <button class="btn btn-primary" id="copyBtn" onclick="copyTokenUrl()"><span id="copyText">Copiar Addon</span></button>
+                            </div>
+                            <div style="margin-top:0.75rem; font-size:0.8rem; color:var(--muted); line-height:1.5;">
+                                <strong>Como usar no BitChord:</strong> Abra o aplicativo &rarr; <em>Configurações</em> &rarr; <em>Fontes / Addons (Sources)</em> &rarr; <em>Adicionar Addon</em> &rarr; Cole a URL copiada acima.
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -697,25 +818,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 Testador de Busca e Streams em Tempo Real
             </div>
-            <p class="card-desc">Teste as buscas e a resolução de áudio dos provedores diretamente do navegador:</p>
+            <p class="card-desc">Valide a resolução dos motores em tempo real através da sua sessão autenticada:</p>
             
-            <div style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
-                <input type="text" id="liveSearchInput" class="captcha-input" placeholder="Digite uma música ou artista (ex: Daft Punk, Queen, Coldplay)..." value="Daft Punk" style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter') performLiveSearch()">
-                <button class="btn btn-primary" id="liveSearchBtn" onclick="performLiveSearch()">Buscar Faixas</button>
-            </div>
+            <?php if (empty($generatedTokenUrl)): ?>
+                <div style="background:rgba(255,255,255,0.02); border:1px dashed var(--border); border-radius:8px; padding:1.25rem; text-align:center; color:var(--muted); font-size:0.85rem;">
+                    Por favor, faça login com o Discord e gere seu token no card acima para utilizar o testador de áudio.
+                </div>
+            <?php else: ?>
+                <div style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
+                    <input type="text" id="liveSearchInput" class="captcha-input" placeholder="Digite uma música ou artista (ex: Daft Punk, Queen, Coldplay)..." value="Daft Punk" style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter') performLiveSearch()">
+                    <button class="btn btn-primary" id="liveSearchBtn" onclick="performLiveSearch()">Buscar Faixas</button>
+                </div>
 
-            <div id="liveSearchResults" style="min-height:50px;">
-                <div style="color:var(--muted); font-size:0.85rem; text-align:center; padding:0.75rem;">Clique em "Buscar Faixas" para inspecionar os resultados e testar o handshake de áudio.</div>
-            </div>
+                <div id="liveSearchResults" style="min-height:50px;">
+                    <div style="color:var(--muted); font-size:0.85rem; text-align:center; padding:0.75rem;">Clique em "Buscar Faixas" para inspecionar os resultados e testar o handshake de áudio.</div>
+                </div>
+            <?php endif; ?>
         </section>
 
         <!-- Provedores & Módulos Disponíveis -->
         <section class="card">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-                Motores & Provedores Integrados
+                Motores & Provedores Integrados (Sem Credenciais do Usuário)
             </div>
-            <p class="card-desc">Todos os provedores são operados de forma segura e sem necessidade de credenciais do usuário:</p>
+            <p class="card-desc">Todos os provedores operam integrados ao gateway com resolução de alta fidelidade:</p>
             
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
                 <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:1rem;">
@@ -723,15 +850,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
                         <strong style="color:#fff; font-size:0.95rem;">NetEase Cloud Music</strong>
                         <span class="pill pill-accent">24-bit / 96kHz</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Catálogo comercial completo com streaming em FLAC Hi-Res autêntico via Meting CDN sem requisição de login.</p>
+                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Catálogo comercial completo com streaming em FLAC Hi-Res autêntico via CDN de alta velocidade.</p>
                 </div>
 
                 <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:1rem;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <strong style="color:#fff; font-size:0.95rem;">Tidal Spatial & Stereo</strong>
-                        <span class="pill" style="color:#f59e0b; border-color:rgba(245,158,11,0.3)">Dolby Atmos</span>
+                        <strong style="color:#fff; font-size:0.95rem;">KuWo Master Music</strong>
+                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">320 kbps MP3</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Mixagens imersivas em Dolby Atmos (E-AC-3) e faixas FLAC com failover automático e proteção contra timeout.</p>
+                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Resolução direta ultra-rápida (&lt;200ms) sem necessidade de proxy intermediário ou dependência do Monochrome.</p>
+                </div>
+
+                <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:1rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                        <strong style="color:#fff; font-size:0.95rem;">QQ Music (Tencent)</strong>
+                        <span class="pill">320 kbps MP3</span>
+                    </div>
+                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Milhões de faixas comerciais globais com entrega rápida de metadados e áudio estéreo.</p>
+                </div>
+
+                <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:1rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                        <strong style="color:#fff; font-size:0.95rem;">KuGou Music</strong>
+                        <span class="pill">320 kbps MP3</span>
+                    </div>
+                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Catálogo complementar de alta densidade para lançamentos e faixas populares internacionais.</p>
                 </div>
 
                 <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:1rem;">
@@ -749,53 +892,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
                     </div>
                     <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Coleção histórica de concertos ao vivo e áudio master público em 16-bit / 44.1 kHz FLAC não compactado.</p>
                 </div>
-            </div>
-        </section>
-
-        <!-- Gerador de Token 24h Opcional -->
-        <section class="card">
-            <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                Endpoint Personalizado Tokenizado (Opcional &bull; 24h)
-            </div>
-            <p class="card-desc">Caso queira isolar seu tráfego em uma URL com assinatura pessoal gerada por autenticação Discord:</p>
-            <div class="token-box">
-                <?php if (empty($_SESSION['discord_user'])): ?>
-                    <div style="text-align: center; padding: 1.5rem 0">
-                        <p style="margin-bottom: 1rem; color: var(--muted)">Faça login com o Discord para gerar seu token criptográfico pessoal.</p>
-                        <a href="/?action=discord_login" class="discord-btn">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-                            </svg> Entrar com o Discord
-                        </a>
-                    </div>
-                <?php else: ?>
-                    <div class="token-meta">
-                        <div style="display: flex; align-items: center; gap: 0.6rem">
-                            <img src="<?php echo htmlspecialchars($_SESSION['discord_user']['avatar']); ?>" style="width: 28px; height: 28px; border-radius: 50%" alt="avatar">
-                            <span>Conectado como <strong><?php echo htmlspecialchars($_SESSION['discord_user']['username']); ?></strong></span>
-                        </div>
-                        <span style="color: var(--amber); font-family: 'JetBrains Mono', monospace">24h TTL</span>
-                    </div>
-
-                    <?php if (!$generatedTokenUrl): ?>
-                        <form method="POST" class="captcha-card">
-                            <label style="font-size: 0.85rem; color: var(--muted)">Desafio Humano: <strong><?php echo htmlspecialchars($_SESSION['captcha_prompt']); ?></strong></label>
-                            <div class="captcha-input-row">
-                                <input type="number" name="captcha_input" class="captcha-input" placeholder="Resultado..." required autofocus>
-                                <button type="submit" name="submit_captcha" class="btn btn-primary">Gerar URL</button>
-                            </div>
-                            <?php if ($captchaError): ?>
-                                <span style="color: #f43f5e; font-size: 0.8rem"><?php echo htmlspecialchars($captchaError); ?></span>
-                            <?php endif; ?>
-                        </form>
-                    <?php else: ?>
-                        <div class="url-row">
-                            <div class="url-field" id="tokenUrl"><?php echo htmlspecialchars($generatedTokenUrl); ?></div>
-                            <button class="btn btn-secondary" id="copyBtn" onclick="copyTokenUrl()"><span id="copyText">Copiar</span></button>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
             </div>
         </section>
 
@@ -840,6 +936,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_captcha'])) {
     <script>
         window.CLIENT_IP = "<?php echo htmlspecialchars($clientIp); ?>";
         window.CENSORED_IP = "<?php echo htmlspecialchars($censoredIp); ?>";
+        window.ACTIVE_TOKEN = "<?php echo htmlspecialchars($activeToken); ?>";
     </script>
     <script src="/js/index.min.js"></script>
 </body>
