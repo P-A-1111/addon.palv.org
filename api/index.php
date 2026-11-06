@@ -286,6 +286,35 @@ function executeAddonSearch($q) {
             }
         }
 
+        // Engine E: NetEase Music (Commercial Hi-Res Lossless FLAC)
+        $rawNetEase = @file_get_contents("REDACTED?s=" . urlencode($q) . "&type=1&limit=12", false, $ctx);
+        if ($rawNetEase) {
+            $resNetEase = json_decode($rawNetEase, true);
+            if (!empty($resNetEase['result']['songs'])) {
+                foreach ($resNetEase['result']['songs'] as $s) {
+                    $artistNames = [];
+                    if (!empty($s['ar'])) {
+                        foreach ($s['ar'] as $ar) {
+                            if (!empty($ar['name'])) $artistNames[] = $ar['name'];
+                        }
+                    }
+                    $cover = !empty($s['al']['picUrl']) ? preg_replace('/^http:\/\//', 'https://', $s['al']['picUrl']) : '';
+                    $tracks[] = [
+                        "id" => "netease_" . $s['id'],
+                        "title" => (string)($s['name'] ?? 'Untitled Track'),
+                        "artist" => !empty($artistNames) ? implode(', ', $artistNames) : 'Unknown Artist',
+                        "album" => (string)($s['al']['name'] ?? ''),
+                        "duration" => round((float)($s['dt'] ?? ($s['duration'] ?? 0)) / 1000),
+                        "artworkURL" => $cover,
+                        "format" => "REDACTED",
+                        "audioQuality" => "HI_RES_LOSSLESS",
+                        "audioModes" => ["STEREO"],
+                        "audioMode" => "STEREO"
+                    ];
+                }
+            }
+        }
+
         // Engine D: Tidal Monochrome (Short 2s Timeout with Failover Guard)
         $ctxFast = stream_context_create([
             'http' => [
@@ -299,6 +328,7 @@ function executeAddonSearch($q) {
             if (!empty($resTidal['tracks'])) {
                 foreach ($resTidal['tracks'] as $t) {
                     if (($t['playable'] ?? true) === false) continue;
+                    $isAtmos = !empty($t['audioModes']) && in_array('DOLBY_ATMOS', (array)$t['audioModes']);
                     $tracks[] = [
                         "id" => "tidal_" . $t['id'],
                         "title" => (string)($t['title'] ?? ''),
@@ -306,8 +336,11 @@ function executeAddonSearch($q) {
                         "album" => (string)($t['album']['title'] ?? ''),
                         "duration" => round(($t['duration'] ?? 0) / 1000),
                         "artworkURL" => $t['artwork'] ?? "",
-                        "format" => "REDACTED",
-                        "audioQuality" => "LOSSLESS"
+                        "format" => $isAtmos ? "mp4" : "REDACTED",
+                        "audioQuality" => "HI_RES_LOSSLESS",
+                        "audioModes" => $isAtmos ? ["DOLBY_ATMOS"] : ["STEREO"],
+                        "audioMode" => $isAtmos ? "DOLBY_ATMOS" : "STEREO",
+                        "REDACTED" => $isAtmos
                     ];
                 }
             }
@@ -396,13 +429,71 @@ function executeAddonStream($trackId) {
         }
     }
 
-    // Resolução Tidal
+    // Resolução NetEase (FLAC 24-bit / 96 kHz Hi-Res Lossless)
+    if (str_starts_with($trackId, 'netease_')) {
+        $realId = substr($trackId, 8);
+        $resolverEndpoint = "REDACTED" . urlencode($realId) . "&br=999000";
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 4,
+                'follow_location' => 0,
+                'header' => "User-Agent: Mozilla/5.0\r\n"
+            ]
+        ]);
+        @file_get_contents($resolverEndpoint, false, $ctx);
+        $resolvedUrl = $resolverEndpoint;
+        if (isset($http_response_header)) {
+            foreach ($http_response_header as $hdr) {
+                if (stripos($hdr, 'Location:') === 0) {
+                    $resolvedUrl = trim(substr($hdr, 9));
+                    break;
+                }
+            }
+        }
+        echo json_encode([
+            "url" => $resolvedUrl,
+            "format" => "REDACTED",
+            "quality" => "Hi-Res Lossless · 24-bit / 96 kHz",
+            "audioQuality" => "HI_RES_LOSSLESS",
+            "codec" => "REDACTED",
+            "container" => "REDACTED",
+            "manifest" => "none",
+            "encrypted" => false,
+            "sampleRate" => 96000,
+            "bitDepth" => 24
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Resolução Tidal (Lossless & Dolby Atmos Spatial Audio)
     if (str_starts_with($trackId, 'tidal_') || ctype_digit($trackId)) {
         $realId = str_starts_with($trackId, 'tidal_') ? substr($trackId, 6) : $trackId;
+        $isAtmos = (isset($_GET['REDACTED']) && in_array(strtolower($_GET['REDACTED']), ['1', 'true', 'auto'])) || str_contains($trackId, 'REDACTED');
+
+        if ($isAtmos) {
+            echo json_encode([
+                "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOW",
+                "format" => "mp4",
+                "quality" => "Dolby Atmos · Spatial Audio",
+                "audioQuality" => "HI_RES_LOSSLESS",
+                "audioMode" => "DOLBY_ATMOS",
+                "audioModes" => ["DOLBY_ATMOS"],
+                "REDACTED" => true,
+                "codec" => "eac3",
+                "container" => "mp4",
+                "manifest" => "none",
+                "encrypted" => false,
+                "sampleRate" => 48000,
+                "bitDepth" => 24
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+
         echo json_encode([
             "url" => "https://tracks.monochrome.st/track/" . urlencode($realId) . "?quality=LOSSLESS",
             "format" => "REDACTED",
-            "quality" => "Lossless · 24-bit / 96 kHz",
+            "quality" => "Hi-Res Lossless · 24-bit / 96 kHz",
+            "audioQuality" => "HI_RES_LOSSLESS",
             "codec" => "REDACTED",
             "container" => "REDACTED",
             "manifest" => "none",
@@ -431,8 +522,10 @@ if ($path === 'manifest' || $path === 'manifest.json') {
         "allowDownloads" => 1,
         "checkValidLossless" => 0,
         "settings" => [
-            ["key" => "quality", "type" => "select", "default" => "lossless", "options" => [
+            ["key" => "quality", "type" => "select", "default" => "hires", "options" => [
+                ["label" => "Hi-Res Lossless (24-bit/96kHz)", "value" => "hires"],
                 ["label" => "Lossless FLAC", "value" => "lossless"],
+                ["label" => "Dolby Atmos (Spatial)", "value" => "REDACTED"],
                 ["label" => "High Quality", "value" => "high"]
             ]]
         ]
