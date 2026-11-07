@@ -1,88 +1,28 @@
 {
   "id": "bsm-palv",
-  "name": "BitChord Streaming Modules",
-  "version": "1.0.0",
-  "description": "Credentialless FLAC and High Quality streaming modules for BitChord",
+  "name": "palv's addon (24h)",
+  "version": "2.0.0",
+  "description": "palv personal high-fidelity BitChord streaming addon gateway",
   "author": "BitChord Addon",
   "bitchordAuth": true,
   "checkValidLossless": 0,
   "resources": [
     "search",
-    "stream"
+    "stream",
+    "isrc"
   ],
   "types": [
     "music"
   ],
   "category:music": [
     {
-      "id": "kuwo-music",
-      "name": "KuWo Music (Direct 320kbps)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Credentialless commercial music search and high quality direct 320 kbps MP3 stream resolution via KuWo antiserver CDN without requiring login or account.",
-      "tags": [
-        "KUWO",
-        "HIGH QUALITY",
-        "320KBPS",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/kuwo-music.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-06"
-    },
-    {
-      "id": "archive-REDACTED",
-      "name": "Internet Archive FLAC (REDACTED)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Credentialless live/bootleg FLAC via REDACTED advancedsearch + metadata fan-out, with 4-byte Flac check. Races Tidal so one slow host never defines the upgrade; holds tapers Tidal misses (Pure Hex lives, niche shoegaze).",
-      "tags": [
-        "ARCHIVE",
-        "LOSSLESS",
-        "FLAC",
-        "LIVE",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/archive-REDACTED.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-10-05"
-    },
-    {
-      "id": "audius-music",
-      "name": "Audius Music (Decentralized)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Credentialless decentralized music catalog and streaming via public Audius nodes (REDACTED), serving high-bitrate audio without accounts or tokens.",
-      "tags": [
-        "AUDIUS",
-        "STREAMING",
-        "HIGH QUALITY",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/audius-music.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-06"
-    },
-    {
-      "id": "netease-REDACTED",
+      "id": "netease",
       "name": "NetEase Cloud Music (Hi-Res FLAC)",
       "author": "community",
       "version": "1.0.0",
       "code": 4,
       "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 24-bit / 96 kHz Hi-Res Lossless FLAC streams via Meting CDN resolution without login.",
+      "description": "Credentialless commercial catalog with authentic 24-bit / 96 kHz Hi-Res Lossless FLAC streams via signed-route & Meting CDN resolution without login.",
       "tags": [
         "NETEASE",
         "HI-RES",
@@ -91,13 +31,78 @@
         "NO LOGIN",
         "NO ACCOUNT"
       ],
-      "download": "modules/netease-REDACTED.js",
+      "download": "modules/netease.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-06"
+      "lastUpdated": "2026-11-07"
     },
     {
-      "id": "qobuz-official",
+      "id": "joox",
+      "name": "JOOX Master FLAC (Lossless Commercial)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "True lossless bit-perfect commercial music streaming in 16-bit / 44.1 kHz FLAC format directly from Tencent JOOX CDN.",
+      "tags": [
+        "JOOX",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "COMMERCIAL",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/joox.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "classical",
+      "name": "Classical Music Hi-Res FLAC (Musopen & Archive)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
+      "tags": [
+        "CLASSICAL",
+        "HI-RES",
+        "SYMPHONY",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/classical.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "archive",
+      "name": "Internet Archive FLAC (REDACTED)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Bit-perfect uncompressed studio masters and rare historical recordings in 16-bit / 44.1 kHz FLAC format without login.",
+      "tags": [
+        "ARCHIVE",
+        "LOSSLESS",
+        "FLAC",
+        "STUDIO MASTER",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/archive.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "qobuz",
       "name": "Qobuz Studio Hi-Res (24-bit/192kHz)",
       "author": "community",
       "version": "1.0.0",
@@ -111,10 +116,31 @@
         "FLAC",
         "24-BIT"
       ],
-      "download": "modules/qobuz-official.js",
+      "download": "modules/qobuz.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-06"
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "subsonic",
+      "name": "Subsonic & Navidrome Hi-Res FLAC",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Connects BitChord to any Subsonic, Navidrome or Airsonic media server delivering raw uncompressed 16-bit / 24-bit FLAC streams.",
+      "tags": [
+        "SUBSONIC",
+        "NAVIDROME",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "SELF-HOSTED"
+      ],
+      "download": "modules/subsonic.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
     }
   ]
 }

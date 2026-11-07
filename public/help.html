@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description" content="Help Center and Troubleshooting Guide for palv's BitChord Addon Gateway. Frequently asked questions, setup tips, FLAC audio playback solutions, and token renewals.">
+    <meta name="keywords" content="BitChord help, BitChord FAQ, FLAC troubleshooting, Hi-Res audio setup, lossless streaming support, 24-hour token help">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>Help Center & FAQ | palv's Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css">
+    <link rel="preconnect" href="REDACTED">
+    <link rel="preconnect" href="REDACTED" crossorigin>
+    <link href="REDACTED" rel="stylesheet">
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+</head>
+<body>
+    <div class="container" style="max-width: min(100% - 1.5rem, 1080px);">
+        <header class="top-bar">
+            <nav class="nav-links">
+                <a href="/">&larr; Home</a>
+                <a href="/docs">Documentation</a>
+                <a href="/help" class="active">Help & FAQ</a>
+                <a href="/about">About</a>
+                <a href="/contact">Contact</a>
+            </nav>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <span class="pill pill-accent">Support Center</span>
+                <span class="pill pill-emerald">Community Help</span>
+            </div>
+        </header>
+
+        <section class="hero">
+            <h1>Help Center & Frequently Asked Questions</h1>
+            <p class="lead">Find clear answers to questions regarding BitChord addon installation, token renewal, bit-perfect FLAC audio playback, DAC settings, and network troubleshooting.</p>
+        </section>
+
+        <!-- Retype-Style Docs Layout -->
+        <div class="docs-layout">
+            <aside class="docs-sidebar">
+                <div class="docs-sidebar-group">
+                    <div class="docs-sidebar-title">Categories</div>
+                    <ul class="docs-sidebar-links">
+                        <li><a href="#general">General & Architecture</a></li>
+                        <li><a href="#setup">Installation & Setup</a></li>
+                        <li><a href="#audio">Audio Quality & FLAC</a></li>
+                        <li><a href="#tokens">Tokens & Sessions</a></li>
+                        <li><a href="#troubleshooting">Troubleshooting</a></li>
+                        <li><a href="#support">Community Support</a></li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="docs-content">
+                <section class="ad-container" aria-label="Sponsored Content">
+                    <span class="ad-badge">Sponsored Advertisement</span>
+                    <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                        Audiophile Headphone Amplifiers & DACs &bull; Verified Partner Ad
+                    </div>
+                </section>
+
+                <!-- Section: General -->
+                <section id="general">
+                    <h2>1. General Questions</h2>
+                    
+                    <h3>What is palv's BitChord Addon Gateway?</h3>
+                    <p>It is an open, credential-free indexing relay designed for the BitChord player. It aggregates high-resolution lossless FLAC audio streams from verified public digital music repositories and presents them directly to your device without requiring paid subscriptions.</p>
+
+                    <h3>Is the gateway free to use?</h3>
+                    <p>Yes. The gateway is 100% free of charge. Server costs and edge bandwidth are sustained through non-intrusive advertisements and community support.</p>
+                </section>
+
+                <!-- Section: Setup -->
+                <section id="setup">
+                    <h2>2. Installation & Setup</h2>
+
+                    <h3>How do I add this gateway to the BitChord app?</h3>
+                    <p>Follow these quick steps:</p>
+                    <ol>
+                        <li>On the home page, authenticate with Discord to generate your personal 24-hour link.</li>
+                        <li>Click <strong>Unlock Addon URL</strong> and watch the brief sponsor ad.</li>
+                        <li>Copy the revealed Addon URL.</li>
+                        <li>Open BitChord, navigate to <strong>Settings</strong> &rarr; <strong>Addons / Sources</strong> &rarr; <strong>Add Custom Addon</strong>.</li>
+                        <li>Paste your URL. BitChord will immediately load your high-resolution audio library.</li>
+                    </ol>
+
+                    <div class="callout callout-tip">
+                        <strong>Mobile Shortcut</strong>
+                        If you are using BitChord on an Android or iOS device, you can simply tap the <em>Install in BitChord</em> button to register the manifest automatically via the <code>bitchord://</code> protocol handler.
+                    </div>
+                </section>
+
+                <!-- Section: Audio Quality -->
+                <section id="audio">
+                    <h2>3. Audio Quality & FLAC</h2>
+
+                    <h3>Why does the gateway only stream FLAC?</h3>
+                    <p>Lossy compression formats (such as MP3, AAC, and OGG) achieve smaller file sizes by discarding subtle acoustic nuances, spatial depth, and high frequencies. By streaming 100% uncompressed Free Lossless Audio Codec (.REDACTED), the audio reaching your headphones or speakers is an exact bit-for-bit duplicate of the studio recording.</p>
+
+                    <h3>How do I ensure bit-perfect output to my DAC?</h3>
+                    <p>If you connect your phone or computer to an external USB DAC, operating system mixers often resample all audio to 48 kHz. In BitChord settings, enable <strong>Direct USB Audio</strong> (or WASAPI Exclusive mode on Windows) to send raw PCM data directly to the hardware converter.</p>
+
+                    <div class="callout callout-info">
+                        <strong>Hi-Res Sample Rates</strong>
+                        Our engines provide both standard Red Book CD quality (16-bit / 44.1 kHz) and Studio Master quality (24-bit / 96 kHz or 192 kHz). The player displays the active bit depth on the playback screen.
+                    </div>
+                </section>
+
+                <!-- Section: Tokens -->
+                <section id="tokens">
+                    <h2>4. Tokens & Sessions</h2>
+
+                    <h3>Why do session tokens expire after 24 hours?</h3>
+                    <p>Time-limited sessions prevent automated scraping scripts from overloading edge servers and consuming bandwidth intended for genuine listeners. There is no listening quota during your 24-hour window.</p>
+
+                    <h3>How do I renew an expired token?</h3>
+                    <p>Visit the home page in your browser. Since your Discord login is remembered, simply click your session refresh button to extend your token for another 24 hours. Your saved playlists in BitChord remain completely unaffected.</p>
+                </section>
+
+                <!-- Section: Troubleshooting -->
+                <section id="troubleshooting">
+                    <h2>5. Troubleshooting</h2>
+
+                    <h3>A track is stuttering or buffering frequently. What can I do?</h3>
+                    <p>High-resolution 24-bit FLAC streams are significantly larger than standard music files (ranging from 30 to 80 megabytes per song). If your internet connection experiences latency spikes, increase BitChord's playback buffer in <strong>Audio Settings</strong> to 20 or 30 seconds.</p>
+
+                    <h3>Why did I receive a VPN / Proxy warning?</h3>
+                    <p>To mitigate distributed denial-of-service attempts, connections originating from known commercial hosting datacenters and proxy providers are restricted. Please disconnect your commercial VPN and reconnect using your home broadband or mobile carrier network.</p>
+
+                    <h3>A specific search query returns no results. Why?</h3>
+                    <p>Our search pipeline uses strict token disambiguation to prevent mismatched tracks or generic spoken podcasts from masquerading as songs. If a track is not available in lossless FLAC format within the catalog, it will not be displayed.</p>
+                </section>
+
+                <!-- Section: Support -->
+                <section id="support">
+                    <h2>6. Community Support</h2>
+                    <p>Need additional assistance or want to report an issue? Check our <a href="/contact" style="color:var(--accent);">Contact Page</a> for support email details and community discussion channels.</p>
+                </section>
+
+                <section class="ad-container" style="margin-top:2.5rem;" aria-label="Sponsored Content">
+                    <span class="ad-badge">Sponsored Advertisement</span>
+                    <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                        High-Fidelity Audio Accessories Sponsor &bull; Verified Partner Ad
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <footer>
+            <div class="footer-row">
+                <div style="color:var(--text-muted); font-size:0.85rem">&copy; 2026 palv &bull; BitChord Addon Gateway</div>
+                <ul class="footer-links">
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/help">Help & FAQ</a></li>
+                    <li><a href="/about">About</a></li>
+                    <li><a href="/contact">Contact</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                    <li><a href="/terms">Terms</a></li>
+                    <li><a href="/dmca">DMCA</a></li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+    <script src="/js/index.min.js"></script>
+</body>
+</html>
