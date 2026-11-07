@@ -1,0 +1,16 @@
+input: docs
+output: .retype
+url: addon.palv.org
+
+branding:
+  title: palv addon
+  label: Docs
+
+links:
+  - text: Home
+    link: https://addon.palv.org
+  - text: GitHub
+    link: https://github.com/palv/addon
+
+footer:
+  copyright: "&copy; 2026 palv &bull; BitChord Addon Gateway"
