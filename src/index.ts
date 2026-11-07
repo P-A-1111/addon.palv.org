@@ -706,23 +706,23 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 <span class="mono" id="pingMs">24 ms</span>
                 <span id="pingQuality" style="color: var(--emerald); border-left: 1px solid var(--border); padding-left: 0.5rem">Optimal</span>
             </div>
-            <nav style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
-                <a href="/docs" style="color:#fff; text-decoration:none; font-weight:600; font-size:0.85rem; padding:0.25rem 0.5rem;">Docs</a>
-                <span style="color:var(--border);">|</span>
-                <a href="/help" style="color:var(--muted); text-decoration:none; font-weight:600; font-size:0.85rem; padding:0.25rem 0.5rem;">Help & FAQ</a>
-                <span style="color:var(--border);">|</span>
-                <span class="pill pill-accent" style="color:#10b981; border-color:rgba(16,185,129,0.3)">100% FLAC</span>
+            <nav class="nav-links">
+                <a href="/docs">Docs</a>
+                <a href="/help">Help & FAQ</a>
+                <a href="/about">About</a>
+                <a href="/contact">Contact</a>
+                <span class="pill pill-emerald">100% FLAC</span>
             </nav>
         </header>
 
         <section class="hero">
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap:wrap;">
+            <div class="hero-tags">
                 <span class="pill pill-accent">prodpwh addon</span>
-                <span class="pill">100% Free &bull; Lossless & High Quality</span>
+                <span class="pill pill-emerald">Bit-Perfect Audio</span>
             </div>
-            <h1>prodpwh addon (24h)</h1>
-            <div class="credits">Lossless FLAC &bull; 24-Hour Session &bull; BitChord Compatible</div>
-            <p class="lead">Personal authenticated streaming gateway for the BitChord music player on Cloudflare's global edge network. Connect your Discord account to generate your 24-hour personal streaming URL. Works seamlessly with Bluetooth, headphones, speakers, and lossless DACs.</p>
+            <h1>prodpwh addon</h1>
+            <div class="credits">Lossless FLAC &bull; 24-Hour Auth Session &bull; BitChord Gateway</div>
+            <p class="lead">Credential-free lossless audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest.</p>
         </section>
 
         <!-- Access / Addon URL Card -->
@@ -731,7 +731,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                 Personal Streaming Endpoint (24-Hour Session)
             </div>
-            <p class="card-desc">Sign in with Discord to activate your authenticated addon link. Each streaming request is securely routed to high-speed CDNs without rate limits.</p>
+            <p class="card-desc">Authenticate to issue your 24-hour manifest. Stream requests route directly through lossless edge mirrors.</p>
             
             ${!user ? `
                 <div style="text-align: center; padding: 2.25rem 1rem">
@@ -818,15 +818,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         <section class="card">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-                Streaming Engines & Live Edge Latency (Every 3s)
+                Streaming Engines & Edge Telemetry
             </div>
-            <p class="card-desc">All available engines stream exclusively in bit-perfect Lossless FLAC format. Dynamic network response latency is measured live every 3 seconds:</p>
+            <p class="card-desc">All backends stream in lossless FLAC format. Dynamic latency is measured in real time every 3 seconds:</p>
             <div class="provider-grid">
                 <div class="provider-card">
                     <div class="provider-header">
                         <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-netease"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">NetEase Cloud Music</strong>
+                            <strong style="color:#fff; font-size:0.95rem;">NetEase Music</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-netease">34 ms</span>
                     </div>
@@ -834,7 +834,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
                         <span class="pill">Hi-Res Lossless</span>
                     </div>
-                    <p class="provider-desc">Comprehensive commercial catalog with authentic Hi-Res Lossless FLAC master streams (up to 1622 kbps) without accounts.</p>
+                    <p class="provider-desc">Mainstream catalog with Hi-Res Lossless master streams (up to 1622 kbps) without accounts.</p>
                 </div>
 
                 <div class="provider-card">
@@ -849,14 +849,14 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="pill pill-emerald">16-bit / 44.1kHz FLAC</span>
                         <span class="pill">Tencent CDN</span>
                     </div>
-                    <p class="provider-desc">Bit-perfect commercial Western & Asian catalog streaming direct uncompressed FLAC audio without credentials.</p>
+                    <p class="provider-desc">Western and Asian catalog streaming uncompressed FLAC directly from fast CDN mirrors.</p>
                 </div>
 
                 <div class="provider-card">
                     <div class="provider-header">
                         <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-classical"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Classical Music Hi-Res</strong>
+                            <strong style="color:#fff; font-size:0.95rem;">Classical Hi-Res</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
                     </div>
@@ -864,7 +864,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
                         <span class="pill">Musopen & Archive</span>
                     </div>
-                    <p class="provider-desc">Lossless classical studio recordings and symphonic masters (16-bit/44.1kHz and 24-bit/96kHz) with dedicated keyword protection.</p>
+                    <p class="provider-desc">Symphonic masters and studio recordings with strict classical-query disambiguation.</p>
                 </div>
 
                 <div class="provider-card">
@@ -879,7 +879,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="pill pill-emerald">Studio Master FLAC</span>
                         <span class="pill">archive.org</span>
                     </div>
-                    <p class="provider-desc">Cryptographically verified bit-perfect studio recordings and historical preservation masters in 16-bit FLAC.</p>
+                    <p class="provider-desc">Bit-perfect historical recordings and preservation masters in verified lossless audio.</p>
                 </div>
 
                 <div class="provider-card">
@@ -894,7 +894,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="pill pill-emerald">24-bit / 192kHz</span>
                         <span class="pill">Studio Master</span>
                     </div>
-                    <p class="provider-desc">Ultra-resolution studio master audio gateway capable of resolving up to 24-bit / 192 kHz FLAC streams.</p>
+                    <p class="provider-desc">Ultra-resolution studio master gateway resolving up to 24-bit / 192 kHz FLAC streams.</p>
                 </div>
             </div>
         </section>
@@ -905,15 +905,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                 Core Architecture & Platform Advantages
             </div>
-            <p class="card-desc">Engineered for authentic bit-perfect streaming with cryptographic edge security, multi-proxy redundancy, and active noise elimination:</p>
+            <p class="card-desc">Engineered for authentic bit-perfect streaming with edge security, multi-proxy redundancy, and active noise filtering:</p>
 
             <div class="benefits-grid">
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">GDStudio Proxy Priority</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Primary + Redundant</span>
+                        <span class="benefit-title">Reverse Proxy Failover</span>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Primary + Mirror</span>
                     </div>
-                    <p class="benefit-desc">Commercial NetEase and JOOX queries route through high-speed reverse proxies first. Automated failover mirrors step in immediately if upstream limits are reached, maintaining zero playback downtime.</p>
+                    <p class="benefit-desc">Commercial queries route through high-speed proxies with automated fallback to secondary endpoints if rate limits are reached.</p>
                 </div>
 
                 <div class="benefit-card">
@@ -921,40 +921,68 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span class="benefit-title">Guarded Classical Hi-Res</span>
                         <span class="pill pill-emerald" style="font-size:0.65rem;">24-bit FLAC</span>
                     </div>
-                    <p class="benefit-desc">Lossless symphonic masters and orchestral recordings from Musopen and Archive digital vaults. Protected by a 60+ classical indicator filter (Beethoven, Mozart, BWV, Op.) so it never hijacks modern pop or rock tracks.</p>
+                    <p class="benefit-desc">60+ classical indicators safeguard symphonic searches so orchestral repositories never hijack modern pop or rock titles.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Lossless Bit-Perfect FLAC Passthrough</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Direct Stream</span>
+                        <span class="benefit-title">Direct FLAC Passthrough</span>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Zero Transcode</span>
                     </div>
-                    <p class="benefit-desc">Audio streams are routed untouched without lossy transcoding or compression. Clean uncompressed FLAC audio packets reach your player bit-for-bit as mastered in the studio.</p>
+                    <p class="benefit-desc">Audio payloads stream untouched without lossy transcoding. Clean audio packets reach your player bit-for-bit.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Semantic Anti-Noise Filter</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">Active Sanitization</span>
+                        <span class="benefit-title">Catalog Sanitizer</span>
+                        <span class="pill pill-emerald" style="font-size:0.65rem;">Noise Elimination</span>
                     </div>
-                    <p class="benefit-desc">Archive repositories often include spoken podcasts, sermons, commentaries, and radio shows. Our parser actively discards non-musical content, returning strictly bit-perfect music tracks.</p>
+                    <p class="benefit-desc">Search pipeline discards spoken podcasts, sermons, and commentaries, returning strictly music tracks.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Acoustic Hierarchy Ladder</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">Bit-Perfect DAC</span>
+                        <span class="benefit-title">Arbitration Hierarchy</span>
+                        <span class="pill pill-emerald" style="font-size:0.65rem;">Quality First</span>
                     </div>
-                    <p class="benefit-desc">When a track exists on multiple providers, our arbitration ladder prioritizes 24-bit / 96 kHz studio masters over 16-bit / 44.1 kHz CD audio, streaming genuine uncompressed FLAC to your DAC.</p>
+                    <p class="benefit-desc">Automatically selects 24-bit / 96 kHz studio masters over 16-bit / 44.1 kHz when tracks exist on multiple backends.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Live 3s Edge Telemetry</span>
+                        <span class="benefit-title">Live 3s Telemetry</span>
                         <span class="pill pill-accent" style="font-size:0.65rem;">Real-Time Ping</span>
                     </div>
-                    <p class="benefit-desc">Dynamic network latency is measured live every 3 seconds across every streaming backend from Cloudflare edge nodes, providing accurate, real-time status and sub-second stream resolution.</p>
+                    <p class="benefit-desc">Dynamic latency polling every 3 seconds measures all backends from Cloudflare edge nodes for continuous health monitoring.</p>
                 </div>
+            </div>
+        </section>
+
+        <section class="ad-container" style="margin-top:2rem;" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <script>
+                  atOptions = {
+                    'key' : '6c4ebf7dceef69d2b54aafbcf7fec247',
+                    'format' : 'iframe',
+                    'height' : 90,
+                    'width' : 728,
+                    'params' : {}
+                  };
+                </script>
+                <script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script>
+            </div>
+            <div class="ad-mobile">
+                <script>
+                  atOptions = {
+                    'key' : '21a708fb8dc7b283fa7cf780baa6c8bf',
+                    'format' : 'iframe',
+                    'height' : 250,
+                    'width' : 300,
+                    'params' : {}
+                  };
+                </script>
+                <script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script>
             </div>
         </section>
 
