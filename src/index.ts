@@ -688,12 +688,14 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
     <title>prodpwh addon (24h) | BitChord Streaming Gateway</title>
-    <link rel="stylesheet" href="/css/index.min.css">
+    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED" rel="stylesheet">
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+    <script>(function(s){s.dataset.zone='12213799',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script>(function(s){s.dataset.zone='12213800',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 </head>
 <body>
     <div class="container">
@@ -821,78 +823,78 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             <p class="card-desc">All available engines stream exclusively in bit-perfect Lossless FLAC format. Dynamic network response latency is measured live every 3 seconds:</p>
             <div class="provider-grid">
                 <div class="provider-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-netease"></div>
                             <strong style="color:#fff; font-size:0.95rem;">NetEase Cloud Music</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-netease">34 ms</span>
                     </div>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
-                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 96kHz FLAC</span>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
                         <span class="pill">Hi-Res Lossless</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Comprehensive commercial catalog with authentic Hi-Res Lossless FLAC master streams (up to 1622 kbps) without accounts.</p>
+                    <p class="provider-desc">Comprehensive commercial catalog with authentic Hi-Res Lossless FLAC master streams (up to 1622 kbps) without accounts.</p>
                 </div>
 
                 <div class="provider-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-joox"></div>
                             <strong style="color:#fff; font-size:0.95rem;">JOOX Master FLAC</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-joox">46 ms</span>
                     </div>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
-                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">16-bit / 44.1kHz FLAC</span>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">16-bit / 44.1kHz FLAC</span>
                         <span class="pill">Tencent CDN</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Bit-perfect commercial Western & Asian catalog streaming direct uncompressed FLAC audio without credentials.</p>
+                    <p class="provider-desc">Bit-perfect commercial Western & Asian catalog streaming direct uncompressed FLAC audio without credentials.</p>
                 </div>
 
                 <div class="provider-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-classical"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Classical Music Hi-Res</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
                     </div>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
-                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 96kHz FLAC</span>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
                         <span class="pill">Musopen & Archive</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Lossless classical studio recordings and symphonic masters (16-bit/44.1kHz and 24-bit/96kHz) with dedicated keyword protection.</p>
+                    <p class="provider-desc">Lossless classical studio recordings and symphonic masters (16-bit/44.1kHz and 24-bit/96kHz) with dedicated keyword protection.</p>
                 </div>
 
                 <div class="provider-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-archive"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Internet Archive FLAC</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-archive">72 ms</span>
                     </div>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
-                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Studio Master FLAC</span>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">Studio Master FLAC</span>
                         <span class="pill">REDACTED</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Cryptographically verified bit-perfect studio recordings and historical preservation masters in 16-bit FLAC.</p>
+                    <p class="provider-desc">Cryptographically verified bit-perfect studio recordings and historical preservation masters in 16-bit FLAC.</p>
                 </div>
 
                 <div class="provider-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.4rem;">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-qobuz"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Qobuz Studio Gateway</strong>
                         </div>
                         <span class="pill pill-accent mono" id="lat-qobuz">39 ms</span>
                     </div>
-                    <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
-                        <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 192kHz</span>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">24-bit / 192kHz</span>
                         <span class="pill">Studio Master</span>
                     </div>
-                    <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">Ultra-resolution studio master audio gateway capable of resolving up to 24-bit / 192 kHz FLAC streams.</p>
+                    <p class="provider-desc">Ultra-resolution studio master audio gateway capable of resolving up to 24-bit / 192 kHz FLAC streams.</p>
                 </div>
             </div>
         </section>
@@ -958,17 +960,17 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <footer>
             <div class="footer-row">
-                <div style="color: var(--muted); font-size: 0.8rem">&copy; 2026 prodpwh addon. All rights reserved.</div>
-                <ul class="footer-links">
-                    <li><a href="/">Home</a></li>
-                    <li><a href="/docs">Docs</a></li>
-                    <li><a href="/help">Help & FAQ</a></li>
-                    <li><a href="/about">About</a></li>
-                    <li><a href="/contact">Contact</a></li>
-                    <li><a href="/privacy">Privacy</a></li>
-                    <li><a href="/terms">Terms</a></li>
-                    <li><a href="/dmca">DMCA</a></li>
-                </ul>
+                <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 prodpwh addon. All rights reserved.</div>
+                <nav class="footer-links" aria-label="Footer Navigation">
+                    <a href="/">Home</a>
+                    <a href="/docs">Docs</a>
+                    <a href="/help">Help & FAQ</a>
+                    <a href="/about">About</a>
+                    <a href="/contact">Contact</a>
+                    <a href="/privacy">Privacy</a>
+                    <a href="/terms">Terms</a>
+                    <a href="/dmca">DMCA</a>
+                </nav>
             </div>
         </footer>
     </div>
@@ -978,7 +980,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         window.CENSORED_IP = "${censoredIp}";
         window.ACTIVE_TOKEN = "${activeToken}";
     </script>
-    <script src="/js/index.min.js"></script>
+    <script src="/js/index.min.js?v=2.3"></script>
 </body>
 </html>`;
 }
@@ -1355,13 +1357,13 @@ export default {
 
     if (path === 'css/index.min.css') {
       return new Response(CSS_INDEX, {
-        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }
+        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
       });
     }
 
     if (path === 'js/index.min.js') {
       return new Response(JS_INDEX, {
-        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
       });
     }
 
