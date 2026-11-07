@@ -17,6 +17,7 @@ const bitchordAuth = createBitChordAuth({ hosts: ['addon.palv.org'] });
 const DEFAULT_SECRET = '';
 const DISCORD_CLIENT_ID = '1366535260938043482';
 const DISCORD_REDIRECT_URI = 'https://addon.palv.org/?action=discord_callback';
+const DEFAULT_DISCORD_CLIENT_SECRET = '';
 
 // ── Web Crypto Token Signing & Verification ────────────────────────────────
 async function getHmacSignature(payload: string, secret: string): Promise<string> {
@@ -1254,40 +1255,40 @@ export default {
       return new Response('ok', { headers: corsHeaders });
     }
 
-    // ── Legal, Support & Compliance Pages (AdSense Ready) ───────────────────
+    // ── Legal, Support & Compliance Pages (AdSense & Monetag Ready) ─────────
     if (path === 'docs') {
       return new Response(DOCS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'help') {
       return new Response(HELP_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'about') {
       return new Response(ABOUT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'contact') {
       return new Response(CONTACT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'privacy') {
       return new Response(PRIVACY_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
       });
     }
 
