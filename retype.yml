@@ -1,0 +1,16 @@
+input: docs
+output: .retype
+url: addon.palv.org
+
+branding:
+  title: prodpwh addon
+  label: Docs
+
+links:
+  - text: Home
+    link: https://addon.palv.org
+  - text: GitHub
+    link: https://github.com/prodpwh/addon
+
+footer:
+  copyright: "&copy; 2026 prodpwh &bull; BitChord Addon Gateway"
