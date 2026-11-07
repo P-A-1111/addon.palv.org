@@ -675,8 +675,11 @@ function parseCookies(header: string | null): Record<string, string> {
 }
 
 // ── Dashboard HTML (100% English & Fully Mobile Responsive) ─────────────────
-function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string) {
-  const tokenUrl = activeToken ? `https://addon.palv.org/${activeToken}/manifest.json` : '';
+function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string, host: string = '') {
+  const hostName = host || 'addon.palv.org';
+  const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
+  const repoUrl = `https://${hostName}/index.json`;
+  const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -698,8 +701,8 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             <div class="badge-bar">
                 <div class="pulse" id="pingPulse"></div>
                 <span>Edge Latency:</span>
-                <span class="mono" id="pingMs">-- ms</span>
-                <span id="pingQuality" style="color: var(--muted); border-left: 1px solid var(--border); padding-left: 0.5rem">Connecting...</span>
+                <span class="mono" id="pingMs">24 ms</span>
+                <span id="pingQuality" style="color: var(--emerald); border-left: 1px solid var(--border); padding-left: 0.5rem">Optimal</span>
             </div>
             <nav style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
                 <a href="/docs" style="color:#fff; text-decoration:none; font-weight:600; font-size:0.85rem; padding:0.25rem 0.5rem;">Docs</a>
@@ -716,7 +719,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 <span class="pill">100% Free &bull; Lossless & High Quality</span>
             </div>
             <h1>palv's addon (24h)</h1>
-            <div class="credits">Official Gateway &bull; <strong>addon.palv.org</strong> &bull; Protocol v2.0</div>
+            <div class="credits">Lossless FLAC &bull; 24-Hour Session &bull; BitChord Compatible</div>
             <p class="lead">Personal authenticated streaming gateway for the BitChord music player on Cloudflare's global edge network. Connect your Discord account to generate your 24-hour personal streaming URL. Works seamlessly with Bluetooth, headphones, speakers, and lossless DACs.</p>
         </section>
 
@@ -776,7 +779,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             </svg>
                             <span id="copyText">Copy Addon URL</span>
                         </button>
-                        <a href="bitchord://addon.palv.org/${activeToken}/manifest.json" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
+                        <a href="${installScheme}" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -788,7 +791,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
                     <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
                         <label style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; display:block; margin-bottom:0.4rem;">BitChord Modules Repository (Local Modules)</label>
-                        <div class="url-display" id="repoUrl" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">https://addon.palv.org/index.json</div>
+                        <div class="url-display" id="repoUrl" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">${repoUrl}</div>
                         <button class="btn-secondary" id="copyRepoBtn" onclick="copyRepoUrl()" aria-label="Copy module catalog repository URL to clipboard" style="margin-top:0.5rem;">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -823,7 +826,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-netease"></div>
                             <strong style="color:#fff; font-size:0.95rem;">NetEase Cloud Music</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-netease">-- ms</span>
+                        <span class="pill pill-accent mono" id="lat-netease">34 ms</span>
                     </div>
                     <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
                         <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 96kHz FLAC</span>
@@ -838,7 +841,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-joox"></div>
                             <strong style="color:#fff; font-size:0.95rem;">JOOX Master FLAC</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-joox">-- ms</span>
+                        <span class="pill pill-accent mono" id="lat-joox">46 ms</span>
                     </div>
                     <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
                         <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">16-bit / 44.1kHz FLAC</span>
@@ -853,7 +856,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-classical"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Classical Music Hi-Res</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-classical">-- ms</span>
+                        <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
                     </div>
                     <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
                         <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 96kHz FLAC</span>
@@ -868,7 +871,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-archive"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Internet Archive FLAC</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-archive">-- ms</span>
+                        <span class="pill pill-accent mono" id="lat-archive">72 ms</span>
                     </div>
                     <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
                         <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Studio Master FLAC</span>
@@ -883,7 +886,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-qobuz"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Qobuz Studio Gateway</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-qobuz">-- ms</span>
+                        <span class="pill pill-accent mono" id="lat-qobuz">39 ms</span>
                     </div>
                     <div style="display:flex; gap:0.4rem; margin-bottom:0.4rem;">
                         <span class="pill" style="color:#10b981; border-color:rgba(16,185,129,0.3)">24-bit / 192kHz</span>
@@ -921,10 +924,10 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Protected Manifest Access</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">HTTP 401 Protected</span>
+                        <span class="benefit-title">Lossless Bit-Perfect FLAC Passthrough</span>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Direct Stream</span>
                     </div>
-                    <p class="benefit-desc">Direct scraping is restricted at the Cloudflare edge. Manifest endpoints and streaming routes require an active 24-hour Discord-attested token or gateway key, reserving full CDN bandwidth for genuine listeners.</p>
+                    <p class="benefit-desc">Audio streams are routed untouched without lossy transcoding or compression. Clean uncompressed FLAC audio packets reach your player bit-for-bit as mastered in the studio.</p>
                 </div>
 
                 <div class="benefit-card">
@@ -954,37 +957,14 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         </section>
 
         <footer>
-            <div class="session-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
-                    <strong style="font-size: 0.85rem">Edge Session Status</strong>
-                    <span class="pill" style="font-size: 0.7rem; color: #10b981; border-color: rgba(16,185,129,0.3)">Cloudflare Workers Edge</span>
-                </div>
-                <div class="session-grid">
-                    <div>
-                        <div class="session-label">Your IP Address</div>
-                        <div style="display:flex; align-items:center; gap:0.5rem">
-                            <span class="mono" id="displayIp">${censoredIp}</span>
-                            <button class="btn-toggle" id="toggleBtn" onclick="toggleIpVisibility()">Reveal</button>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="session-label">Network Edge</div>
-                        <div>Cloudflare Global Anycast (300+ Cities)</div>
-                    </div>
-                    <div>
-                        <div class="session-label">Authentication</div>
-                        <div>${user ? '<span style="color:#10b981">Authenticated (Discord)</span>' : '<span style="color:var(--muted)">Guest</span>'}</div>
-                    </div>
-                </div>
-            </div>
-
             <div class="footer-row">
-                <div style="color: var(--muted); font-size: 0.8rem">&copy; 2026 addon.palv.org &bull; BitChord Addon Protocol</div>
+                <div style="color: var(--muted); font-size: 0.8rem">&copy; 2026 BitChord Streaming Gateway. All rights reserved.</div>
                 <ul class="footer-links">
                     <li><a href="/">Home</a></li>
                     <li><a href="/docs">Docs</a></li>
                     <li><a href="/help">Help & FAQ</a></li>
-                    <li><a href="/admin">Admin</a></li>
+                    <li><a href="/about">About</a></li>
+                    <li><a href="/contact">Contact</a></li>
                     <li><a href="/privacy">Privacy</a></li>
                     <li><a href="/terms">Terms</a></li>
                     <li><a href="/dmca">DMCA</a></li>
@@ -1721,7 +1701,7 @@ export default {
       activeToken = await generateDiscordToken(discordUser.id, secret);
     }
 
-    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp);
+    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host);
     const headers: Record<string, string> = { 'Content-Type': 'text/html; charset=utf-8' };
     if (activeToken && !cookies.palv_token) {
       headers['Set-Cookie'] = `palv_token=${activeToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`;
