@@ -77,30 +77,8 @@
             <main class="docs-content">
                 <section class="ad-container" aria-label="Sponsored Content">
                     <span class="ad-badge">Sponsored Advertisement</span>
-                    <div class="ad-desktop">
-                        <script>
-                          atOptions = {
-                            'key' : '6c4ebf7dceef69d2b54aafbcf7fec247',
-                            'format' : 'iframe',
-                            'height' : 90,
-                            'width' : 728,
-                            'params' : {}
-                          };
-                        </script>
-                        <script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script>
-                    </div>
-                    <div class="ad-mobile">
-                        <script>
-                          atOptions = {
-                            'key' : '21a708fb8dc7b283fa7cf780baa6c8bf',
-                            'format' : 'iframe',
-                            'height' : 250,
-                            'width' : 300,
-                            'params' : {}
-                          };
-                        </script>
-                        <script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script>
-                    </div>
+                    <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+                    <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
                 </section>
 
                 <!-- Section: General -->
@@ -150,6 +128,12 @@
                     </div>
                 </section>
 
+                <section class="ad-container" style="margin:2rem 0;" aria-label="Sponsored Content">
+                    <span class="ad-badge">Sponsored Advertisement</span>
+                    <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+                    <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+                </section>
+
                 <!-- Section: Tokens -->
                 <section id="tokens">
                     <h2>4. Tokens & Sessions</h2>
@@ -183,30 +167,8 @@
 
                 <section class="ad-container" style="margin-top:2.5rem;" aria-label="Sponsored Content">
                     <span class="ad-badge">Sponsored Advertisement</span>
-                    <div class="ad-desktop">
-                        <script>
-                          atOptions = {
-                            'key' : '6c4ebf7dceef69d2b54aafbcf7fec247',
-                            'format' : 'iframe',
-                            'height' : 90,
-                            'width' : 728,
-                            'params' : {}
-                          };
-                        </script>
-                        <script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script>
-                    </div>
-                    <div class="ad-mobile">
-                        <script>
-                          atOptions = {
-                            'key' : '21a708fb8dc7b283fa7cf780baa6c8bf',
-                            'format' : 'iframe',
-                            'height' : 250,
-                            'width' : 300,
-                            'params' : {}
-                          };
-                        </script>
-                        <script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script>
-                    </div>
+                    <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+                    <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
                 </section>
             </main>
         </div>
@@ -228,48 +190,6 @@
         </footer>
     </div>
     <script src="/js/index.min.js?v=2.3"></script>
-    <script>
-    // Retype live search filter for sidebar
-    const searchInput = document.getElementById('helpSearch');
-    if (searchInput) {
-        searchInput.addEventListener('input', function() {
-            const query = this.value.toLowerCase().trim();
-            const groups = document.querySelectorAll('.docs-sidebar-group');
-            groups.forEach(group => {
-                let anyVisible = false;
-                const links = group.querySelectorAll('.docs-sidebar-links li');
-                links.forEach(li => {
-                    const text = li.textContent.toLowerCase();
-                    if (!query || text.includes(query)) {
-                        li.style.display = '';
-                        anyVisible = true;
-                    } else {
-                        li.style.display = 'none';
-                    }
-                });
-                group.style.display = anyVisible ? '' : 'none';
-            });
-        });
-    }
-
-    // Retype active link scrollspy
-    const sections = document.querySelectorAll('.docs-content section[id]');
-    const navLinks = document.querySelectorAll('.docs-sidebar-links a');
-    window.addEventListener('scroll', () => {
-        let current = '';
-        sections.forEach(section => {
-            const top = section.offsetTop - 120;
-            if (window.pageYOffset >= top) {
-                current = section.getAttribute('id');
-            }
-        });
-        navLinks.forEach(link => {
-            link.classList.remove('active');
-            if (link.getAttribute('href') === '#' + current) {
-                link.classList.add('active');
-            }
-        });
-    }, { passive: true });
-    </script>
+    <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>
