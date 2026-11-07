@@ -1,0 +1,12 @@
+name = "addon-palv"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+account_id = "93cc76c8e3e19e76ab3397746d04c73f"
+
+routes = [
+  { pattern = "addon.palv.org", custom_domain = true }
+]
+
+[[kv_namespaces]]
+binding = "BITCHORD_KV"
+id = "749c7f218a3a4399b5ce4565da72d163"

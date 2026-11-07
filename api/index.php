@@ -561,7 +561,7 @@ if ($path === 'search' || str_starts_with($path, 'stream/')) {
 $parts = explode('/', $path);
 $tokenCandidate = $parts[0] ?? '';
 
-if (strlen($tokenCandidate) === 64 && ctype_xdigit($tokenCandidate)) {
+if (strlen($tokenCandidate) >= 50 && ctype_xdigit($tokenCandidate)) {
     $validDiscordId = verifyDiscordToken($tokenCandidate);
     if (!$validDiscordId) {
         http_response_code(403);
