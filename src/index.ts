@@ -679,7 +679,7 @@ function parseCookies(header: string | null): Record<string, string> {
 function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string, host: string = '', error: string = '') {
   const hostName = host || 'addon.palv.org';
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
-  const repoUrl = `https://${hostName}/index.json`;
+  const repoUrl = activeToken ? `https://${hostName}/${activeToken}/index.json` : '';
   const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
 
   return `<!DOCTYPE html>
@@ -694,6 +694,12 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED" rel="stylesheet">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KSCFM8SF"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
     <script>(function(s){s.dataset.zone='12213799',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
     <script>(function(s){s.dataset.zone='12213800',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
@@ -806,9 +812,9 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         </a>
                     </div>
 
-                    <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
+                    <div class="repo-box" style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
                         <label style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; display:block; margin-bottom:0.4rem;">BitChord Modules Repository (Local Modules)</label>
-                        <div class="url-display" id="repoUrl" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">${repoUrl}</div>
+                        <div class="url-display blur-content" id="repoUrl" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">${repoUrl}</div>
                         <button class="btn-secondary" id="copyRepoBtn" onclick="copyRepoUrl()" aria-label="Copy module catalog repository URL to clipboard" style="margin-top:0.5rem;">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -912,6 +918,12 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                     <p class="provider-desc">Ultra-resolution studio master gateway resolving up to 24-bit / 192 kHz FLAC streams.</p>
                 </div>
             </div>
+        </section>
+
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
         </section>
 
         <!-- Platform Capabilities & Engineering Highlights -->
@@ -1644,11 +1656,40 @@ export default {
 
     // ── Tokenized / Public BitChord API Routes ─────────────────────────────
     const pathParts = path.split('/');
-    const tokenCandidate = pathParts[0] || '';
-    let validDiscordId: string | null = null;
+    const queryToken = url.searchParams.get('token') || '';
+    const queryKey = url.searchParams.get('key') || '';
+    const headerToken = request.headers.get('x-bitchord-token') || '';
+    const headerKey = request.headers.get('x-bitchord-key') || request.headers.get('x-addon-key') || '';
+    const authHeader = request.headers.get('authorization') || '';
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const bearerVal = bearerMatch ? bearerMatch[1].trim() : '';
+    const reqCookies = parseCookies(request.headers.get('cookie'));
+    const cookieToken = reqCookies.palv_token || '';
 
-    if (tokenCandidate.length >= 50 && /^[a-f0-9]+$/i.test(tokenCandidate)) {
+    const tokenCandidate = (pathParts[0].length >= 50 ? pathParts[0] : '') || queryToken || headerToken || bearerVal || cookieToken;
+
+    let validDiscordId: string | null = null;
+    let isAuthorized = false;
+
+    // 1. Check Master Key
+    const masterKey = env.TOKEN_SECRET || secret || DEFAULT_SECRET;
+    if (
+      (pathParts[0] && pathParts[0] === masterKey) ||
+      (queryKey && queryKey === masterKey) ||
+      (headerKey && headerKey === masterKey) ||
+      (queryToken && queryToken === masterKey) ||
+      (headerToken && headerToken === masterKey) ||
+      (bearerVal && bearerVal === masterKey)
+    ) {
+      isAuthorized = true;
+    }
+
+    // 2. Check 24-hour Discord Token
+    if (!isAuthorized && tokenCandidate && tokenCandidate.length >= 50 && /^[a-f0-9]+$/i.test(tokenCandidate)) {
       validDiscordId = await verifyDiscordToken(tokenCandidate, secret, env);
+      if (validDiscordId) {
+        isAuthorized = true;
+      }
     }
 
     const isSearchRoute = path === 'search' || pathParts[1] === 'search';
@@ -1656,6 +1697,21 @@ export default {
     const isIsrcRoute = path === 'resolve-isrc' || pathParts[1] === 'resolve-isrc' || path.startsWith('isrc/') || pathParts[1] === 'isrc';
 
     if (isSearchRoute || isStreamRoute || isIsrcRoute) {
+      // Guard: Require valid 24h Discord token or master key
+      if (!isAuthorized) {
+        return new Response(JSON.stringify({
+          error: 'unauthorized',
+          message: 'Acesso negado. Token de 24h obrigatorio para busca, streaming e resolucao. Conecte sua conta em https://addon.palv.org'
+        }, null, 2), {
+          status: 401,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            ...corsHeaders
+          }
+        });
+      }
+
       // 1. BitChord Hardware Attestation Verification (bitchord-addon-auth)
       const authMode = env.BITCHORD_AUTH_MODE || 'enforce';
       if (authMode === 'enforce') {
