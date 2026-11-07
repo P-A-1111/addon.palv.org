@@ -687,7 +687,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
-    <title>prodpwh's addon (24h) | BitChord Streaming Gateway</title>
+    <title>prodpwh addon (24h) | BitChord Streaming Gateway</title>
     <link rel="stylesheet" href="/css/index.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
     <link rel="preconnect" href="REDACTED">
@@ -715,10 +715,10 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <section class="hero">
             <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap:wrap;">
-                <span class="pill pill-accent">BitChord Addon Gateway</span>
+                <span class="pill pill-accent">prodpwh addon</span>
                 <span class="pill">100% Free &bull; Lossless & High Quality</span>
             </div>
-            <h1>prodpwh's addon (24h)</h1>
+            <h1>prodpwh addon (24h)</h1>
             <div class="credits">Lossless FLAC &bull; 24-Hour Session &bull; BitChord Compatible</div>
             <p class="lead">Personal authenticated streaming gateway for the BitChord music player on Cloudflare's global edge network. Connect your Discord account to generate your 24-hour personal streaming URL. Works seamlessly with Bluetooth, headphones, speakers, and lossless DACs.</p>
         </section>
@@ -958,7 +958,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <footer>
             <div class="footer-row">
-                <div style="color: var(--muted); font-size: 0.8rem">&copy; 2026 BitChord Streaming Gateway. All rights reserved.</div>
+                <div style="color: var(--muted); font-size: 0.8rem">&copy; 2026 prodpwh addon. All rights reserved.</div>
                 <ul class="footer-links">
                     <li><a href="/">Home</a></li>
                     <li><a href="/docs">Docs</a></li>

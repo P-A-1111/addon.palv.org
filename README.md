@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎵 BitChord Streaming Modules & Addon Gateway
+# 🎵 prodpwh addon
 
 ### *Hi-Res Lossless Audio Protocol & Multi-Engine Edge Gateway for BitChord*
 
