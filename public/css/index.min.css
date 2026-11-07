@@ -518,11 +518,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .ad-container {
   width: 100%;
   margin: 1.5rem 0;
-  padding: 1rem;
+  padding: 0.75rem 0.5rem;
   background: rgba(255, 255, 255, 0.015);
   border: 1px dashed rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-md);
   text-align: center;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .ad-badge {
@@ -532,6 +534,31 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: var(--text-dim);
   margin-bottom: 0.5rem;
   display: block;
+}
+
+.ad-desktop {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 90px;
+  width: 100%;
+}
+
+.ad-mobile {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  min-height: 250px;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .ad-desktop {
+    display: none !important;
+  }
+  .ad-mobile {
+    display: flex !important;
+  }
 }
 
 /* Retype-Style Documentation Layout */
