@@ -675,7 +675,7 @@ function parseCookies(header: string | null): Record<string, string> {
 }
 
 // ── Dashboard HTML (100% English & Fully Mobile Responsive) ─────────────────
-function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string, host: string = '') {
+function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string, host: string = '', error: string = '') {
   const hostName = host || 'addon.palv.org';
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
   const repoUrl = `https://${hostName}/index.json`;
@@ -724,6 +724,20 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             <div class="credits">Lossless FLAC &bull; 24-Hour Auth Session &bull; BitChord Gateway</div>
             <p class="lead">Credential-free lossless audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest.</p>
         </section>
+
+        <!-- Top Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+        </section>
+
+        ${error ? `
+            <div style="background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); border-radius: 10px; padding: 1.15rem 1.25rem; margin-bottom: 1.5rem; color: #fca5a5; font-size: 0.95rem; text-align: center; line-height: 1.5;">
+                <strong style="color: #fff;">Falha na autenticação do Discord:</strong><br>
+                ${error === 'discord_token_failed' ? 'O Discord rejeitou as credenciais (Client Secret inválido ou desatualizado no Discord Developer Portal).' : 'Não foi possível concluir o login com o Discord. Verifique a autorização e tente novamente.'}
+            </div>
+        ` : ''}
 
         <!-- Access / Addon URL Card -->
         <section class="card" style="border: 1px solid rgba(56, 189, 248, 0.3); background: rgba(56, 189, 248, 0.03);">
@@ -960,30 +974,8 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <section class="ad-container" style="margin-top:2rem;" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop">
-                <script>
-                  atOptions = {
-                    'key' : '6c4ebf7dceef69d2b54aafbcf7fec247',
-                    'format' : 'iframe',
-                    'height' : 90,
-                    'width' : 728,
-                    'params' : {}
-                  };
-                </script>
-                <script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script>
-            </div>
-            <div class="ad-mobile">
-                <script>
-                  atOptions = {
-                    'key' : '21a708fb8dc7b283fa7cf780baa6c8bf',
-                    'format' : 'iframe',
-                    'height' : 250,
-                    'width' : 300,
-                    'params' : {}
-                  };
-                </script>
-                <script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script>
-            </div>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
         </section>
 
         <footer>
@@ -1009,6 +1001,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         window.ACTIVE_TOKEN = "${activeToken}";
     </script>
     <script src="/js/index.min.js?v=2.3"></script>
+    <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>`;
 }
@@ -1507,13 +1500,13 @@ export default {
 
     // Logout
     if (path === 'logout' || url.searchParams.get('action') === 'logout') {
+      const headers = new Headers();
+      headers.set('Location', '/');
+      headers.append('Set-Cookie', 'palv_discord=; Path=/; Max-Age=0;');
+      headers.append('Set-Cookie', 'palv_token=; Path=/; Max-Age=0;');
       return new Response(null, {
         status: 302,
-        headers: {
-          Location: '/',
-          'Set-Cookie': 'palv_discord=; Path=/; Max-Age=0;',
-          'Set-Cookie-2': 'palv_token=; Path=/; Max-Age=0;'
-        }
+        headers
       });
     }
 
@@ -1568,7 +1561,7 @@ export default {
             },
             body: new URLSearchParams({
               client_id: env.DISCORD_CLIENT_ID || DISCORD_CLIENT_ID,
-              client_secret: env.DISCORD_CLIENT_SECRET || '',
+              client_secret: env.DISCORD_CLIENT_SECRET || DEFAULT_DISCORD_CLIENT_SECRET,
               grant_type: 'authorization_code',
               code,
               redirect_uri: usedRedirectUri
@@ -1619,19 +1612,22 @@ export default {
               }
 
               const cookieVal = encodeURIComponent(JSON.stringify(userObj));
+              const headers = new Headers();
+              headers.set('Location', '/');
+              headers.append('Set-Cookie', `palv_discord=${cookieVal}; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`);
+              headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`);
               return new Response(null, {
                 status: 302,
-                headers: {
-                  Location: '/',
-                  'Set-Cookie': `palv_discord=${cookieVal}; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`,
-                  'Set-Cookie-2': `palv_token=${userToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`
-                }
+                headers
               });
             }
           }
         } catch {}
       }
-      return Response.redirect('/', 302);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: '/' }
+      });
     }
 
     // ── Tokenized / Public BitChord API Routes ─────────────────────────────
