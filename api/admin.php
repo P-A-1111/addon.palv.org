@@ -2,7 +2,7 @@
 session_start();
 error_reporting(0);
 
-define('ADMIN_PASSWORD', getenv('ADMIN_PASSWORD') ?: ''); // Senha do painel
+define('ADMIN_PASSWORD', getenv('ADMIN_PASSWORD') ?: ''); // Senha do painel configurada via env
 
 $storageFile = sys_get_temp_dir() . '/bitchord_storage.json';
 function loadStorage() {

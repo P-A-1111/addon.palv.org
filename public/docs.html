@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description" content="Technical documentation and API reference for prodpwh's BitChord Addon Gateway. Learn how search, stream resolution, FLAC audio arbitration, and QuickJS modules function.">
+    <meta name="keywords" content="BitChord API documentation, FLAC streaming endpoints, audio quality arbitration, lossless DAC configuration, QuickJS module contract">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>Documentation & API Reference | prodpwh's Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css">
+    <link rel="preconnect" href="REDACTED">
+    <link rel="preconnect" href="REDACTED" crossorigin>
+    <link href="REDACTED" rel="stylesheet">
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+</head>
+<body>
+    <div class="container" style="max-width: min(100% - 1.5rem, 1080px);">
+        <header class="top-bar">
+            <nav class="nav-links">
+                <a href="/">&larr; Home</a>
+                <a href="/docs" class="active">Documentation</a>
+                <a href="/help">Help & FAQ</a>
+                <a href="/about">About</a>
+                <a href="/contact">Contact</a>
+            </nav>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <span class="pill pill-accent">API Reference</span>
+                <span class="pill pill-emerald">100% FLAC</span>
+            </div>
+        </header>
+
+        <section class="hero">
+            <h1>Documentation & API Reference</h1>
+            <p class="lead">Complete operational manual and developer reference for integrating, testing, and streaming through the BitChord gateway. Explore endpoint contracts, query parameters, audio container specifications, and DAC output recommendations.</p>
+        </section>
+
+        <!-- Retype-Style Two-Column Docs Layout -->
+        <div class="docs-layout">
+            <aside class="docs-sidebar">
+                <div class="docs-sidebar-group">
+                    <div class="docs-sidebar-title">Getting Started</div>
+                    <ul class="docs-sidebar-links">
+                        <li><a href="#overview">Architecture Overview</a></li>
+                        <li><a href="#quickstart">Quick Start Guide</a></li>
+                        <li><a href="#authentication">Authentication Model</a></li>
+                    </ul>
+                </div>
+
+                <div class="docs-sidebar-group">
+                    <div class="docs-sidebar-title">API Endpoints</div>
+                    <ul class="docs-sidebar-links">
+                        <li><a href="#endpoint-search">GET /search</a></li>
+                        <li><a href="#endpoint-stream">GET /stream/:id</a></li>
+                        <li><a href="#endpoint-manifest">GET /manifest.json</a></li>
+                        <li><a href="#endpoint-index">GET /index.json</a></li>
+                        <li><a href="#endpoint-ping">GET /?action=service_ping</a></li>
+                    </ul>
+                </div>
+
+                <div class="docs-sidebar-group">
+                    <div class="docs-sidebar-title">Audio Pipeline</div>
+                    <ul class="docs-sidebar-links">
+                        <li><a href="#arbitration">Quality Arbitration</a></li>
+                        <li><a href="#REDACTED-specs">FLAC Container Specs</a></li>
+                        <li><a href="#dac-tuning">DAC & USB Optimization</a></li>
+                    </ul>
+                </div>
+
+                <div class="docs-sidebar-group">
+                    <div class="docs-sidebar-title">Client Sandbox</div>
+                    <ul class="docs-sidebar-links">
+                        <li><a href="#modules">QuickJS Module Contract</a></li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="docs-content">
+                <section class="ad-container" aria-label="Sponsored Content">
+                    <span class="ad-badge">Sponsored Advertisement</span>
+                    <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                        High-Fidelity Audio Equipment Partner &bull; Support Open Audio Infrastructure
+                    </div>
+                </section>
+
+                <!-- Section: Overview -->
+                <section id="overview">
+                    <h2>1. Architecture Overview</h2>
+                    <p>The BitChord Addon Gateway functions as a high-performance audio indexing relay deployed on global edge infrastructure. When the BitChord media player queries audio metadata or requests playback, the gateway processes the request through multiple upstream lossless repositories and formats the output into strict BitChord compatible JSON structures.</p>
+                    
+                    <div class="callout callout-info">
+                        <strong>Native Lossless Audio Delivery</strong>
+                        Every stream resolved by this gateway is delivered in bit-perfect Free Lossless Audio Codec (.REDACTED) containers. The gateway never performs lossy re-encoding (such as MP3 or AAC conversion), preserving dynamic range and frequency response directly from master audio files.
+                    </div>
+                </section>
+
+                <!-- Section: Quickstart -->
+                <section id="quickstart">
+                    <h2>2. Quick Start Guide</h2>
+                    <p>To connect BitChord to your streaming endpoint, follow these three steps:</p>
+                    <ol>
+                        <li>Sign in with your Discord account on the home page to issue your 24-hour token.</li>
+                        <li>Unlock and copy your personalized Addon URL (e.g. <code>https://addon.palv.org/{token}/manifest.json</code>).</li>
+                        <li>Open BitChord, go to <strong>Settings</strong>, select <strong>Addons</strong>, and paste your URL.</li>
+                    </ol>
+                    <p>BitChord will parse the manifest, register all configured modules, and immediately enable lossless audio search inside your local player library.</p>
+                </section>
+
+                <!-- Section: Authentication -->
+                <section id="authentication">
+                    <h2>3. Authentication Model</h2>
+                    <p>The gateway uses HMAC-SHA256 authenticated tokens to prevent automated scraping botnets while allowing unrestricted personal listening.</p>
+                    <p>Tokens encode the subscriber identity and a 24-hour expiration timestamp. Once the window elapses, the token gracefully returns an HTTP 401 response prompting renewal. Users can refresh their token on the home page with a single click without losing saved favorites or playlists.</p>
+                </section>
+
+                <!-- Section: API Endpoints -->
+                <section id="endpoint-search">
+                    <h2>4. API Reference: Track Search</h2>
+                    <div class="endpoint-badge">
+                        <span class="method-get">GET</span>
+                        <span>/search?q={query}</span>
+                    </div>
+                    <p>Queries all active lossless streaming engines in parallel, filters irrelevant or noisy non-music files, and applies quality arbitration to return sorted tracks.</p>
+
+                    <h3>Request Query Parameters</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Parameter</th>
+                                    <th>Type</th>
+                                    <th>Required</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>q</code></td>
+                                    <td>string</td>
+                                    <td>Yes</td>
+                                    <td>The search query containing track title, artist name, or album.</td>
+                                </tr>
+                                <tr>
+                                    <td><code>token</code></td>
+                                    <td>string</td>
+                                    <td>Optional</td>
+                                    <td>Your 24-hour session token (if not supplied via URL path or header).</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3>Response Schema (JSON)</h3>
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span>search-response.json</span>
+                            <button class="copy-btn" style="width:auto; padding:0.25rem 0.65rem; min-height:28px; font-size:0.75rem;" onclick="copySnippet(this, 'code-search')">Copy</button>
+                        </div>
+                        <pre id="code-search"><code>{
+  "tracks": [
+    {
+      "id": "netease_186016",
+      "title": "Bohemian Rhapsody",
+      "artist": "Queen",
+      "album": "A Night at the Opera",
+      "duration": 354,
+      "artworkURL": "https://p1.music.126.net/...",
+      "format": "REDACTED",
+      "audioQuality": "HI_RES_LOSSLESS",
+      "audioModes": ["STEREO"]
+    }
+  ]
+}</code></pre>
+                    </div>
+                </section>
+
+                <section id="endpoint-stream">
+                    <h2>5. API Reference: Stream Resolution</h2>
+                    <div class="endpoint-badge">
+                        <span class="method-get">GET</span>
+                        <span>/stream/{trackId}</span>
+                    </div>
+                    <p>Resolves direct uncompressed FLAC media audio URLs from the selected engine mirror.</p>
+
+                    <h3>Path Parameters</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Parameter</th>
+                                    <th>Type</th>
+                                    <th>Required</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><code>trackId</code></td>
+                                    <td>string</td>
+                                    <td>Yes</td>
+                                    <td>The unique track identifier (e.g., <code>netease_186016</code>, <code>joox_12345</code>, <code>archive_...</code>).</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3>Response Schema (JSON)</h3>
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span>stream-response.json</span>
+                            <button class="copy-btn" style="width:auto; padding:0.25rem 0.65rem; min-height:28px; font-size:0.75rem;" onclick="copySnippet(this, 'code-stream')">Copy</button>
+                        </div>
+                        <pre id="code-stream"><code>{
+  "url": "https://cdn.example.org/audio/stream.REDACTED",
+  "format": "REDACTED",
+  "quality": "Hi-Res Lossless (24-bit / 96 kHz)",
+  "audioQuality": "HI_RES_LOSSLESS",
+  "codec": "REDACTED",
+  "container": "REDACTED",
+  "manifest": "none",
+  "encrypted": false,
+  "sampleRate": 96000,
+  "bitDepth": 24,
+  "checkValidLossless": 0
+}</code></pre>
+                    </div>
+                </section>
+
+                <section id="endpoint-manifest">
+                    <h2>6. Addon Manifest Endpoint</h2>
+                    <div class="endpoint-badge">
+                        <span class="method-get">GET</span>
+                        <span>/{token}/manifest.json</span>
+                    </div>
+                    <p>Delivers the root configuration descriptor to the BitChord client application. Declares supported resource routes (search, stream) and catalog modules.</p>
+                </section>
+
+                <section id="endpoint-index">
+                    <h2>7. Modules Repository Index</h2>
+                    <div class="endpoint-badge">
+                        <span class="method-get">GET</span>
+                        <span>/index.json</span>
+                    </div>
+                    <p>Provides the index of standalone QuickJS modules for BitChord clients operating in local execution mode. Modules can be imported directly into the client device without running remote servers.</p>
+                </section>
+
+                <section id="endpoint-ping">
+                    <h2>8. Telemetry Endpoint</h2>
+                    <div class="endpoint-badge">
+                        <span class="method-get">GET</span>
+                        <span>/?action=service_ping</span>
+                    </div>
+                    <p>Returns real-time network latency measurements across all audio provider backends, updated every 3 seconds.</p>
+                </section>
+
+                <!-- Section: Audio Pipeline -->
+                <section id="arbitration">
+                    <h2>9. Quality Arbitration Hierarchy</h2>
+                    <p>When a track exists on multiple upstream audio backends, our arbitration engine ranks candidates by acoustic resolution before presenting the result to the listener:</p>
+                    <ul>
+                        <li><strong>Rank 1 (Hi-Res Studio Master):</strong> 24-bit / 96 kHz or 192 kHz FLAC (bitrates up to 9216 kbps).</li>
+                        <li><strong>Rank 2 (Standard CD Lossless):</strong> 16-bit / 44.1 kHz Red Book FLAC (1411 kbps uncompressed).</li>
+                        <li><strong>Filtered:</strong> Lossy MP3, AAC, and Opus streams are eliminated from the ranking to ensure audiophile fidelity.</li>
+                    </ul>
+                </section>
+
+                <section id="dac-tuning">
+                    <h2>10. DAC & USB Bit-Perfect Settings</h2>
+                    <p>To ensure your operating system does not resample high-resolution 24-bit streams down to 16-bit or 48 kHz, consider these configuration best practices:</p>
+                    <ul>
+                        <li><strong>USB Direct Audio (Android):</strong> Enable Direct USB Access in player settings to bypass the default Android OpenSL mixer.</li>
+                        <li><strong>Exclusive Mode (Windows / macOS):</strong> Use WASAPI Exclusive or CoreAudio direct routing with your USB DAC.</li>
+                        <li><strong>Wireless Codecs:</strong> When using Bluetooth, prioritize Sony LDAC (990 kbps) or Qualcomm aptX Lossless instead of standard SBC.</li>
+                    </ul>
+
+                    <div class="callout callout-tip">
+                        <strong>Network Buffer Tip</strong>
+                        Because 24-bit / 96 kHz FLAC files average 30 to 60 MB per track, set your BitChord streaming buffer between 15 and 30 seconds for uninterrupted listening on mobile networks.
+                    </div>
+                </section>
+
+                <!-- Section: Modules -->
+                <section id="modules">
+                    <h2>11. QuickJS Module Contract</h2>
+                    <p>Every module in the BitChord repository conforms to the standard JavaScript CommonJS export specification:</p>
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span>module-contract.js</span>
+                            <button class="copy-btn" style="width:auto; padding:0.25rem 0.65rem; min-height:28px; font-size:0.75rem;" onclick="copySnippet(this, 'code-mod')">Copy</button>
+                        </div>
+                        <pre id="code-mod"><code>module.exports.searchTracks = function(query, limit, context) {
+  // Returns Promise resolving { tracks: Array, total: Number }
+};
+
+module.exports.getTrackStreamUrl = function(id, quality, context) {
+  // Returns Promise resolving { streamUrl: String, track: Object }
+};</code></pre>
+                    </div>
+                </section>
+
+                <section class="ad-container" style="margin-top:2.5rem;" aria-label="Sponsored Content">
+                    <span class="ad-badge">Sponsored Advertisement</span>
+                    <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                        Studio Audio Converters & Accessories &bull; Verified Partner Ad
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <footer>
+            <div class="footer-row">
+                <div style="color:var(--text-muted); font-size:0.85rem">&copy; 2026 prodpwh &bull; BitChord Addon Gateway</div>
+                <ul class="footer-links">
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/help">Help & FAQ</a></li>
+                    <li><a href="/about">About</a></li>
+                    <li><a href="/contact">Contact</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                    <li><a href="/terms">Terms</a></li>
+                    <li><a href="/dmca">DMCA</a></li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+    <script src="/js/index.min.js"></script>
+</body>
+</html>

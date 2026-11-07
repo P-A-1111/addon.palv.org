@@ -85,12 +85,32 @@ if ((isset($_GET['action']) && $_GET['action'] === 'ping') || $path === 'ping') 
     exit;
 }
 
-// Suporte para download direto de manifest / index.json na raiz
+// Bloqueio de acesso direto ao manifest / index.json na raiz (requer chave ou token de 24h)
 if ($path === 'manifest.json' || $path === 'index.json') {
+    $authKey = $_GET['key'] ?? ($_SERVER['HTTP_X_BITCHORD_KEY'] ?? '');
+    $authToken = $_GET['token'] ?? ($_COOKIE['palv_token'] ?? ($_SERVER['HTTP_X_BITCHORD_TOKEN'] ?? ''));
+    $authorized = false;
+
+    if ($authKey && $authKey === TOKEN_SECRET) {
+        $authorized = true;
+    } elseif ($authToken && verifyDiscordToken($authToken)) {
+        $authorized = true;
+    }
+
+    if (!$authorized) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            "error" => "unauthorized",
+            "message" => "Acesso direto ao manifesto bloqueado. Conecte sua conta do Discord em " . DEFAULT_BASE_URL . " para gerar seu link pessoal de 24h ou forneca uma chave autorizada."
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     $targetFile = __DIR__ . '/../' . $path;
     if (file_exists($targetFile)) {
         header('Content-Type: application/json; charset=utf-8');
-        header('Cache-Control: public, max-age=3600');
+        header('Cache-Control: no-cache, no-store, must-revalidate');
         readfile($targetFile);
         exit;
     }
