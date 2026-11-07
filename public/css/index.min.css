@@ -393,8 +393,11 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   opacity: 0.5;
 }
 
-.reward-locked .url-action-group {
-  display: none;
+.reward-locked .url-action-group,
+.reward-locked .btn-row,
+.reward-locked .instruction-card,
+.reward-locked .repo-box {
+  display: none !important;
 }
 
 .reward-unlocked .blur-content {
