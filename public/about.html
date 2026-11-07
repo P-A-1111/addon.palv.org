@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description" content="About prodpwh's BitChord Addon Gateway. Discover our mission to provide open-source, bit-perfect lossless audio streaming and explore our technical architecture.">
+    <meta name="keywords" content="About BitChord addon, lossless audio streaming, FLAC architecture, open source audio player">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>About Us | prodpwh's Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="top-bar">
+            <nav class="nav-links">
+                <a href="/">&larr; Home</a>
+                <a href="/docs">Docs</a>
+                <a href="/help">Help & FAQ</a>
+                <a href="/about" class="active">About</a>
+                <a href="/contact">Contact</a>
+            </nav>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <span class="pill pill-accent">About Us</span>
+                <span class="pill pill-emerald">Open Platform</span>
+            </div>
+        </header>
+
+        <main class="card" style="margin-top:1.5rem; line-height:1.75;">
+            <header>
+                <h1>About prodpwh's BitChord Addon</h1>
+                <p class="lead">Building open, high-fidelity audio infrastructure for listeners, musicians, and audio enthusiasts worldwide.</p>
+            </header>
+
+            <section class="ad-container" aria-label="Sponsored Content">
+                <span class="ad-badge">Sponsored Advertisement</span>
+                <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                    Support Open Audio Engineering &bull; Verified Partner Ad
+                </div>
+            </section>
+
+            <article>
+                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Our Mission</h2>
+                <p style="color:#cbd5e1; font-size:0.95rem;">In an era dominated by heavily compressed streaming platforms that cap bitrates and resample tracks, our mission is to empower audio enthusiasts with pure, uncompromised Free Lossless Audio Codec (.flac) streams. We believe high-resolution audio should be open, transparent, and accessible to anyone with a compatible digital-to-analog converter (DAC) and high-fidelity headphones or speakers.</p>
+
+                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">What is BitChord?</h2>
+                <p style="color:#cbd5e1; font-size:0.95rem;">BitChord is a modular, privacy-first audio playback client designed for audiophiles. Rather than locking listeners into proprietary subscription silos, BitChord utilizes an open addon protocol. Users can integrate independent catalogs, streaming gateways, and local modules without sharing personal credentials or browsing history with centralized servers.</p>
+
+                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Technical Architecture</h2>
+                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway operates entirely at the network edge on Cloudflare Workers across more than 300 locations worldwide. Key architectural decisions include:</p>
+                <ul style="color:#cbd5e1; font-size:0.925rem; padding-left:1.5rem; margin-top:0.5rem; margin-bottom:1rem;">
+                    <li><strong>Cryptographic Edge Signing:</strong> Stateless HMAC-SHA256 session tokens verified directly in Web Crypto without database latency.</li>
+                    <li><strong>Lossless Audio Arbitration:</strong> Smart ranking algorithms that prioritize 24-bit / 96 kHz studio master recordings over standard 16-bit releases.</li>
+                    <li><strong>Zero Transcoding:</strong> Audio streams are delivered directly in native FLAC containers to guarantee bit-perfect PCM reconstruction at your DAC.</li>
+                    <li><strong>Sub-second Edge Telemetry:</strong> Continuous monitoring of upstream Content Delivery Networks to route requests around congestion and maintenance downtime.</li>
+                </ul>
+
+                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Open Source & Community</h2>
+                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway code and module ecosystem are maintained with community contributions. We adhere to open web standards, respect copyright safe harbors, and actively welcome feedback, bug reports, and module improvements from audio engineers and developers.</p>
+            </article>
+
+            <section class="ad-container" style="margin-top:2.5rem;" aria-label="Sponsored Content">
+                <span class="ad-badge">Sponsored Advertisement</span>
+                <div style="min-height:80px; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.85rem;">
+                    High-End Audio Accessories &bull; Verified Partner Ad
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="footer-row">
+                <div style="color:var(--text-muted); font-size:0.85rem">&copy; 2026 prodpwh &bull; BitChord Addon Gateway</div>
+                <ul class="footer-links">
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/docs">Docs</a></li>
+                    <li><a href="/help">Help & FAQ</a></li>
+                    <li><a href="/about">About</a></li>
+                    <li><a href="/contact">Contact</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                    <li><a href="/terms">Terms</a></li>
+                    <li><a href="/dmca">DMCA</a></li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+    <script src="/js/index.min.js"></script>
+</body>
+</html>
