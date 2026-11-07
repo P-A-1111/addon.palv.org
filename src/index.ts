@@ -1262,6 +1262,16 @@ export default {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
       });
     }
+    if (path === 'about') {
+      return new Response(ABOUT_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+      });
+    }
+    if (path === 'contact') {
+      return new Response(CONTACT_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
+      });
+    }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
