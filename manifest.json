@@ -2,8 +2,10 @@
   "id": "bsm-palv",
   "name": "BitChord Streaming Modules",
   "version": "1.0.0",
-  "description": "Credentialless FLAC streaming modules for BitChord",
+  "description": "Credentialless FLAC and High Quality streaming modules for BitChord",
   "author": "BitChord Addon",
+  "bitchordAuth": true,
+  "checkValidLossless": 0,
   "resources": [
     "search",
     "stream"
