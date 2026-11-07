@@ -1620,9 +1620,20 @@ export default {
                 status: 302,
                 headers
               });
+            } else {
+              const errUser = await userRes.text();
+              console.error('Discord User @me error:', userRes.status, errUser);
+              return new Response(null, { status: 302, headers: { Location: '/?error=discord_user_failed' } });
             }
+          } else {
+            const errToken = await tokenRes.text();
+            console.error('Discord Token error:', tokenRes.status, errToken);
+            return new Response(null, { status: 302, headers: { Location: '/?error=discord_token_failed' } });
           }
-        } catch {}
+        } catch (err: any) {
+          console.error('Discord OAuth exception:', err?.message || err);
+          return new Response(null, { status: 302, headers: { Location: '/?error=discord_exception' } });
+        }
       }
       return new Response(null, {
         status: 302,
@@ -1727,7 +1738,7 @@ export default {
       activeToken = await generateDiscordToken(discordUser.id, secret);
     }
 
-    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host);
+    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '');
     const headers: Record<string, string> = { 'Content-Type': 'text/html; charset=utf-8' };
     if (activeToken && !cookies.palv_token) {
       headers['Set-Cookie'] = `palv_token=${activeToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`;
