@@ -691,13 +691,13 @@ export default {
     }
 
     // Discord OAuth login redirect
-    if (url.searchParams.get('action') === 'discord_login') {
+    if (path === 'login' || url.searchParams.get('action') === 'discord_login') {
       const authUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(DISCORD_REDIRECT_URI)}&scope=identify`;
       return Response.redirect(authUrl, 302);
     }
 
     // Logout
-    if (url.searchParams.get('action') === 'logout') {
+    if (path === 'logout' || url.searchParams.get('action') === 'logout') {
       return new Response(null, {
         status: 302,
         headers: {
@@ -709,8 +709,12 @@ export default {
     }
 
     // Discord OAuth callback
-    if (url.searchParams.get('action') === 'discord_callback') {
+    const isCallback = path === 'callback' || path === 'discord/callback' || url.searchParams.get('action') === 'discord_callback';
+    if (isCallback) {
       const code = url.searchParams.get('code');
+      const usedRedirectUri = path === 'callback' 
+        ? 'https://addon.palv.org/callback' 
+        : (path === 'discord/callback' ? 'https://addon.palv.org/discord/callback' : DISCORD_REDIRECT_URI);
       if (code) {
         try {
           const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
@@ -724,7 +728,7 @@ export default {
               client_secret: DISCORD_CLIENT_SECRET,
               grant_type: 'authorization_code',
               code,
-              redirect_uri: DISCORD_REDIRECT_URI
+              redirect_uri: usedRedirectUri
             })
           });
 
