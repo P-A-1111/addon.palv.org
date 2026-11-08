@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<!-- saved from url=(0034)https://new.fileditch.com/api.html -->
+<html lang="pt-BR"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileDitch — API</title>
+<meta name="description" content="API do FileDitch: upload anônimo de arquivos via HTTP e um endpoint de status somente leitura para verificar se um arquivo ainda existe e qual é o tamanho dele.">
+<script defer="" data-domain="new.fileditch.com" data-api="/v/s" src="./FileDitch — API_files/ui-60086734.js.download"></script>
+
+<style>
+@import url('https://fileditchassets.b-cdn.net/gfonts/css2?family=Geist+Mono:wght@400;500&family=Syne:wght@800&family=Montserrat:wght@700&display=swap');
+:root{--bg:#0f0f12;--surface:#17171c;--surface2:#1e1e26;--border:#252530;--dim:#383848;--muted:#5a5a78;--text:#c2c2d8;--bright:#eeeef5;--accent:#7c6af7;--accent2:#4fc9a4;--red:#e05555}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:64px 20px 0;font-size:14px;line-height:1.7}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(124,106,247,.12),transparent);pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;width:100%;max-width:720px;flex:1;padding-bottom:80px}
+.back{display:inline-flex;align-items:center;gap:8px;font-size:.68rem;color:var(--muted);text-decoration:none;letter-spacing:.1em;text-transform:uppercase;margin-bottom:48px;transition:color .15s}
+.back:hover{color:var(--text)}
+h1{font-family:'Syne',sans-serif;font-variant-numeric:lining-nums;font-weight:800;font-size:clamp(2rem,5vw,3rem);color:var(--bright);letter-spacing:-.02em;margin-bottom:8px}
+h1 span{color:var(--accent)}
+.sub{font-size:.7rem;color:var(--muted);letter-spacing:.2em;text-transform:uppercase;margin-bottom:48px}
+h2{font-family:'Montserrat',sans-serif;font-weight:700;font-size:1.05rem;color:var(--bright);margin:36px 0 14px}
+p{color:var(--text);margin-bottom:14px;font-size:.82rem}
+a.il{color:var(--accent);text-decoration:none}a.il:hover{text-decoration:underline}
+code{font-family:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.76rem;background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--bright)}
+td code{font-size:.72rem}
+td b,p b{color:var(--bright);font-weight:500}
+.toc a{display:block;font-size:.78rem;color:var(--text);text-decoration:none;padding:2px 0}.toc a:hover{color:var(--accent)}
+h2{scroll-margin-top:24px}
+.block{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px 20px;margin-bottom:14px}
+.lbl{font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+pre{font-family:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.76rem;color:var(--accent2);overflow-x:auto;line-height:1.9;white-space:pre-wrap;word-break:break-all}
+.tag{display:inline-block;font-size:.58rem;letter-spacing:.1em;padding:2px 8px;border-radius:3px;font-weight:500;text-transform:uppercase;margin-right:8px;background:rgba(124,106,247,.15);color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+td{padding:8px 0;border-bottom:1px solid var(--border);vertical-align:top}
+td:first-child{color:var(--accent);width:120px;padding-right:16px}
+tr:last-child td{border-bottom:none}
+footer{position:relative;z-index:1;width:100%;border-top:1px solid var(--border);margin-top:auto;padding:26px 20px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 28px}
+footer a{font-size:.62rem;color:var(--muted);text-decoration:none;letter-spacing:.12em;text-transform:uppercase;transition:color .15s;display:flex;align-items:center;gap:7px}
+footer a:hover{color:var(--text)}
+footer a svg{width:14px;height:14px;fill:currentColor;flex-shrink:0}
+footer a.remote,footer a.albums{color:var(--accent)}
+footer a.remote:hover,footer a.albums:hover{color:var(--accent2)}
+footer a.embed{color:var(--accent)}
+footer a.embed:hover{color:var(--accent2)}
+footer a.hot{color:var(--accent)}
+footer a.hot:hover{color:var(--accent2)}
+footer a.donate{color:#fff;font-weight:500;padding:3px 10px;border-radius:4px;animation:fdflash .5s steps(1,end) infinite,fdshake .3s ease-in-out infinite;text-shadow:0 0 6px currentColor}
+footer a.donate:hover{animation-duration:.15s,.1s;color:#fff}
+@keyframes fdflash{0%{background:#e05555;color:#fff}20%{background:#ffe600;color:#000}40%{background:#4fc9a4;color:#000}60%{background:#7c6af7;color:#fff}80%{background:#ff2fd6;color:#fff}100%{background:#e05555;color:#fff}}
+@keyframes fdshake{0%,100%{transform:rotate(-4deg) scale(1)}50%{transform:rotate(4deg) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){footer a.donate{animation:none;background:#e05555}}
+</style>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FileDitch">
+<meta property="og:title" content="FileDitch — API">
+<meta property="og:description" content="FileDitch API: anonymous file upload over HTTP, and a read-only status endpoint to check whether a file still exists and its size.">
+<meta property="og:url" content="https://new.fileditch.com/api.html">
+<meta property="og:image" content="https://new.fileditch.com/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FileDitch: fast anonymous file hosting">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f0f12">
+<style>.fdlangs{position:fixed;top:14px;right:14px;z-index:1000;font-family:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace}.fdlangs>summary{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--border,#252530);border-radius:8px;background:var(--surface2,#1e1e26);color:var(--bright,#eeeef5);font-size:.66rem;font-weight:500;letter-spacing:.06em;cursor:pointer;list-style:none;user-select:none}.fdlangs>summary::-webkit-details-marker{display:none}.fdlangs>summary::after{content:'';border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted,#5a5a78);margin-left:1px}.fdlangs[open]>summary{border-color:var(--accent,#7c6af7)}.fdlangs>summary:focus-visible{outline:2px solid var(--accent,#7c6af7);outline-offset:2px}.fdlangs svg{display:block;flex:0 0 auto;width:20px;height:13px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}.fdlangs nav{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;min-width:215px;max-height:min(70vh,560px);overflow:auto;padding:6px;border:1px solid var(--border,#252530);border-radius:10px;background:var(--surface,#17171c);box-shadow:0 14px 34px rgba(0,0,0,.55)}.fdlang{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:var(--text,#c2c2d8);font-size:.78rem;text-decoration:none;text-align:left}.fdlang:hover,.fdlang:focus-visible{background:var(--surface2,#1e1e26);color:var(--bright,#eeeef5);outline:none}.fdlang.on{background:var(--surface2,#1e1e26);color:var(--bright,#eeeef5)}.fdlang.on::after{content:'✓';margin-left:auto;color:var(--accent2,#4fc9a4)}.fdlang span{white-space:nowrap}
+@font-face{font-family:Creepster;font-display:swap;src:url(https://fileditchassets.b-cdn.net/gfonts/s/creepster/v13/AlZy_zVUqJz4yMrniH4Rcn35.woff2) format('woff2')}
+:root{--hw-night:#0b0710;--hw-dusk:#1a0f24;--hw-dusk-2:#241433;--hw-border:#3b2350;--hw-pumpkin:#ff7a1a;--hw-pumpkin-hot:#ff9a3c;--hw-ember:#ff4d00;--hw-witch:#9d4edd;--hw-witch-lite:#c69cf4;--hw-slime:#8dff4f;--hw-bone:#f4ead8;--hw-ash:#b9a9c9;--hw-blood:#e5383b;--hw-on-pumpkin:#1a0800;--hw-field:#120a1a;--hw-btn:linear-gradient(180deg,#ff9a3c,#ff7a1a 55%,#f05a00);--hw-btn-glow:0 0 0 1px #ff9a3c99,0 0 14px #ff4d008c,0 0 32px #ff4d0040;--hw-ring:0 0 0 3px #ff7a1a66;--hw-head-glow:0 0 14px #9d4edd8c;--hw-panel-glow:0 0 0 1px #9d4edd12,0 12px 32px #00000073;--hw-top-z:-1;--hw-moon-o:1}
+html{background:var(--hw-night)}
+body{background:transparent!important}
+.hw-decor{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none}
+.hw-decor *{pointer-events:none}
+.hw-defs,.hw-stars,.hw-stars::after,.hw-moon,.hw-bat,.hw-ghost,.hw-graves,.hw-fog{position:absolute}
+.hw-sky{position:fixed;inset:0;overflow:hidden;z-index:-1;contain:strict;background:radial-gradient(ellipse 70% 38% at 50% 106%,#ff4d002b,#0000 70%),radial-gradient(ellipse 120% 55% at 50% 100%,#341650,#0000 72%),linear-gradient(#050308,#0b0710 32%,#150b21 68%,#22102f)}
+.hw-stars,.hw-stars::after{inset:0 0 25%;background-image:radial-gradient(1px 1px at 22px 34px,#fff,#0000),radial-gradient(1px 1px at 140px 76px,#e7dcff,#0000),radial-gradient(1.5px 1.5px at 92px 152px,#fff,#0000),radial-gradient(1px 1px at 212px 18px,#ffe7c2,#0000),radial-gradient(1px 1px at 248px 184px,#fff,#0000),radial-gradient(1px 1px at 58px 206px,#d6c6ff,#0000);background-size:270px 230px;mask-image:linear-gradient(#000 45%,#0000)}
+.hw-stars{opacity:.8}
+.hw-stars::after{content:"";inset:0;background-size:383px 311px;background-position:117px 61px}
+.hw-moon{top:8vh;right:7vw;width:clamp(86px,11vw,170px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 66% 36%,#8c745a57,#0000 9%),radial-gradient(circle at 40% 64%,#8c745a42,#0000 13%),radial-gradient(circle at 73% 68%,#8c745a3d,#0000 7%),radial-gradient(circle at 27% 42%,#8c745a33,#0000 6%),radial-gradient(circle at 38% 34%,#fffdf4,#f2e6c4 55%,#c9b68b);box-shadow:0 0 24px 4px #fff1d261,0 0 80px 24px #ffd69626,0 0 200px 70px #9d4edd21;opacity:var(--hw-moon-o)}
+.hw-moon::before,.hw-moon::after{content:"";position:absolute;border-radius:50%;background:radial-gradient(closest-side,#12091ceb,#12091c00)}
+.hw-moon::before{left:-50%;width:160%;top:60%;height:20%}
+.hw-moon::after{left:25%;width:130%;top:28%;height:12%;opacity:.75}
+.hw-bat{left:0;width:64px;fill:#08040c;stroke:#5c3f80;stroke-width:.8;filter:drop-shadow(0 0 3px #c69cf480)}
+.hw-b1{top:15vh;translate:85vw}
+.hw-b2{top:25vh;width:46px;translate:74vw}
+.hw-b3{top:9vh;width:34px;translate:64vw}
+.hw-b4{top:34vh;width:52px;translate:10vw}
+.hw-b5{top:19vh;width:30px;translate:28vw}
+.hw-ghost{left:6vw;top:46vh;width:62px;fill:#efe6fb;opacity:.22;background:radial-gradient(closest-side,#d6c6ff66,#0000)}
+.hw-graves{left:0;bottom:0;width:100%;height:clamp(80px,12.5vw,220px)}
+.hw-hill{fill:#170b24}
+.hw-ground,.hw-tk{fill:#07040a}
+.hw-br,.hw-tw,.hw-fence{fill:none;stroke:#07040a;stroke-linecap:round;stroke-linejoin:round}
+.hw-br{stroke-width:6}.hw-tw{stroke-width:2.6}.hw-fence{stroke-width:3}
+.hw-stones{fill:#2b2238}
+.hw-eyes{fill:var(--hw-slime)}
+.hw-fog{left:0;bottom:-3vh;width:200%;height:30vh;background:radial-gradient(ellipse 13% 40% at 15% 70%,#c4b6d633,#0000),radial-gradient(ellipse 16% 30% at 38% 80%,#c4b6d629,#0000),radial-gradient(ellipse 13% 42% at 62% 68%,#c4b6d62e,#0000),radial-gradient(ellipse 13% 32% at 86% 80%,#c4b6d626,#0000);background-size:50% 100%}
+.hw-fog2{bottom:-7vh;opacity:.7;background-position:25% 0}
+.hw-web-l,.hw-web-r{position:fixed;top:0;width:clamp(96px,11vw,160px);fill:none;stroke:#e6dcf2;stroke-opacity:.42;stroke-width:1;z-index:var(--hw-top-z)}
+.hw-web-l{left:0}.hw-web-r{right:0;transform:scaleX(-1)}
+.hw-spider{position:fixed;top:-46px;right:calc(clamp(96px,11vw,160px)*.42);width:40px;fill:#1c1127;stroke:#6e5192;stroke-width:.8;z-index:var(--hw-top-z)}
+.hw-thread{stroke:#e6dcf2;stroke-opacity:.6;stroke-width:.7}
+.hw-legs{fill:none;stroke:#5a4377;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.hw-eye,.hw-hg{stroke:none}.hw-eye{fill:var(--hw-ember)}.hw-hg{fill:var(--hw-blood)}
+.hw-lantern{display:inline-block;width:1.25em;height:1.15em;vertical-align:-.2em;margin:0 .2em;pointer-events:none;filter:drop-shadow(0 0 5px #ff7a1a99)}
+@media (max-width:599px){.hw-b3,.hw-b4,.hw-b5,.hw-ghost,.hw-fog,.hw-spider{display:none}.hw-moon{top:12vh;right:-16px;width:92px;--hw-moon-o:.42}.hw-web-l,.hw-web-r{width:76px}}
+@media (forced-colors:active){.hw-decor{display:none}}
+@media print{.hw-decor,.hw-lantern{display:none!important}.hw-brand{text-shadow:none}}
+:root{color-scheme:dark;--bg:var(--hw-night);--surface:var(--hw-dusk);--surface2:var(--hw-dusk-2);--border:var(--hw-border);--dim:#5b3a7a;--muted:var(--hw-ash);--sub:var(--hw-ash);--text:var(--hw-bone);--bright:var(--hw-bone);--accent:var(--hw-pumpkin);--accent2:var(--hw-witch-lite);--red:var(--hw-blood);--amber:var(--hw-pumpkin);--plyr-color-main:var(--hw-pumpkin)}
+body::before{background-image:radial-gradient(ellipse 80% 50% at 50% -10%,#9d4edd2e,#0000)}
+::selection{background:#ff7a1a66;color:#fff}
+h1{color:var(--hw-bone);text-shadow:var(--hw-head-glow)}
+h1 span{color:var(--hw-pumpkin);text-shadow:0 0 10px #ff7a1a8c,0 0 26px #ff4d0059}
+h2,h3{text-shadow:var(--hw-head-glow)}
+h1 .hw-lantern{width:.95em;height:.87em;vertical-align:-.08em;margin:0 .18em 0 0}
+body>header>h1{font-family:Creepster,Syne,sans-serif;font-weight:400;font-synthesis:none;font-size:clamp(3.2rem,9vw,5.6rem);letter-spacing:.04em;color:var(--hw-pumpkin);text-shadow:0 0 10px #ff7a1a8c,0 0 30px #ff4d0066,0 3px 0 #401400}
+body>header>h1 span{color:var(--hw-pumpkin-hot)}
+body>header>h1 .hw-lantern{margin:0 0 0 .16em}
+a.il:hover{color:var(--hw-witch-lite)}
+.block,.note,.toc,.tldr,.widget,.item,.pane{box-shadow:var(--hw-panel-glow)}
+:where(input,textarea,select){--border:var(--hw-witch);--surface:var(--hw-field);--surface2:var(--hw-field)}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--hw-pumpkin);outline-offset:1px;box-shadow:var(--hw-ring)}
+html .cbtn,html .btn-main,html .widget .btn{background:var(--hw-btn);border-color:#ff9a3c;color:var(--hw-on-pumpkin)}
+html .cbtn:hover,html .cbtn:focus-visible,html .btn-main:hover:not(:disabled),html .btn-main:focus-visible,html .widget .btn:hover,html .widget .btn:focus-visible{background:var(--hw-btn);border-color:#ff9a3c;color:var(--hw-on-pumpkin);box-shadow:var(--hw-btn-glow);opacity:1;outline:none}
+html .announce .cta:hover,html .fdacct:hover,html .pager .cur,html .tbtn.on,html .srch .go:hover,html .ib:hover{color:var(--hw-on-pumpkin)}
+html .announce{background:#1a0f24e6;border-color:#9d4edd80}
+html .fill{background:linear-gradient(90deg,var(--hw-ember),var(--hw-pumpkin-hot));box-shadow:0 0 8px #ff7a1a80}
+#dz{background:#1a0f24f2;border-color:#6d3f96}
+#dz:hover,#dz.over{background:#241433eb;border-color:var(--hw-pumpkin);box-shadow:0 0 0 1px #ff7a1a40,0 0 34px #ff4d0033}
+html .empty{background:#1a0f24b3}
+html footer{background:#0b0710cc}
+@media print{h1,h1 span{text-shadow:none}}
+</style>
+</head>
+<body cz-shortcut-listen="true"><div class="hw-decor" aria-hidden="true"><svg class="hw-defs" width="0" height="0"><defs><path id="hw-wp" d="M0 0L198 3M0 0L197 53M0 0L180 100M0 0L144 139M0 0L106 176M0 0L56 195M0 0L3 198M18 0Q14 2 17 4Q13 5 16 9Q11 8 12 12Q9 11 9 15Q6 13 5 17Q2 14 0 17M36 1Q28 4 33 9Q26 11 31 17Q23 17 25 24Q17 22 18 30Q11 26 10 34Q4 29 1 37M54 1Q43 6 53 14Q41 17 50 27Q37 27 42 41Q29 36 29 48Q18 41 15 53Q7 45 1 59M74 1Q61 9 78 21Q58 24 67 37Q49 36 54 52Q37 47 39 64Q24 56 21 74Q9 62 1 80M99 2Q80 11 99 27Q76 31 90 50Q66 49 72 70Q51 64 53 88Q32 73 27 94Q12 77 2 97M124 2Q101 14 126 34Q95 39 111 62Q81 60 90 87Q63 80 66 111M35 122Q15 100 2 125M161 3Q127 18 154 41M133 74Q99 74 113 109Q78 98 81 134Q51 117 45 156M67 112q-6 18 2 34t-2 30"></path><path id="hw-wg" d="M30 10C25 5 18 3 11 4 7 5 3 8 0 12c3-1 6 0 7 3 2-2 5-2 6 0 2-2 5-2 7 0 3-2 7-2 10-1zM34 10c5-5 12-7 19-6 4 1 8 4 11 8-3-1-6 0-7 3-2-2-5-2-6 0-2-2-5-2-7 0-3-2-7-2-10-1z"></path><path id="hw-bd" d="M29.6 8.5 28.8 3.5l2.2 2.6h2l2.2-2.6-.8 5c1.6 2.7 1 7.6-2.4 11.5-3.4-3.9-4-8.8-2.4-11.5z"></path><marker id="hw-sp" markerUnits="userSpaceOnUse" overflow="visible"><path fill="#07040a" d="M0-10l4 12-4-3-4 3z"></path></marker><radialgradient id="hw-g"><stop offset="0" stop-color="#ffb347" stop-opacity=".85"></stop><stop offset=".45" stop-color="#ff7a1a" stop-opacity=".3"></stop><stop offset="1" stop-color="#ff4d00" stop-opacity="0"></stop></radialgradient><g id="hw-jl"><ellipse cx="-9" cy="-14" rx="12" ry="14" fill="#c4500c"></ellipse><ellipse cx="9" cy="-14" rx="12" ry="14" fill="#c4500c"></ellipse><ellipse cy="-14" rx="11" ry="15" fill="#f06d14"></ellipse><path d="M-1-28q0-6 5-9" fill="none" stroke="#3f5a1c" stroke-width="3.5" stroke-linecap="round"></path><path fill="#ffd36b" d="M-11-16l2-8 7 6zM11-16l-2-8-7 6zM-2-12l2-3.5 2 3.5zM-13-10q13 14 26 0l-4 2-2-2-3 3-3-2.5-3 2.5-3-2.5-2 1.5-2-2z"></path></g><g id="hw-t1"><path d="M-20 0v-42c0-22 40-22 40 0v42z"></path><path fill="#100a17" d="M-2-46h4v7h7v4h-7v14h-4v-14h-7v-4h7z"></path></g><path id="hw-t2" d="M-4 0v-38h-13v-8h13v-13h8v13h13v8h-13v38z"></path><g id="hw-t3"><path d="M-15 0v-46l15-12 15 12v46z"></path><path fill="#100a17" d="M-1.5-44h3v6h5v3h-5v11h-3v-11h-5v-3h5z"></path></g></defs></svg><div class="hw-sky"><div class="hw-stars"></div><div class="hw-moon"></div><svg class="hw-bat hw-b1" viewBox="0 0 64 22"><use class="hw-bw" href="#hw-wg"></use><use href="#hw-bd"></use></svg><svg class="hw-bat hw-b2" viewBox="0 0 64 22"><use class="hw-bw" href="#hw-wg"></use><use href="#hw-bd"></use></svg><svg class="hw-bat hw-b3" viewBox="0 0 64 22"><use class="hw-bw" href="#hw-wg"></use><use href="#hw-bd"></use></svg><svg class="hw-bat hw-b4" viewBox="0 0 64 22"><use class="hw-bw" href="#hw-wg"></use><use href="#hw-bd"></use></svg><svg class="hw-bat hw-b5" viewBox="0 0 64 22"><use class="hw-bw" href="#hw-wg"></use><use href="#hw-bd"></use></svg><svg class="hw-ghost" viewBox="0 0 62 80"><path fill-rule="evenodd" d="M31 4C17 4 7 15 7 30v40q4 7 8 0t8 0 8 0 8 0 8 0 8 0V30C55 15 45 4 31 4zM19.5 27a3.5 5.5 0 1 0 7 0 3.5 5.5 0 1 0-7 0zM35.5 27a3.5 5.5 0 1 0 7 0 3.5 5.5 0 1 0-7 0zM27 44a4 6 0 1 0 8 0 4 6 0 1 0-8 0z"></path></svg><svg class="hw-graves" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice"><path class="hw-hill" d="M0 200V146Q180 116 400 136T820 128T1240 140T1600 122V200z"></path><path class="hw-tk" d="M180 176c6-26 3-50 1-72-2-20 4-38 0-56h6c4 18-2 36 2 56 4 22 2 48 13 72z"></path><path class="hw-br" d="M184 112C164 100 146 102 120 82M189 96c18-12 36-10 60-34M183 74c-12-14-18-26-28-46M186 62c12-12 22-18 30-38M183 128c-17 4-33 12-55 10"></path><path class="hw-tw" d="M120 82 100 78M120 82 110 66M249 62 265 56M249 62 251 44M155 28 143 20M155 28 157 14M216 24 228 16M216 24 212 10M128 138 112 144M140 139 134 149M146 96 138 82M235 72 249 76M168 48 154 46M204 42 216 42"></path><g class="hw-eyes"><circle cx="186" cy="117" r="2"></circle><circle cx="194" cy="117" r="2"></circle></g><g class="hw-stones"><use href="#hw-t1" transform="translate(410 170) rotate(-5)"></use><use href="#hw-t2" transform="translate(505 172) rotate(6) scale(.85)"></use><use href="#hw-t3" transform="translate(600 170) rotate(-2) scale(1.05)"></use><use href="#hw-t1" transform="translate(715 172) rotate(4) scale(.75)"></use><use href="#hw-t2" transform="translate(842 174) rotate(-7) scale(1.15)"></use><use href="#hw-t1" transform="translate(965 172) rotate(2) scale(1.1)"></use><use href="#hw-t3" transform="translate(1052 172) rotate(-6) scale(.8)"></use><use href="#hw-t1" transform="translate(1505 170) rotate(5) scale(.9)"></use><use href="#hw-t2" transform="translate(1565 172) rotate(-4) scale(.7)"></use></g><path class="hw-fence" d="M1180 118l270 6M1180 150l270 3"></path><path class="hw-fence" marker-start="url(#hw-sp)" marker-mid="url(#hw-sp)" d="M1195 110l1 80M1219 108l-1 82M1238 111l3 79M1262 109l0 81M1288 113l-5 77M1305 108l1 82M1337 118l-12 72M1373 109l-1 81M1392 111l3 79M1416 108l0 82M1435 114l4 76"></path><circle class="hw-glow" cx="360" cy="152" r="52" fill="url(#hw-g)"></circle><use href="#hw-jl" transform="translate(360 172)"></use><circle class="hw-glow hw-glow2" cx="1130" cy="154" r="44" fill="url(#hw-g)"></circle><use href="#hw-jl" transform="translate(1130 174) scale(.85)"></use><path class="hw-ground" d="M0 200V170Q140 154 300 166T640 162T980 172T1320 160T1600 168V200z"></path></svg><div class="hw-fog"></div><div class="hw-fog hw-fog2"></div></div><svg class="hw-web-l" viewBox="0 0 200 200"><use href="#hw-wp"></use></svg><svg class="hw-web-r" viewBox="0 0 200 200"><use href="#hw-wp"></use></svg><svg class="hw-spider" viewBox="0 0 36 124"><path class="hw-thread" d="M18 0v101"></path><path class="hw-legs" d="M16 102 9 95 3 99M16 104 7 101 1 107M16 106 8 108 3 115M17 108 11 113 7 121M20 102l7-7 6 4M20 104l9-3 6 6M20 106l8 2 5 7M19 108l6 5 4 8"></path><circle cx="18" cy="103" r="3.6"></circle><ellipse cx="18" cy="113" rx="6" ry="7.5"></ellipse><path class="hw-hg" d="M16.4 110h3.2L18 113l1.6 3h-3.2l1.6-3z"></path><circle class="hw-eye" cx="16.6" cy="101.8" r=".8"></circle><circle class="hw-eye" cx="19.4" cy="101.8" r=".8"></circle></svg></div><details class="fdlangs"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 20 14" aria-hidden="true"><path d="M0,0h20v14h-20z" fill="#009C3B"></path><path d="M1.7,7 10,1.2 18.3,7 10,12.8z" fill="#FFDF00"></path><circle cx="10" cy="7" r="3.5" fill="#002776"></circle><path d="M6.6,6.2q3.6-.9 6.8,1.4" stroke="#fff" stroke-width=".5" fill="none"></path></svg><span>PT-BR</span></summary><nav><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=en" rel="nofollow" hreflang="en" lang="en"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0,0v30h60v-30z" fill="#012169"></path><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"></path><path d="M0,0 60,30M60,0 0,30" stroke="#C8102E" stroke-width="2"></path><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"></path><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"></path></svg><span>English</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=de" rel="nofollow" hreflang="de" lang="de"><svg viewBox="0 0 5 3" aria-hidden="true"><path d="M0,0h5v1h-5z"></path><path d="M0,1h5v1h-5z" fill="#D00"></path><path d="M0,2h5v1h-5z" fill="#FFCE00"></path></svg><span>Deutsch</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=es" rel="nofollow" hreflang="es" lang="es"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v2h-3z" fill="#AA151B"></path><path d="M0,.5h3v1h-3z" fill="#F1BF00"></path></svg><span>Español</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=fr" rel="nofollow" hreflang="fr" lang="fr"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h1v2h-1z" fill="#002654"></path><path d="M1,0h1v2h-1z" fill="#fff"></path><path d="M2,0h1v2h-1z" fill="#CE1126"></path></svg><span>Français</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=id" rel="nofollow" hreflang="id" lang="id"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v1h-3z" fill="#CE1126"></path><path d="M0,1h3v1h-3z" fill="#fff"></path></svg><span>Bahasa Indonesia</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=it" rel="nofollow" hreflang="it" lang="it"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h1v2h-1z" fill="#009246"></path><path d="M1,0h1v2h-1z" fill="#fff"></path><path d="M2,0h1v2h-1z" fill="#CE2B37"></path></svg><span>Italiano</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=pl" rel="nofollow" hreflang="pl" lang="pl"><svg viewBox="0 0 8 5" aria-hidden="true"><path d="M0,0h8v2.5h-8z" fill="#fff"></path><path d="M0,2.5h8v2.5h-8z" fill="#DC143C"></path></svg><span>Polski</span></a><a class="fdlang on" href="https://new.fileditch.com/api.html?setlang=pt-br" rel="nofollow" hreflang="pt-BR" lang="pt-BR" aria-current="true"><svg viewBox="0 0 20 14" aria-hidden="true"><path d="M0,0h20v14h-20z" fill="#009C3B"></path><path d="M1.7,7 10,1.2 18.3,7 10,12.8z" fill="#FFDF00"></path><circle cx="10" cy="7" r="3.5" fill="#002776"></circle><path d="M6.6,6.2q3.6-.9 6.8,1.4" stroke="#fff" stroke-width=".5" fill="none"></path></svg><span>Português (Brasil)</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=pt-pt" rel="nofollow" hreflang="pt-PT" lang="pt-PT"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M0,0h12v20h-12z" fill="#006600"></path><path d="M12,0h18v20h-18z" fill="#F00"></path><circle cx="12" cy="10" r="4.2" fill="none" stroke="#FFE000" stroke-width="1.2"></circle><path d="M10.2,7.6h3.6v3.4q0,2-1.8,2.4q-1.8-.4-1.8-2.4z" fill="#F00" stroke="#fff" stroke-width=".5"></path></svg><span>Português (Portugal)</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=sr-cyrl" rel="nofollow" hreflang="sr-Cyrl" lang="sr-Cyrl"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v2h-3z" fill="#fff"></path><path d="M0,0h3v.667h-3z" fill="#C6363C"></path><path d="M0,.667h3v.667h-3z" fill="#0C4076"></path></svg><span>Српски (ћирилица)</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=sr-latn" rel="nofollow" hreflang="sr-Latn" lang="sr-Latn"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v2h-3z" fill="#fff"></path><path d="M0,0h3v.667h-3z" fill="#C6363C"></path><path d="M0,.667h3v.667h-3z" fill="#0C4076"></path></svg><span>Srpski (latinica)</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=sv" rel="nofollow" hreflang="sv" lang="sv"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M0,0h16v10h-16z" fill="#006AA7"></path><path d="M5,0h2v10h-2zM0,4h16v2h-16z" fill="#FECC00"></path></svg><span>Svenska</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=tr" rel="nofollow" hreflang="tr" lang="tr"><svg viewBox="0 -30000 90000 60000" aria-hidden="true"><path fill="#e30a17" d="m0-30000h90000v60000H0z"></path><path fill="#fff" d="m41750 0 13568-4408-8386 11541V-7133l8386 11541zm925 8021a15000 15000 0 1 1 0-16042 12000 12000 0 1 0 0 16042z"></path></svg><span>Türkçe</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=ru" rel="nofollow" hreflang="ru" lang="ru"><svg viewBox="0 0 9 6" aria-hidden="true"><path d="M0,0h9v2h-9z" fill="#fff"></path><path d="M0,2h9v2h-9z" fill="#0039A6"></path><path d="M0,4h9v2h-9z" fill="#D52B1E"></path></svg><span>Русский</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=ar" rel="nofollow" hreflang="ar" lang="ar"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M0,0h30v20h-30z" fill="#006C35"></path><path d="M7,8.2q1.5-2 3,0t3,0t3,0t3,0t3,0" fill="none" stroke="#fff" stroke-width="1.1"></path><path d="M8,13.2h14" stroke="#fff" stroke-width="1"></path><path d="M9.5,12.2v2" stroke="#fff" stroke-width="1"></path></svg><span>العربية</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=ja" rel="nofollow" hreflang="ja" lang="ja"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v2h-3z" fill="#fff"></path><circle cx="1.5" cy="1" r=".6" fill="#BC002D"></circle></svg><span>日本語</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=ko" rel="nofollow" hreflang="ko" lang="ko"><svg viewBox="0 0 3 2" aria-hidden="true"><path d="M0,0h3v2h-3z" fill="#fff"></path><circle cx="1.5" cy="1" r=".5" fill="#0047A0"></circle><path d="M1,1a.5.5 0 0 1 1,0a.25.25 0 0 1-.5,0a.25.25 0 0 0-.5,0z" fill="#CD2E3A" transform="rotate(33.7 1.5 1)"></path><path d="M.45,.3.75,.5M.35,.45.65,.65M2.25,1.35 2.55,1.55M2.35,1.5 2.65,1.7M2.55,.3 2.25,.5M2.65,.45 2.35,.65M.75,1.5.45,1.7M.65,1.35.35,1.55" stroke="#000" stroke-width=".08"></path></svg><span>한국어</span></a><a class="fdlang" href="https://new.fileditch.com/api.html?setlang=zh" rel="nofollow" hreflang="zh-Hans" lang="zh-Hans"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M0,0h30v20h-30z" fill="#EE1C25"></path><path d="M5.00,2.00 L5.67,4.07 L7.85,4.07 L6.09,5.35 L6.76,7.43 L5.00,6.15 L3.24,7.43 L3.91,5.35 L2.15,4.07 L4.33,4.07Z" fill="#FFFF00"></path><path d="M10.50,1.13 L10.35,1.84 L10.98,2.21 L10.26,2.28 L10.10,2.99 L9.81,2.33 L9.09,2.41 L9.63,1.92 L9.33,1.26 L9.96,1.62Z" fill="#FFFF00"></path><path d="M12.17,3.02 L12.27,3.73 L12.99,3.86 L12.34,4.18 L12.44,4.90 L11.93,4.38 L11.28,4.69 L11.62,4.05 L11.12,3.53 L11.83,3.66Z" fill="#FFFF00"></path><path d="M11.83,6.02 L12.17,6.66 L12.88,6.53 L12.38,7.05 L12.72,7.69 L12.07,7.38 L11.56,7.90 L11.66,7.18 L11.01,6.86 L11.73,6.73Z" fill="#FFFF00"></path><path d="M9.50,8.13 L10.04,8.62 L10.67,8.26 L10.37,8.92 L10.91,9.41 L10.19,9.33 L9.90,9.99 L9.74,9.28 L9.02,9.21 L9.65,8.84Z" fill="#FFFF00"></path></svg><span>中文（简体）</span></a></nav></details><div class="wrap">
+  <a href="https://new.fileditch.com/" class="back">← voltar</a>
+  <h1><svg class="hw-lantern" viewBox="-22 -38 44 40" aria-hidden="true"><ellipse cx="-9" cy="-14" rx="12" ry="14" fill="#c4500c"></ellipse><ellipse cx="9" cy="-14" rx="12" ry="14" fill="#c4500c"></ellipse><ellipse cy="-14" rx="11" ry="15" fill="#f06d14"></ellipse><path d="M-1-28q0-6 5-9" fill="none" stroke="#3f5a1c" stroke-width="3.5" stroke-linecap="round"></path><path class="hw-lf" fill="#ffd36b" d="M-11-16l2-8 7 6zM11-16l-2-8-7 6zM-2-12l2-3.5 2 3.5zM-13-10q13 14 26 0l-4 2-2-2-3 3-3-2.5-3 2.5-3-2.5-2 1.5-2-2z"></path></svg>FILE<span>DITCH</span> API</h1>
+  <p class="sub">Dois endpoints, sem autenticação, sem chaves</p>
+
+  <p>O FileDitch tem duas APIs públicas. A de <b>Upload</b> fica em <code>new.fileditch.com</code>: faça um POST de um arquivo e receba uma resposta JSON com uma URL. A de <b>Status</b> fica em <code>fileditchfiles.st</code>: passe um link de arquivo e descubra se esse arquivo ainda existe e qual é o tamanho dele. Sem chaves de API, sem contas, sem merda nenhuma. As duas podem ser usadas de graça em scripts, bots, monitores e navegadores.</p>
+
+  <div class="block toc">
+    <div class="lbl">Nesta página</div>
+    <a href="https://new.fileditch.com/api.html#upload">API de upload</a>
+    <a href="https://new.fileditch.com/api.html#filename">&nbsp;&nbsp;Regras de nome de arquivo</a>
+    <a href="https://new.fileditch.com/api.html#upload-resp">&nbsp;&nbsp;Respostas &amp; erros</a>
+    <a href="https://new.fileditch.com/api.html#upload-limits">&nbsp;&nbsp;Limites</a>
+    <a href="https://new.fileditch.com/api.html#upload-account">&nbsp;&nbsp;Upload para a sua conta (beta)</a>
+    <a href="https://new.fileditch.com/api.html#list">&nbsp;&nbsp;Listar seus arquivos (beta)</a>
+    <a href="https://new.fileditch.com/api.html#delete">&nbsp;&nbsp;Excluir arquivos (beta)</a>
+    <a href="https://new.fileditch.com/api.html#status">API de status</a>
+    <a href="https://new.fileditch.com/api.html#status-resp">&nbsp;&nbsp;Resposta &amp; três estados</a>
+    <a href="https://new.fileditch.com/api.html#status-examples">&nbsp;&nbsp;Exemplos (curl, JS, Python)</a>
+    <a href="https://new.fileditch.com/api.html#status-limits">&nbsp;&nbsp;Cache &amp; limites de requisições</a>
+  </div>
+
+  <h2 id="upload">API de upload — new.fileditch.com</h2>
+  <p>Os arquivos ficam guardados enquanto houver espaço de armazenamento — sem data de expiração. Veja a retenção em Limites, mais abaixo.</p>
+  <div class="block">
+    <div class="lbl">Endpoint</div>
+    <pre><span class="tag">POST / PUT</span>https://new.fileditch.com/upload.php</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Upload pelo corpo bruto — o método mais rápido</div>
+    <pre>curl -T yourfile.mp4 "https://new.fileditch.com/upload.php?filename=yourfile.mp4"</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">POST bruto com --data-binary</div>
+    <pre>curl -X POST \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @yourfile.mp4 \
+  "https://new.fileditch.com/upload.php?filename=yourfile.mp4"</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Multipart — também funciona</div>
+    <pre>curl -F "file=@yourfile.mp4" https://new.fileditch.com/upload.php</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Python</div>
+    <pre>import requests
+with open("yourfile.mp4", "rb") as f:
+    r = requests.put("https://new.fileditch.com/upload.php",
+                     params={"filename": "yourfile.mp4"}, data=f)
+print(r.json()["url"])</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">JavaScript (navegador ou Node 18+)</div>
+    <pre>const res = await fetch("https://new.fileditch.com/upload.php?filename=" + encodeURIComponent(file.name), {
+  method: "PUT",
+  body: file            // a File / Blob / Buffer / ReadableStream
+});
+const { url } = await res.json();</pre>
+  </div>
+
+  <h2 id="filename">Nome do arquivo</h2>
+  <p>O servidor define o nome do arquivo nesta ordem. Vale a primeira opção encontrada:</p>
+  <div class="block">
+    <pre>1.  ?filename=  query parameter
+2.  X-Filename  request header
+3.  Content-Disposition header  (filename="..." or RFC 5987 filename*=)
+4.  Multipart field filename
+5.  Random hex string           (fallback)</pre>
+  </div>
+  <p>Nomes de arquivo em Unicode são preservados, inclusive os espaços: uma sequência de espaços (também tabs e quebras de linha) vira um só espaço. Os caracteres <code>/ \ : * ? " &lt; &gt; | % # ` $ @</code> viram sublinhados; caracteres de controle e invisíveis são removidos; pontos, espaços e sublinhados no início e no fim são removidos; um nome que começa com <code>thumbs.</code> / <code>trickplay.</code> / <code>fdthumb-</code> ganha um sublinhado na frente; só o último componente do caminho é usado. Nomes com mais de 255 bytes são encurtados e mantêm a extensão.</p>
+
+  <h2 id="upload-resp">Resposta de sucesso</h2>
+  <div class="block">
+    <table>
+      <tbody><tr><td>success</td><td>booleano — sempre true em caso de sucesso</td></tr>
+      <tr><td>url</td><td>string — link direto para o arquivo enviado. A parte depois do domínio é o <b>caminho do arquivo</b> que você passa para a API de status</td></tr>
+      <tr><td>filename</td><td>string — nome final do arquivo salvo no servidor</td></tr>
+      <tr><td>size</td><td>inteiro — tamanho do arquivo em bytes</td></tr>
+    </tbody></table>
+  </div>
+  <div class="block">
+    <div class="lbl">Exemplo</div>
+    <pre>{
+  "success": true,
+  "url": "https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4",
+  "filename": "yourfile.mp4",
+  "size": 104857600
+}</pre>
+  </div>
+  <p>O link de um arquivo <code>.mp4</code>, <code>.mov</code> ou <code>.mkv</code> fica em <code>fileditchvids.st</code>, e o de qualquer outro arquivo em <code>itsfileditchfiles.st</code>. A API de status mais abaixo funciona com os dois.</p>
+  <p>Um <code>.mp4</code> também toca em outros sites: coloque <code>embedditch.st</code> no lugar do host do link dele, como abaixo, e esse endereço vai num iframe. O <a class="il" href="https://new.fileditch.com/encodingguide.php#embed">guia de codificação</a> tem o código do iframe e mostra como codificar um vídeo para que ele toque para todo mundo.</p>
+  <div class="block">
+    <div class="lbl">Exemplo</div>
+    <pre>https://embedditch.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4</pre>
+  </div>
+  <p>Com o plano “Hotlink”, qualquer link de arquivo da sua conta com <code>fileditchhot.st</code> como domínio é o hotlink desse arquivo. O hotlink de um arquivo recém-enviado funciona assim que o arquivo aparece na sua conta, em uns dois minutos.</p>
+
+  <h2>Resposta de erro</h2>
+  <div class="block">
+    <pre>{ "error": "description" }</pre>
+  </div>
+  <div class="block">
+    <table>
+      <tbody><tr><td>400</td><td>Arquivo vazio, nenhum arquivo enviado ou upload incompleto (a conexão foi encerrada antes da hora)</td></tr>
+      <tr><td>401</td><td>Só para um arquivo acima de 150 GB: a chave de acesso enviada não é a atual de nenhuma conta</td></tr>
+      <tr><td>403</td><td>Tipo de arquivo bloqueado (executáveis, scripts, arquivos web)</td></tr>
+      <tr><td>405</td><td>Método HTTP errado</td></tr>
+      <tr><td>411</td><td>Upload multipart sem Content-Length (transfer-encoding chunked) — use um PUT bruto em vez disso</td></tr>
+      <tr><td>413</td><td>O arquivo passa do limite de 150 GB, ou de 250 GB com a chave de acesso de uma conta premium</td></tr>
+      <tr><td>429</td><td>Limite de requisições atingido — espere e tente de novo (veja o cabeçalho Retry-After)</td></tr>
+      <tr><td>500</td><td>Erro no servidor</td></tr>
+      <tr><td>503</td><td>Servidor ocupado — tente de novo em alguns segundos</td></tr>
+      <tr><td>507</td><td>Servidor sem espaço — tente de novo mais tarde</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="upload-limits">Limites</h2>
+  <div class="block">
+    <table>
+      <tbody><tr><td>Tamanho máximo</td><td>150 GB, ou 250 GB com a chave de acesso de uma conta premium</td></tr>
+      <tr><td>Retenção</td><td>Indefinida enquanto houver acessos — só arquivos sem nenhum acesso há 45 dias ou mais podem ser removidos, e só quando precisamos de espaço</td></tr>
+      <tr><td>Extensões bloqueadas</td><td>php, html, js, exe, apk, sh, py, bat e outros executáveis &amp; scripts — o conteúdo do arquivo também é analisado, então renomear um executável não adianta</td></tr>
+      <tr><td>Limites de requisições</td><td>2 requisições/s e 10 uploads simultâneos por IP neste endpoint</td></tr>
+      <tr><td>Duração do upload</td><td>Sem limite para uploads brutos (curl -T / --data-binary). Requisições multipart (curl -F) são interrompidas após 6 horas — use um upload bruto para arquivos muito grandes</td></tr>
+      <tr><td>Autenticação</td><td>Não é necessária</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="upload-account">Upload para a sua conta (beta)</h2>
+  <p>Opcional. Com uma <a class="il" href="https://new.fileditch.com/account">conta</a>, envie sua chave de acesso no cabeçalho <code>Authorization</code> e todo arquivo que você enviar com ela fica listado na sua conta. Sua chave de acesso é sua chave de API: não existem chaves separadas. Sem ela, os uploads funcionam exatamente como descrito acima.</p>
+  <div class="block">
+    <div class="lbl">Upload pelo corpo bruto para a sua conta</div>
+    <pre>curl -H "Authorization: Bearer YOUR-LOGIN-TOKEN" -T yourfile.mp4 "https://new.fileditch.com/upload.php?filename=yourfile.mp4"</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Resposta de sucesso com uma chave de acesso</div>
+    <pre>{
+  "success": true,
+  "url": "https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4",
+  "filename": "yourfile.mp4",
+  "size": 104857600,
+  "account": "pending"
+}</pre>
+  </div>
+  <p><b>Nunca coloque a chave na URL</b>: URLs acabam em registros de servidor, históricos de navegador e cabeçalhos Referer. Envie-a só no cabeçalho. Qualquer pessoa que tiver sua chave de acesso pode entrar como você, então trate-a como uma senha. Se ela vazar, gere uma nova na página da conta: a antiga para de funcionar na hora para entrar, e os arquivos que você enviar com ela não são mais adicionados à sua conta (os uploads em si continuam funcionando).</p>
+  <p><code>"account": "pending"</code> significa que foi enviada uma chave em formato válido; o arquivo aparece na sua conta em até um minuto. Uma chave errada ou antiga nunca faz um upload falhar: o arquivo é enviado normalmente e só não aparece na lista. A chave funciona com ou sem traços, em maiúsculas ou minúsculas. Ferramentas que não conseguem definir <code>Authorization</code> podem enviá-la num cabeçalho <code>X-FD-Key</code> em vez disso.</p>
+  <p>Com uma <a class="il" href="https://new.fileditch.com/faq.html#premium">conta premium</a>, os uploads feitos com a chave de acesso dela podem ter até 250 GB em vez de 150 GB. Um upload assim precisa informar o tamanho num cabeçalho <code>Content-Length</code>, como fazem <code>curl -T</code> e <code>curl -F</code>; sem ele (vindo de um pipe), o upload para em 150 GB.</p>
+
+  <h2 id="list">Listar seus arquivos (beta)</h2>
+  <p>Todos os arquivos da sua conta em JSON, do mais novo para o mais antigo: os que você enviou pelo site enquanto estava conectado e os que você enviou com a sua chave de acesso, por qualquer um dos nossos servidores. Arquivos excluídos não aparecem.</p>
+  <p>Envie a mesma chave de acesso no cabeçalho <code>Authorization</code> (ou <code>X-FD-Key</code>). Cookies não são usados: um script só precisa da chave. Quem tiver a sua chave de acesso pode listar e excluir os seus arquivos, então mantenha-a em segredo.</p>
+  <div class="block">
+    <div class="lbl">Endpoint</div>
+    <pre><span class="tag">GET</span>https://new.fileditch.com/list.php</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Todos os seus arquivos</div>
+    <pre>curl --compressed -H "Authorization: Bearer YOUR-LOGIN-TOKEN" https://new.fileditch.com/list.php</pre>
+  </div>
+  <p><code>--compressed</code> pede uma resposta compactada com gzip: uma lista longa fica bem menor na transferência.</p>
+  <div class="block">
+    <div class="lbl">Só os links, com jq</div>
+    <pre>curl -s --compressed -H "Authorization: Bearer YOUR-LOGIN-TOKEN" https://new.fileditch.com/list.php | jq -r '.files[].url'</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Página por página</div>
+    <pre>curl --compressed -H "Authorization: Bearer YOUR-LOGIN-TOKEN" "https://new.fileditch.com/list.php?limit=1000"
+curl --compressed -H "Authorization: Bearer YOUR-LOGIN-TOKEN" "https://new.fileditch.com/list.php?limit=1000&amp;after=NEXT-FROM-THE-LAST-ANSWER"</pre>
+  </div>
+  <p>As páginas são opcionais: sem <code>limit</code>, a lista inteira vem em uma única resposta. <code>limit</code> limita o número de arquivos por resposta (de <code>1</code> a <code>1000000</code>). Quando ainda restam arquivos, <code>next</code> na resposta indica onde começa a próxima página: mande esse valor de volta como <code>after</code>. A última página tem <code>"next": null</code>.</p>
+  <div class="block">
+    <div class="lbl">Resposta de sucesso</div>
+    <pre>{"files":[
+{"url":"https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4","filename":"yourfile.mp4","size":104857600,"uploaded":1792056053,"folder":"a3f9c1b2d4e5f6071829","thumbnail":"https://fileditchassets.b-cdn.net/alpha27/a3f9c1b2d4e5f6071829/fdthumb-480.webp","duration_ms":139520,"width":1920,"height":1080,"hotlink":"https://fileditchhot.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4"},
+{"url":"https://itsfileditchfiles.st/balpha0/b7e2d1c0a9f8e7d6c5b4/notes.txt","filename":"notes.txt","size":2048,"uploaded":1792001100,"folder":"b7e2d1c0a9f8e7d6c5b4","thumbnail":null,"duration_ms":null,"width":null,"height":null,"hotlink":"https://fileditchhot.st/balpha0/b7e2d1c0a9f8e7d6c5b4/notes.txt"}
+],"count":2,"next":null,"success":true}</pre>
+  </div>
+  <div class="block">
+    <table>
+      <tbody><tr><td>files</td><td>array — um objeto por arquivo, do mais novo para o mais antigo, com os campos abaixo</td></tr>
+      <tr><td>url</td><td>string — o link do arquivo: arquivos <code>.mp4</code>, <code>.mov</code> e <code>.mkv</code> em <code>fileditchvids.st</code>, todos os outros em <code>itsfileditchfiles.st</code></td></tr>
+      <tr><td>filename</td><td>string — nome final do arquivo salvo no servidor</td></tr>
+      <tr><td>size</td><td>inteiro — tamanho do arquivo em bytes</td></tr>
+      <tr><td>uploaded</td><td>inteiro — quando o upload começou, em segundos Unix (UTC)</td></tr>
+      <tr><td>folder</td><td>string — a pasta do arquivo, os 20 caracteres depois do nome do servidor no link dele; <code>delete.php</code> aceita a pasta como está</td></tr>
+      <tr><td>thumbnail</td><td>string — uma pequena imagem de prévia de um vídeo ou de uma imagem, ou <code>null</code> quando não há</td></tr>
+      <tr><td>duration_ms</td><td>inteiro — a duração de um vídeo em milissegundos, ou <code>null</code> quando é desconhecida</td></tr>
+      <tr><td>width, height</td><td>inteiro — a largura e a altura de um vídeo ou de uma imagem em pixels, ou <code>null</code> quando são desconhecidas</td></tr>
+      <tr><td>hotlink</td><td>string — o hotlink do arquivo, o link dele com <code>fileditchhot.st</code> como domínio, enquanto a conta for premium e estiver no plano “Hotlink”; caso contrário, <code>null</code></td></tr>
+      <tr><td>count</td><td>inteiro — quantos arquivos esta resposta contém</td></tr>
+      <tr><td>next</td><td>string — onde começa a próxima página (mande como <code>after</code>), ou <code>null</code> quando não restam arquivos</td></tr>
+      <tr><td>success</td><td>booleano — vem por último: <code>true</code> quando a lista está completa</td></tr>
+    </tbody></table>
+  </div>
+  <p><b>Confira <code>success</code> no final.</b> Uma lista longa é enviada enquanto está sendo lida, por isso <code>success</code> vem por último. Se algo der errado no meio do caminho, a resposta ainda termina direito, com <code>"success": false</code>, o campo <code>error</code> e o <code>next</code>: os arquivos antes disso estão corretos, e o <code>next</code> enviado como <code>after</code> traz o resto. Uma resposta que não termina com <code>"success": true</code> está incompleta.</p>
+  <div class="block">
+    <div class="lbl">Erros</div>
+    <table>
+      <tbody><tr><td>400</td><td><code>bad-request</code>: <code>limit</code> ou <code>after</code> não é válido (<code>field</code> diz qual)</td></tr>
+      <tr><td>401</td><td><code>bad-token</code>: nenhuma chave de acesso, uma errada ou uma substituída</td></tr>
+      <tr><td>403</td><td><code>disabled</code>: a conta está desativada</td></tr>
+      <tr><td>405</td><td><code>method</code>: só GET</td></tr>
+      <tr><td>429</td><td><code>rate</code>: listas demais em pouco tempo, outra lista da sua conta ainda em andamento, ou chaves de acesso erradas demais vindas do seu endereço. Espere o tempo indicado no cabeçalho <code>Retry-After</code></td></tr>
+      <tr><td>503</td><td><code>down</code>: o banco de dados das contas está fora do ar, ou <code>busy</code>: este servidor não consegue atender a requisição agora. Espere o tempo indicado no cabeçalho <code>Retry-After</code></td></tr>
+    </tbody></table>
+  </div>
+  <p><b>Limites.</b> Uma lista por conta de cada vez. Uma lista grande é enviada em ritmo constante, então pode demorar um pouco. Quem pede listas demais em pouco tempo recebe um <code>429</code>: espere o tempo indicado no cabeçalho <code>Retry-After</code> e tente de novo.</p>
+
+  <h2 id="delete">Excluir arquivos (beta)</h2>
+  <p>Só arquivos da sua conta, com a mesma chave de acesso no cabeçalho <code>Authorization</code> (ou <code>X-FD-Key</code>). Um arquivo excluído some da sua conta na hora, e o link dele mostra "Arquivo inacessível" no FileDitch em poucos segundos. Isso não pode ser desfeito.</p>
+  <div class="block">
+    <div class="lbl">Endpoint</div>
+    <pre><span class="tag">POST</span>https://new.fileditch.com/delete.php</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Um arquivo: o campo de formulário url</div>
+    <pre>curl -H "Authorization: Bearer YOUR-LOGIN-TOKEN" \
+  --data-urlencode "url=https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4" \
+  https://new.fileditch.com/delete.php</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Vários arquivos: JSON, até 100 por requisição</div>
+    <pre>curl -H "Authorization: Bearer YOUR-LOGIN-TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"urls": ["https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4", "b7e2d1c0a9f8e7d6c5b4"]}' \
+  https://new.fileditch.com/delete.php</pre>
+  </div>
+  <p>Cada entrada é um link de arquivo (itsfileditchfiles.st, fileditchvids.st, fileditchfiles.st ou fileditchfiles.me; o nome do arquivo pode ficar de fora) ou só a pasta dele, os 20 caracteres depois do nome do servidor. Mandar o mesmo arquivo duas vezes não faz mal.</p>
+  <div class="block">
+    <div class="lbl">Resposta de sucesso</div>
+    <pre>{
+  "success": true,
+  "results": [
+    {"url": "https://fileditchvids.st/alpha27/a3f9c1b2d4e5f6071829/yourfile.mp4", "status": "deleted"},
+    {"folder": "b7e2d1c0a9f8e7d6c5b4", "status": "not-found"}
+  ]
+}</pre>
+  </div>
+  <div class="block">
+    <table>
+      <tbody><tr><td>results</td><td>um por entrada, na ordem em que você enviou; <code>url</code> ou <code>folder</code> é a entrada exatamente como você enviou</td></tr>
+      <tr><td>deleted</td><td>excluído por esta requisição</td></tr>
+      <tr><td>already</td><td>já excluído antes</td></tr>
+      <tr><td>not-found</td><td>não é um arquivo da sua conta: nada foi alterado</td></tr>
+    </tbody></table>
+  </div>
+  <div class="block">
+    <div class="lbl">Erros</div>
+    <table>
+      <tbody><tr><td>400</td><td><code>bad-request</code>, <code>bad-url</code> (com o <code>index</code> da primeira entrada que não é nem link nem pasta) ou <code>too-many</code> (mais de 100): nada foi excluído</td></tr>
+      <tr><td>401</td><td><code>bad-token</code>: nenhuma chave de acesso, uma errada ou uma substituída</td></tr>
+      <tr><td>403</td><td><code>disabled</code>: a conta está desativada</td></tr>
+      <tr><td>405</td><td><code>method</code>: só POST</td></tr>
+      <tr><td>413</td><td><code>too-large</code>: o corpo passa de 64 KB</td></tr>
+      <tr><td>429</td><td><code>rate</code>: chaves de acesso erradas demais vindas do seu endereço, ou requisições demais. Espere o tempo indicado no cabeçalho <code>Retry-After</code></td></tr>
+      <tr><td>503</td><td><code>down</code>: o banco de dados das contas está fora do ar e nada foi excluído. Tente de novo mais tarde</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="status">API de status — fileditchfiles.st</h2>
+  <p>Um endpoint minúsculo, somente leitura, que responde a uma única pergunta: <b>este arquivo ainda existe e qual é o tamanho dele?</b> Ele também retorna quantas vezes o arquivo foi visualizado e o link curto theditch.st dele. Use para verificar links antes de postá-los, limpar links mortos de um bot ou fórum, monitorar um upload importante para você ou mostrar o tamanho de um arquivo sem baixar nada. Ele é aberto de propósito: sem prova de trabalho, sem página intermediária, sem verificação de user agent, então curl, Python e tarefas cron são todos bem-vindos.</p>
+  <div class="block">
+    <div class="lbl">Endpoint</div>
+    <pre><span class="tag">GET / HEAD</span>https://fileditchfiles.st/api/&lt;folder&gt;/&lt;random-id&gt;/&lt;filename&gt;</pre>
+  </div>
+  <p>O caminho é exatamente a parte depois do domínio em um link normal do FileDitch. Pegue qualquer URL de arquivo, insira <code>/api</code> depois do host e você tem a URL de status. Esta é a única forma aceita; não chame nenhum arquivo <code>.php</code> diretamente. <code>fileditchfiles.me</code> funciona do mesmo jeito. Use percent-encoding em nomes de arquivo com espaços ou caracteres não ASCII, como faria em qualquer URL; um <code>+</code> literal no nome continua sendo um <code>+</code>.</p>
+  <div class="block">
+    <div class="lbl">Link do arquivo → link de status</div>
+    <pre>https://fileditchfiles.st/charlie21/aa59bb5b707fb30f002e/cat.mp4
+https://fileditchfiles.st/api/charlie21/aa59bb5b707fb30f002e/cat.mp4</pre>
+  </div>
+
+  <h2 id="status-resp">Resposta</h2>
+  <p>Sempre <code>application/json</code>, sempre HTTP 200 quando a requisição em si é válida. Cinco campos, nada mais:</p>
+  <div class="block">
+    <table>
+      <tbody><tr><td>file</td><td>string — o caminho normalizado que foi verificado, sempre começando com <code>/</code></td></tr>
+      <tr><td>status</td><td><code>true</code> — o arquivo <b>existe</b> na origem<br><code>false</code> — o arquivo <b>não existe</b> (foi excluído, expirou ou nunca existiu)<br><code>"unknown"</code> — não foi possível acessar a origem agora. Não é um veredito; tente de novo mais tarde</td></tr>
+      <tr><td>size</td><td>inteiro em bytes quando <code>status</code> é <code>true</code>, senão <code>null</code></td></tr>
+      <tr><td>views</td><td>inteiro — quantas vezes a página do arquivo foi visualizada desde 8 de setembro de 2026, quando a contagem começou (visualizações anteriores não foram guardadas). Uma verificação de status não conta como visualização. <code>null</code> só se não foi possível ler a contagem</td></tr>
+      <tr><td>short_link</td><td>string — o link curto theditch.st do arquivo, se algum já foi criado para ele, senão <code>null</code>. A API nunca cria um. Sempre <code>null</code> para um arquivo que não existe mais</td></tr>
+    </tbody></table>
+  </div>
+  <div class="block">
+    <div class="lbl">Existe</div>
+    <pre>{"file":"/charlie21/aa59bb5b707fb30f002e/cat.mp4","status":true,"size":50720388,"views":81,"short_link":"https://theditch.st/nyex37r4"}</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Não existe</div>
+    <pre>{"file":"/charlie21/aa59bb5b707fb30f002e/cat.mp4","status":false,"size":null,"views":81,"short_link":null}</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Origem inacessível</div>
+    <pre>{"file":"/charlie21/aa59bb5b707fb30f002e/cat.mp4","status":"unknown","size":null,"views":81,"short_link":"https://theditch.st/nyex37r4"}</pre>
+  </div>
+  <p><b>Trate os três estados de forma diferente.</b> <code>false</code> é definitivo e dá para agir com segurança (descarte o link). <code>"unknown"</code> é passageiro: um servidor de armazenamento estava lento ou reiniciando. Não exclua nada com <code>"unknown"</code>; verifique de novo em um minuto. Em JavaScript, lembre que <code>"unknown"</code> é uma string truthy, então teste com <code>=== true</code>, não com um simples <code>if (status)</code>.</p>
+
+  <h2>Erros</h2>
+  <p>Só uma requisição inválida recebe um código diferente de 200. O corpo então é <code>{"error":"..."}</code> com um destes códigos:</p>
+  <div class="block">
+    <table>
+      <tbody><tr><td>400</td><td><code>bad-path</code> — caminho ausente, que não começa com <code>/</code> ou que contém segmentos <code>.</code> / <code>..</code></td></tr>
+      <tr><td>403</td><td><code>forbidden</code> — a requisição veio de uma página de outro site. Chame a API do seu próprio servidor ou script</td></tr>
+      <tr><td>405</td><td><code>method-not-allowed</code> — só GET e HEAD são aceitos</td></tr>
+      <tr><td>429</td><td>Limite de requisições atingido — vá mais devagar (veja os limites abaixo)</td></tr>
+      <tr><td>503</td><td><code>api-disabled</code> — a API está desligada para manutenção. Respeite o cabeçalho Retry-After</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2 id="status-examples">Exemplos</h2>
+  <div class="block">
+    <div class="lbl">curl</div>
+    <pre>curl -s https://fileditchfiles.st/api/charlie21/aa59bb5b707fb30f002e/cat.mp4
+
+# just the status, with jq
+curl -s https://fileditchfiles.st/api/charlie21/aa59bb5b707fb30f002e/cat.mp4 | jq .status
+
+# HEAD works too if you only want the headers
+curl -sI https://fileditchfiles.st/api/charlie21/aa59bb5b707fb30f002e/cat.mp4</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Uma linha no shell: transforme qualquer URL de arquivo em uma verificação de status</div>
+    <pre>fdstat() { curl -s "$(echo "$1" | sed -E 's#^(https?://[^/]+)/#\1/api/#')"; }
+fdstat https://fileditchfiles.st/charlie21/aa59bb5b707fb30f002e/cat.mp4</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Python</div>
+    <pre>import requests
+from urllib.parse import urlsplit
+
+def fileditch_status(file_url):
+    u = urlsplit(file_url)
+    r = requests.get(f"{u.scheme}://{u.netloc}/api{u.path}", timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+s = fileditch_status("https://fileditchfiles.st/charlie21/aa59bb5b707fb30f002e/cat.mp4")
+if s["status"] is True:
+    print("alive", s["size"], "bytes,", s["views"], "views")
+elif s["status"] is False:
+    print("gone")
+else:
+    print("unknown, retry later")</pre>
+  </div>
+  <div class="block">
+    <div class="lbl">Faça o upload e depois verifique</div>
+    <pre>URL=$(curl -sT cat.mp4 "https://new.fileditch.com/upload.php?filename=cat.mp4" | jq -r .url)
+curl -s "${URL/.st\//.st/api/}"</pre>
+  </div>
+
+  <h2 id="status-limits">Cache &amp; limites de requisições</h2>
+  <div class="block">
+    <table>
+      <tbody><tr><td>Cache</td><td>Cada resposta fica em cache na borda (edge) por <b>30 segundos</b>, então a contagem de visualizações tem no máximo meio minuto. A existência do arquivo e o tamanho dele são verificados no servidor de armazenamento no máximo uma vez por hora, então um arquivo excluído ainda pode aparecer como <code>true</code> por até uma hora. Uma query string para contornar o cache é recusada</td></tr>
+      <tr><td>Limites de requisições</td><td><b>20 requisições/s</b> por IP com pico de 40, e 40 conexões simultâneas. Acima disso você recebe 429. Espalhe as verificações em massa; de qualquer forma, pedir o mesmo arquivo mais de uma vez a cada 30 segundos retorna a mesma resposta em cache</td></tr>
+      <tr><td>Métodos</td><td>GET e HEAD. Qualquer outro retorna 405 com um cabeçalho <code>Allow</code></td></tr>
+      <tr><td>User agents</td><td>Qualquer um. O filtro de bots das páginas normais de arquivo não se aplica a <code>/api/</code></td></tr>
+      <tr><td>Efeitos colaterais</td><td>Nenhum. Uma verificação de status não conta como download e não mexe na contagem de 45 dias da retenção</td></tr>
+      <tr><td>Autenticação</td><td>Não é necessária</td></tr>
+    </tbody></table>
+  </div>
+  <p>Falta algo de que você precisa? Fale com a gente na <a class="il" href="https://new.fileditch.com/contact.html">página de contato</a> ou no <a class="il" href="https://discord.gg/gACnap5kKx" target="_blank" rel="noopener">Discord</a>.</p>
+</div>
+<footer>
+  <a href="https://fileditchalbums.st/" class="albums" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M7 3h14v14H7zM9 15h10l-4-5.5-2.5 3.5-1.5-2zM3 7h2v12h12v2H3z"></path></svg>
+    Álbuns  </a>
+  <a href="https://remote.fileditch.com/" class="remote" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l7 7h-4.5v6h-5V9H5zM4 18h16v3H4z"></path></svg>
+    Upload remoto  </a>
+  <a href="https://new.fileditch.com/embeddocs.html" class="embed">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M2 4h20v13H2zm2 2v9h16V6zm6 1.5v6l5-3zM8 19h8v2H8z"></path></svg>
+    Incorporação  </a>
+  <a href="https://new.fileditch.com/hotlinking.html" class="hot">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"></path></svg>
+    Hotlinking  </a>
+  <a href="https://new.fileditch.com/api.html">API</a>
+  <a href="https://new.fileditch.com/faq.html">FAQ</a>
+  <a href="https://new.fileditch.com/encodingguide.php">Guia de codificação</a>
+  <a href="https://new.fileditch.com/donate.html" class="donate">★ DOAR ★</a>
+  <a href="https://new.fileditch.com/abuse.html">Denúncias</a>
+  <a href="https://new.fileditch.com/contact.html">Contato</a>
+  <a href="https://new.fileditch.com/uploadhistory.html">Histórico</a>
+  <a href="https://discord.gg/gACnap5kKx" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057c.002.022.015.043.03.056a19.9 19.9 0 0 0 5.993 3.03.077.077 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"></path></svg>
+    Discord
+  </a>
+</footer>
+
+
+</body></html>

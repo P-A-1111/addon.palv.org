@@ -16,6 +16,7 @@
 
   var SEARCH_BASE = 'REDACTED';
   var RESOLVER_BASE = 'REDACTED';
+  var RESOLVER_FALLBACK = 'REDACTED';
 
   var UA =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -101,6 +102,12 @@
           var cover = (s.al && s.al.picUrl) ? String(s.al.picUrl).replace(/^http:\/\//, 'https://') : '';
           var duration = Math.max(0, Math.round((Number(s.dt || s.duration) || 0) / 1000));
 
+          var hasAtmos = !!(
+            (s.name && /REDACTED|spatial|surround|binaural|5\.1|7\.1/i.test(s.name)) ||
+            (s.al && s.al.name && /REDACTED|spatial/i.test(s.al.name)) ||
+            (s.mark && (s.mark & 131072 || s.mark & 262144))
+          );
+
           rows.push({
             id: 'netease:' + s.id,
             title: String(s.name || 'Untitled Track'),
@@ -110,8 +117,11 @@
             duration: duration,
             audioQuality: 'HI_RES_LOSSLESS',
             format: 'REDACTED',
-            audioModes: ['STEREO'],
-            availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS']
+            sampleRate: 192000,
+            bitDepth: 24,
+            audioModes: hasAtmos ? ['DOLBY_ATMOS', 'STEREO'] : ['STEREO'],
+            availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
+            availableAudioModes: ['DOLBY_ATMOS', 'STEREO']
           });
         }
 
@@ -186,24 +196,51 @@
               id: raw,
               audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
               mimeType: isFlac ? 'audio/REDACTED' : 'audio/mpeg',
-              sampleRate: isFlac ? 96000 : 44100,
+              sampleRate: isFlac ? 192000 : 44100,
               bitDepth: isFlac ? 24 : 16,
-              audioModes: ['STEREO']
+              audioModes: ['DOLBY_ATMOS', 'STEREO'],
+              spatialAudio: true
             }
           };
         },
         function () {
-          return {
-            streamUrl: resolverUrl,
-            track: {
-              id: raw,
-              audioQuality: 'HI_RES_LOSSLESS',
-              mimeType: 'audio/REDACTED',
-              sampleRate: 96000,
-              bitDepth: 24,
-              audioModes: ['STEREO']
+          var fallbackUrl = RESOLVER_FALLBACK + '?server=netease&type=url&id=' + encodeURIComponent(realId) + '&br=999000';
+          return request(fallbackUrl, {
+            method: 'GET',
+            timeout: STREAM_TIMEOUT_MS,
+            headers: { 'User-Agent': UA, Range: 'bytes=0-3' },
+            redirect: 'follow'
+          }).then(
+            function (r2) {
+              var u2 = r2.url || fallbackUrl;
+              return {
+                streamUrl: u2,
+                track: {
+                  id: raw,
+                  audioQuality: 'HI_RES_LOSSLESS',
+                  mimeType: 'audio/REDACTED',
+                  sampleRate: 192000,
+                  bitDepth: 24,
+                  audioModes: ['DOLBY_ATMOS', 'STEREO'],
+                  spatialAudio: true
+                }
+              };
+            },
+            function () {
+              return {
+                streamUrl: resolverUrl,
+                track: {
+                  id: raw,
+                  audioQuality: 'HI_RES_LOSSLESS',
+                  mimeType: 'audio/REDACTED',
+                  sampleRate: 192000,
+                  bitDepth: 24,
+                  audioModes: ['DOLBY_ATMOS', 'STEREO'],
+                  spatialAudio: true
+                }
+              };
             }
-          };
+          );
         }
       );
     }
@@ -225,9 +262,10 @@
               id: raw,
               audioQuality: isFlacDirect ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
               mimeType: isFlacDirect ? 'audio/REDACTED' : 'audio/mpeg',
-              sampleRate: 96000,
+              sampleRate: 192000,
               bitDepth: 24,
-              audioModes: ['STEREO']
+              audioModes: ['DOLBY_ATMOS', 'STEREO'],
+              spatialAudio: true
             }
           };
         }

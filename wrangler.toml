@@ -4,9 +4,16 @@ compatibility_date = "2026-11-01"
 account_id = "93cc76c8e3e19e76ab3397746d04c73f"
 
 routes = [
-  { pattern = "addon.palv.org", custom_domain = true }
+  { pattern = "addon.palv.org", custom_domain = true },
+  { pattern = "status-addon.palv.org", custom_domain = true }
 ]
 
+[[d1_databases]]
+binding = "DB"
+database_name = "addon-db"
+database_id = "037a1669-df0a-485a-9b1b-6ea6f67a9b7b"
+
+# KV fallback namespace for gradual migration
 [[kv_namespaces]]
 binding = "BITCHORD_KV"
 id = "749c7f218a3a4399b5ce4565da72d163"
