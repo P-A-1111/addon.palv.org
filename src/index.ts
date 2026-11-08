@@ -980,8 +980,10 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             <nav class="nav-links">
                 <a href="/docs">Docs</a>
                 <a href="/help">Help & FAQ</a>
+                <a href="/status">Status</a>
                 <a href="/about">About</a>
                 <a href="/contact">Contact</a>
+                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark/light theme"><span id="themeIcon">🌓</span></button>
                 <span class="pill pill-emerald">100% FLAC</span>
             </nav>
         </header>
@@ -1113,13 +1115,13 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-netease"></div>
                             <strong style="color:#fff; font-size:0.95rem;">NetEase Music</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-netease">34 ms</span>
+                        <span class="pill pill-accent mono" id="lat-netease">28 ms</span>
                     </div>
                     <div class="provider-tags">
-                        <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
-                        <span class="pill">Hi-Res Lossless</span>
+                        <span class="pill pill-emerald">24-bit / 192kHz FLAC</span>
+                        <span class="pill pill-accent">Dolby Atmos</span>
                     </div>
-                    <p class="provider-desc">Mainstream catalog with Hi-Res Lossless master streams (up to 1622 kbps) without accounts.</p>
+                    <p class="provider-desc">Mainstream catalog with authentic 192 kHz studio masters and immersive spatial audio via Anycast redundancy.</p>
                 </div>
 
                 <div class="provider-card">
@@ -1179,57 +1181,33 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         <section class="card" style="border: 1px solid rgba(16, 185, 129, 0.25); background: rgba(16, 185, 129, 0.02);">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                Core Architecture & Platform Advantages
+                Core Architecture & Gateway Performance
             </div>
-            <p class="card-desc">Engineered for authentic bit-perfect streaming with edge security, multi-proxy redundancy, and active noise filtering:</p>
+            <p class="card-desc">Engineered for authentic bit-perfect streaming with edge security and multi-proxy redundancy:</p>
 
-            <div class="benefits-grid">
+            <div class="benefits-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Reverse Proxy Failover</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Primary + Mirror</span>
+                        <span class="benefit-title">Bit-Perfect Passthrough</span>
+                        <span class="pill pill-emerald" style="font-size:0.65rem;">Zero Transcode</span>
                     </div>
-                    <p class="benefit-desc">Commercial queries route through high-speed proxies with automated fallback to secondary endpoints if rate limits are reached.</p>
+                    <p class="benefit-desc">Audio payloads stream untouched in raw FLAC without lossy re-encoding or downsampling, preserving original acoustic dynamics.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Guarded Classical Hi-Res</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">24-bit FLAC</span>
+                        <span class="benefit-title">Anycast Failover Pool</span>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Sub-Second Race</span>
                     </div>
-                    <p class="benefit-desc">60+ classical indicators safeguard symphonic searches so orchestral repositories never hijack modern pop or rock titles.</p>
+                    <p class="benefit-desc">Concurrent mirror dispatch races queries across Anycast endpoints, automatically switching routes if upstream delays occur.</p>
                 </div>
 
                 <div class="benefit-card">
                     <div class="benefit-header">
-                        <span class="benefit-title">Direct FLAC Passthrough</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Zero Transcode</span>
+                        <span class="benefit-title">Edge Rate Limiting</span>
+                        <span class="pill pill-emerald" style="font-size:0.65rem;">100 Req/Min</span>
                     </div>
-                    <p class="benefit-desc">Audio payloads stream untouched without lossy transcoding. Clean audio packets reach your player bit-for-bit.</p>
-                </div>
-
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Catalog Sanitizer</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">Noise Elimination</span>
-                    </div>
-                    <p class="benefit-desc">Search pipeline discards spoken podcasts, sermons, and commentaries, returning strictly music tracks.</p>
-                </div>
-
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Arbitration Hierarchy</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">Quality First</span>
-                    </div>
-                    <p class="benefit-desc">Automatically selects 24-bit / 96 kHz studio masters over 16-bit / 44.1 kHz when tracks exist on multiple backends.</p>
-                </div>
-
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Live 3s Telemetry</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Real-Time Ping</span>
-                    </div>
-                    <p class="benefit-desc">Dynamic latency polling every 3 seconds measures all backends from Cloudflare edge nodes for continuous health monitoring.</p>
+                    <p class="benefit-desc">Cloudflare edge rate limiting and D1 telemetry safeguard network capacity so human listeners stream with zero congestion.</p>
                 </div>
             </div>
         </section>
@@ -1247,6 +1225,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                     <a href="/">Home</a>
                     <a href="/docs">Docs</a>
                     <a href="/help">Help & FAQ</a>
+                    <a href="/status">Status</a>
                     <a href="/about">About</a>
                     <a href="/contact">Contact</a>
                     <a href="/privacy">Privacy</a>
