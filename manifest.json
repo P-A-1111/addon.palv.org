@@ -4,6 +4,10 @@
   "version": "2.0.0",
   "description": "palv personal high-fidelity BitChord streaming addon gateway",
   "author": "BitChord Addon",
+  "contributors": [
+    "palv1111",
+    "Google Antigravity"
+  ],
   "allowDownloads": 1,
   "checkValidLossless": 0,
   "settings": [

@@ -983,7 +983,6 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 <a href="/status">Status</a>
                 <a href="/about">About</a>
                 <a href="/contact">Contact</a>
-                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark/light theme"><span id="themeIcon">🌓</span></button>
                 <span class="pill pill-emerald">100% FLAC</span>
             </nav>
         </header>
@@ -1926,8 +1925,11 @@ export default {
       return new Response('ok', { headers: corsHeaders });
     }
 
-    // ── Legal, Support & Compliance Pages (AdSense & Monetag Ready) ─────────
-    if (url.hostname === 'status-addon.palv.org' || path === 'status' || path === 'status.html') {
+    // ── Status Page (Exclusively on addon.palv.org/status) ────────────────────
+    if (url.hostname === 'status-addon.palv.org') {
+      return Response.redirect('https://addon.palv.org/status', 301);
+    }
+    if (path === 'status' || path === 'status.html') {
       return new Response(STATUS_HTML, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
       });

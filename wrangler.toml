@@ -4,8 +4,7 @@ compatibility_date = "2026-11-01"
 account_id = "93cc76c8e3e19e76ab3397746d04c73f"
 
 routes = [
-  { pattern = "addon.palv.org", custom_domain = true },
-  { pattern = "status-addon.palv.org", custom_domain = true }
+  { pattern = "addon.palv.org", custom_domain = true }
 ]
 
 [[d1_databases]]
