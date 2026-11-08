@@ -393,6 +393,13 @@ No BitChord, acerte a configuração de áudio para "Hi-Res Lossless". O gateway
 
 ---
 
+## 👥 Contribuidores & Créditos
+
+- **palv1111** - Autor & Mantenedor do Projeto
+- **Google Antigravity** - Contribuidor Oficial & Arquitetura Cloudflare Edge
+
+---
+
 ## 📄 Licença & Aviso Legal
 
 Este projeto é distribuído sob os termos da licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.

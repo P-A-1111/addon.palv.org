@@ -24,67 +24,6 @@
   --radius-lg: 14px;
 }
 
-[data-theme="light"] {
-  --bg: #f8fafc;
-  --bg-subtle: #f1f5f9;
-  --card: #ffffff;
-  --card-hover: #f8fafc;
-  --border: rgba(15, 23, 42, 0.12);
-  --border-strong: rgba(15, 23, 42, 0.24);
-  --text: #0f172a;
-  --text-muted: #475569;
-  --muted: #475569;
-  --text-dim: #64748b;
-  --accent: #0284c7;
-  --accent-hover: #0369a1;
-  --accent-dim: rgba(2, 132, 199, 0.12);
-  --emerald: #059669;
-  --emerald-dim: rgba(5, 150, 105, 0.12);
-  --code-bg: #f1f5f9;
-}
-
-[data-theme="light"] body {
-  background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(2, 132, 199, 0.08), transparent 70%);
-}
-
-[data-theme="light"] .docs-content h2,
-[data-theme="light"] .docs-content h3,
-[data-theme="light"] h1,
-[data-theme="light"] .card-title {
-  color: #0f172a !important;
-}
-
-[data-theme="light"] .docs-content p,
-[data-theme="light"] .docs-content li,
-[data-theme="light"] .lead {
-  color: #334155 !important;
-}
-
-[data-theme="light"] .btn-secondary {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.15);
-}
-
-[data-theme="light"] .code-block {
-  background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.15);
-}
-
-[data-theme="light"] .code-header {
-  background: #e2e8f0;
-  color: #475569;
-}
-
-[data-theme="light"] .code-block pre {
-  color: #0f172a;
-}
-
-[data-theme="light"] .ad-container {
-  background: #f1f5f9;
-  border-color: rgba(2, 132, 199, 0.2);
-}
-
 a:focus-visible, button:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -948,27 +887,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .code-copy-btn.copied {
   color: var(--emerald);
   border-color: var(--emerald);
-}
-
-.theme-toggle {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.35rem 0.65rem;
-  font-size: 0.85rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 36px;
-  min-width: 36px;
-  transition: all 0.15s ease;
-}
-
-.theme-toggle:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
 }
 
 .docs-mobile-toggle {
