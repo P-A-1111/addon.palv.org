@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="description" content="Help Center and Troubleshooting Guide for prodpwh's BitChord Addon Gateway. Frequently asked questions, setup tips, FLAC audio playback solutions, and token renewals.">
-    <meta name="keywords" content="BitChord help, BitChord FAQ, FLAC troubleshooting, Hi-Res audio setup, lossless streaming support, 24-hour token help">
+    <meta name="keywords" content="BitChord help, BitChord FAQ, FLAC troubleshooting, Hi-Res audio setup, lossless streaming support, 12-hour token help">
     <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
     <title>Help Center & FAQ | prodpwh's Addon</title>
     <link rel="stylesheet" href="/css/index.min.css?v=2.3">
@@ -32,6 +32,9 @@
                 <a href="/contact">Contact</a>
             </nav>
             <div style="display:flex; gap:0.5rem; align-items:center;">
+                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark/light theme">
+                    <span id="themeIcon">🌓</span>
+                </button>
                 <span class="retype-badge retype-badge-primary">Support</span>
                 <span class="retype-badge retype-badge-success">Community FAQ</span>
             </div>
@@ -51,6 +54,10 @@
         </section>
 
         <!-- Retype Documentation Layout -->
+        <button class="docs-mobile-toggle" onclick="toggleSidebar()" aria-label="Toggle FAQ navigation index">
+            <span>Navigation Index</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
         <div class="docs-layout">
             <aside class="docs-sidebar">
                 <div class="docs-search-box">
@@ -105,7 +112,7 @@
                     <h3>How do I add this gateway to the BitChord app?</h3>
                     <p>Follow these quick steps:</p>
                     <ol>
-                        <li>On the home page, authenticate with Discord to generate your personal 24-hour token.</li>
+                        <li>On the home page, authenticate with Discord to generate your personal 12-hour token.</li>
                         <li>Click <strong>Unlock Addon URL</strong> and watch the brief sponsor ad.</li>
                         <li>Copy the revealed Addon URL.</li>
                         <li>Open BitChord, navigate to <strong>Settings</strong> &rarr; <strong>Addons / Sources</strong> &rarr; <strong>Add Custom Addon</strong>.</li>
@@ -145,7 +152,7 @@
                     <h2>4. Tokens & Sessions</h2>
 
                     <h3>Why do session tokens expire after 24 hours?</h3>
-                    <p>Time-limited sessions prevent automated scraping scripts from overloading edge servers and consuming bandwidth intended for genuine listeners. There is no listening quota during your 24-hour window.</p>
+                    <p>Time-limited sessions prevent automated scraping scripts from overloading edge servers and consuming bandwidth intended for genuine listeners. There is no listening quota during your 12-hour window.</p>
 
                     <h3>How do I renew an expired token?</h3>
                     <p>Visit the home page in your browser. Since your Discord login is remembered, simply click your session refresh button to extend your token for another 24 hours. Your saved playlists in BitChord remain completely unaffected.</p>

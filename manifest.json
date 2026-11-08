@@ -4,8 +4,21 @@
   "version": "2.0.0",
   "description": "prodpwh personal high-fidelity BitChord streaming addon gateway",
   "author": "BitChord Addon",
-  "bitchordAuth": true,
+  "allowDownloads": 1,
   "checkValidLossless": 0,
+  "settings": [
+    {
+      "key": "quality",
+      "type": "select",
+      "label": "Audio quality",
+      "default": "hires",
+      "options": [
+        { "value": "hires", "label": "Hi-Res (up to 24-bit / 192 kHz FLAC)" },
+        { "value": "lossless", "label": "CD Lossless (16-bit / 44.1 kHz FLAC)" },
+        { "value": "high", "label": "High (320 kbps)" }
+      ]
+    }
+  ],
   "resources": [
     "search",
     "stream",
@@ -17,24 +30,26 @@
   "category:music": [
     {
       "id": "netease",
-      "name": "NetEase Cloud Music (Hi-Res FLAC)",
+      "name": "NetEase Cloud Music (Hi-Res Master & Dolby Atmos)",
       "author": "community",
-      "version": "1.0.0",
-      "code": 4,
+      "version": "2.0.0",
+      "code": 5,
       "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 24-bit / 96 kHz Hi-Res Lossless FLAC streams via GDStudio & Meting CDN resolution without login.",
+      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams and Dolby Atmos spatial audio via Anycast mirrors without login.",
       "tags": [
         "NETEASE",
         "HI-RES",
         "LOSSLESS",
+        "DOLBY ATMOS",
+        "SPATIAL",
         "FLAC",
-        "NO LOGIN",
-        "NO ACCOUNT"
+        "192KHZ",
+        "NO LOGIN"
       ],
       "download": "modules/netease.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-07"
+      "lastUpdated": "2026-11-08"
     },
     {
       "id": "joox",
@@ -99,48 +114,7 @@
       "download": "modules/archive.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-07"
-    },
-    {
-      "id": "qobuz",
-      "name": "Qobuz Studio Hi-Res (24-bit/192kHz)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "True Studio Master Hi-Res audio (up to 24-bit / 192 kHz) streaming directly from Qobuz CDN.",
-      "tags": [
-        "QOBUZ",
-        "HI-RES",
-        "STUDIO MASTER",
-        "FLAC",
-        "24-BIT"
-      ],
-      "download": "modules/qobuz.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-07"
-    },
-    {
-      "id": "subsonic",
-      "name": "Subsonic & Navidrome Hi-Res FLAC",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Connects BitChord to any Subsonic, Navidrome or Airsonic media server delivering raw uncompressed 16-bit / 24-bit FLAC streams.",
-      "tags": [
-        "SUBSONIC",
-        "NAVIDROME",
-        "HI-RES",
-        "LOSSLESS",
-        "FLAC",
-        "SELF-HOSTED"
-      ],
-      "download": "modules/subsonic.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-07"
+      "lastUpdated": "2026-11-08"
     }
   ]
 }

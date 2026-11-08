@@ -32,8 +32,11 @@
                 <a href="/contact">Contact</a>
             </nav>
             <div style="display:flex; gap:0.5rem; align-items:center;">
-                <span class="retype-badge retype-badge-primary">v1.5.2+</span>
-                <span class="retype-badge retype-badge-success">100% FLAC</span>
+                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark/light theme">
+                    <span id="themeIcon">🌓</span>
+                </button>
+                <span class="retype-badge retype-badge-primary">v2.0.0</span>
+                <span class="retype-badge retype-badge-success">192 kHz FLAC</span>
             </div>
         </header>
 
@@ -51,6 +54,10 @@
         </section>
 
         <!-- Retype Documentation Layout -->
+        <button class="docs-mobile-toggle" onclick="toggleSidebar()" aria-label="Toggle documentation navigation index">
+            <span>Navigation Index</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
         <div class="docs-layout">
             <aside class="docs-sidebar">
                 <div class="docs-search-box">
@@ -126,7 +133,7 @@
                     <h2>2. Quick Start Guide</h2>
                     <p>To connect BitChord to your streaming endpoint, follow these three steps:</p>
                     <ol>
-                        <li>Sign in with your Discord account on the home page to issue your 24-hour token.</li>
+                        <li>Sign in with your Discord account on the home page to issue your 12-hour token.</li>
                         <li>Unlock and copy your personalized Addon URL (e.g. <code>https://addon.palv.org/{token}/manifest.json</code>).</li>
                         <li>Open BitChord, go to <strong>Settings</strong>, select <strong>Addons / Sources</strong>, and paste your URL.</li>
                     </ol>
@@ -141,8 +148,8 @@
                 <section id="authentication">
                     <h2>3. Authentication Model</h2>
                     <p>The gateway uses HMAC-SHA256 authenticated tokens to prevent automated scraping botnets while allowing unrestricted personal listening.</p>
-                    <p>Tokens encode the subscriber identity and a 24-hour expiration timestamp. Once the window elapses, the token gracefully returns an HTTP 401 response prompting renewal. Users can refresh their token on the home page with a single click without losing saved favorites or playlists.</p>
-                    <p>For native client hardware attestation, the gateway supports the official BitChord Addon Auth protocol using <code>x-bitchord-sig</code>, <code>x-bitchord-key</code>, and <code>x-bitchord-time</code> cryptographic request headers.</p>
+                    <p>Tokens encode the subscriber identity and a 12-hour expiration timestamp. Once the window elapses, the token gracefully returns an HTTP 401 response prompting renewal. Users can refresh their token on the home page with a single click without losing saved favorites or playlists.</p>
+                    <p>The gateway verifies tokens on the edge in sub-millisecond time. BitChord for Android, desktop forks, and open HTTP audio players can stream directly using your issued session token without device-locking restrictions.</p>
                 </section>
 
                 <!-- Section: API Endpoints -->
@@ -176,7 +183,7 @@
                                     <td><code>token</code></td>
                                     <td>string</td>
                                     <td>Optional</td>
-                                    <td>Your 24-hour session token (if not supplied via URL path or header).</td>
+                                    <td>Your 12-hour session token (if not supplied via URL path or header).</td>
                                 </tr>
                             </tbody>
                         </table>
