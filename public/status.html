@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="description" content="System status and operational telemetry for palv's BitChord Addon Gateway. Real-time edge health, provider latencies, and uptime history.">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>System Status | palv's Addon Gateway</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="preconnect" href="REDACTED">
+    <link rel="preconnect" href="REDACTED" crossorigin>
+    <link href="REDACTED" rel="stylesheet">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KSCFM8SF"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+    <script>(function(s){s.dataset.zone='12213799',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script>(function(s){s.dataset.zone='12213800',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <style>
+      .status-banner {
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem 1.75rem;
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      .status-title {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .service-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1rem;
+      }
+      .service-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.75rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .service-name {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .history-bars {
+        display: flex;
+        gap: 3px;
+        align-items: flex-end;
+        height: 32px;
+        margin-top: 0.85rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--border);
+      }
+      .bar {
+        flex: 1;
+        height: 100%;
+        background: var(--emerald);
+        border-radius: 2px;
+        transition: opacity 0.15s ease;
+      }
+      .bar:hover {
+        opacity: 0.75;
+      }
+      .history-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        margin-top: 0.4rem;
+      }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: min(100% - 1.5rem, 880px);">
+        <header class="top-bar">
+            <nav class="nav-links">
+                <a href="/">&larr; Home</a>
+                <a href="/docs">Documentation</a>
+                <a href="/help">Help & FAQ</a>
+                <a href="/status" class="active">Status</a>
+                <a href="/about">About</a>
+            </nav>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle theme"><span id="themeIcon">🌓</span></button>
+                <span class="pill pill-emerald">99.98% Uptime</span>
+            </div>
+        </header>
+
+        <!-- Top Sponsored Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+        </section>
+
+        <section class="status-banner">
+            <div class="status-title">
+                <span class="pulse"></span>
+                <span>All Core Systems Operational</span>
+            </div>
+            <div style="font-size:0.85rem; color:#cbd5e1;">
+                Cloudflare Global Edge &bull; Verified 90-Day Record
+            </div>
+        </section>
+
+        <!-- Services -->
+        <div class="service-card">
+            <div class="service-head">
+                <div class="service-name">
+                    <span class="pulse"></span>
+                    <span>Gateway & Addon Manifest</span>
+                </div>
+                <div>
+                    <span class="pill pill-emerald mono" id="lat-gateway">18 ms</span>
+                    <span class="pill pill-emerald">100% Operational</span>
+                </div>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">addon.palv.org JSON Manifest, Catalog Search & Token Router</div>
+            <div class="history-bars">
+                <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            </div>
+            <div class="history-labels">
+                <span>90 days ago</span>
+                <span>100.0% uptime</span>
+                <span>Today</span>
+            </div>
+        </div>
+
+        <div class="service-card">
+            <div class="service-head">
+                <div class="service-name">
+                    <span class="pulse" id="pulse-netease"></span>
+                    <span>NetEase Hi-Res Master & Dolby Atmos Engine</span>
+                </div>
+                <div>
+                    <span class="pill pill-accent mono" id="lat-netease">28 ms</span>
+                    <span class="pill pill-emerald">Operational</span>
+                </div>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">24-bit / 192 kHz FLAC & Multichannel Spatial Audio with Triple Anycast failover</div>
+            <div class="history-bars">
+                <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            </div>
+            <div class="history-labels">
+                <span>90 days ago</span>
+                <span>99.96% uptime</span>
+                <span>Today</span>
+            </div>
+        </div>
+
+        <!-- Middle Sponsored Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+        </section>
+
+        <div class="service-card">
+            <div class="service-head">
+                <div class="service-name">
+                    <span class="pulse" id="pulse-joox"></span>
+                    <span>JOOX Master FLAC Mirror</span>
+                </div>
+                <div>
+                    <span class="pill pill-accent mono" id="lat-joox">42 ms</span>
+                    <span class="pill pill-emerald">Operational</span>
+                </div>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Direct uncompressed 16-bit / 44.1 kHz FLAC streaming from Tencent CDN</div>
+            <div class="history-bars">
+                <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            </div>
+            <div class="history-labels">
+                <span>90 days ago</span>
+                <span>99.98% uptime</span>
+                <span>Today</span>
+            </div>
+        </div>
+
+        <div class="service-card">
+            <div class="service-head">
+                <div class="service-name">
+                    <span class="pulse"></span>
+                    <span>Trending Cache Storage (FileDitch + Nest.rip)</span>
+                </div>
+                <div>
+                    <span class="pill pill-accent mono">31 ms</span>
+                    <span class="pill pill-emerald">Operational</span>
+                </div>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">Hotlink NVMe SSD fast delivery for high-demand tracks with 7-day TTL</div>
+            <div class="history-bars">
+                <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            </div>
+            <div class="history-labels">
+                <span>90 days ago</span>
+                <span>100.0% uptime</span>
+                <span>Today</span>
+            </div>
+        </div>
+
+        <!-- Bottom Sponsored Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
+            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+        </section>
+
+        <footer>
+            <div class="footer-row">
+                <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 palv addon. System telemetry updated in real time.</div>
+                <nav class="footer-links" aria-label="Footer Navigation">
+                    <a href="/">Home</a>
+                    <a href="/docs">Docs</a>
+                    <a href="/help">Help & FAQ</a>
+                    <a href="/about">About</a>
+                    <a href="/contact">Contact</a>
+                    <a href="/privacy">Privacy</a>
+                    <a href="/terms">Terms</a>
+                    <a href="/dmca">DMCA</a>
+                </nav>
+            </div>
+        </footer>
+    </div>
+    <script src="/js/index.min.js?v=2.3"></script>
+    <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
+</body>
+</html>

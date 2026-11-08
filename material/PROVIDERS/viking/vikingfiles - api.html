@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<!-- saved from url=(0026)https://vikingfile.com/api -->
+<html lang="en" data-theme="dark"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="application-name" content="ViKiNG FiLE">
+        <meta name="description" content="Share large files anonymously. Unlimited storage. No mail required. No speed limit. No size limit.">
+        <meta name="keywords" content="file hosting, cloud hosting, secure file sharing, anonymous file sharing, large file sharing, no mail required, no speed limit, no size limit, fast file sharing, reliable file sharing">
+
+        <title>API</title>
+
+        
+        
+        <script src="./vikingfiles - api_files/custom-9XDwrIR.js.download" defer=""></script>
+
+        <link rel="stylesheet" href="./vikingfiles - api_files/app-4rhy-vB.css" async="">
+        <link rel="icon" href="https://vikingfile.com/favicon.svg" type="image/svg+xml">
+    </head>
+
+    <body cz-shortcut-listen="true">
+        <div class="page-container">
+            <header>
+                <nav>
+                    <a id="logo" href="https://vikingfile.com/">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+                            <path fill="#FFAC33" d="M32.938 15.651C32.792 15.26 32.418 15 32 15H19.925L26.89 1.458c.219-.426.106-.947-.271-1.243C26.437.071 26.218 0 26 0c-.233 0-.466.082-.653.243L18 6.588 3.347 19.243c-.316.273-.43.714-.284 1.105S3.582 21 4 21h12.075L9.11 34.542c-.219.426-.106.947.271 1.243.182.144.401.215.619.215.233 0 .466-.082.653-.243L18 29.412l14.653-12.655c.317-.273.43-.714.285-1.106z"></path>
+                        </svg>
+                        <strong>ViKiNG FiLE</strong>
+                    </a>
+
+                    <span id="menu">
+                        <select onchange="location = this.value;" aria-label="Menu">
+                            <option class="hidden" value="">☰</option>
+                            <option value="/">Upload</option>
+                            <option value="/premium">Premium</option>
+                                                        <option value="/login">Login</option>
+                            <option value="/register">Register</option>
+                                                    </select>
+
+                        
+                        <a id="toggle-theme" href="https://vikingfile.com/api#" title="Switch theme">
+                            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="12" r="5"></circle>
+                                <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                                    <path d="M12 2V4"></path>
+                                    <path d="M12 20V22"></path>
+                                    <path d="M4 12L2 12"></path>
+                                    <path d="M22 12L20 12"></path>
+                                    <path d="M19.7778 4.22266L17.5558 6.25424"></path>
+                                    <path d="M4.22217 4.22266L6.44418 6.25424"></path>
+                                    <path d="M6.44434 17.5557L4.22211 19.7779"></path>
+                                    <path d="M19.7778 19.7773L17.5558 17.5551"></path>
+                                </g>
+                            </svg>
+                        </a>
+
+                                                
+                        <a href="https://vikingfile.com/register" class="">Register</a>
+                        
+                        
+                        <a href="https://vikingfile.com/login" class="">Login</a>
+                        
+                                                
+                        <a href="https://vikingfile.com/premium" class="">Premium</a>
+                        
+                        
+                        <a href="https://vikingfile.com/" class="">Upload</a>
+                        
+                    </span>
+                </nav>
+
+                
+                
+                                            </header>
+
+            <div class="content-wrap">
+            <h2>Get upload url</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/get-upload-url</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>size</code> (required) - size of file to upload in byte.</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ 'uploadId': 'ANWA...SE1M',
+ 'key': 'rZ2h9ZqVQi',
+ 'partSize': 1073741824,
+ 'numberParts': 3,
+ 'urls': [
+            "https://upload.vikingfile.com/rZ2h9ZqVQi?partNumber=1&amp;uploadId=ANWA...",
+            "https://upload.vikingfile.com/rZ2h9ZqVQi?partNumber=2&amp;uploadId=ANWA...",
+            "https://upload.vikingfile.com/rZ2h9ZqVQi?partNumber=3&amp;uploadId=ANWA..."
+         ]
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Upload each part file</h2>
+<p>
+    <code>PUT</code> url returned by <code>https://vikingfile.com/api/get-upload-url</code>
+</p>
+<b>Response</b>
+<p>Get part's ETAG from headers</p>
+
+<br><br><br><br><br>
+
+<h2>Complete upload</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/complete-upload</code>
+</p>
+<p>
+<b>Parameters</b>
+</p><ul>
+    <li><code>key</code> (required)</li>
+    <li><code>uploadId</code> (required)</li>
+    <li><code>parts</code> (required) - parts[0][PartNumber]=1&amp;parts[0][ETag]=51887c42e7e3ec990574e8fc546faae5....</li>
+    <li><code>name</code> (required) - filename.</li>
+    <li><code>user</code> (required) - user's hash. Empty for anonymous upload.</li>
+    <li><code>path</code> (optional) - file path, example : Folder/My sub folder</li>
+    <li><code>pathPublicShare</code> (optional) - path public share, example : auLXofS1Ku7SrnzA90nOz1 from https://vikingfile.com/public-upload/auLXofS1Ku7SrnzA90nOz1</li>
+</ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "name": "example.txt",
+ "size": 12345,
+ "hash": "TPRSfLvcIu",
+ "url": "https://vikingfile.com/f/TPRSfLvcIu"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Get upload server</h2>
+<p>
+    <code>GET</code> <code>https://vikingfile.com/api/get-server</code>
+</p>
+<b>Response</b>
+<pre>{
+ "server": "https://upload.vikingfile.com"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Upload file (legacy)</h2>
+<p>
+    <code>POST</code> server returned by <code>https://vikingfile.com/api/get-server</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>file</code> (required)</li>
+        <li><code>user</code> (required) - user's hash. Empty for anonymous upload.</li>
+        <li><code>path</code> (optional) - file path, example : Folder/My sub folder</li>
+        <li><code>pathPublicShare</code> (optional) - path public share, example : auLXofS1Ku7SrnzA90nOz1 from https://vikingfile.com/public-upload/auLXofS1Ku7SrnzA90nOz1</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "name": "example.txt",
+ "size": 12345,
+ "hash": "TPRSfLvcIu",
+ "url": "https://vikingfile.com/f/TPRSfLvcIu"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Upload remote file</h2>
+<p>
+    <code>POST</code> server returned by <code>https://vikingfile.com/api/get-server</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>link</code> (required)</li>
+        <li><code>user</code> (required) - user's hash. Empty for anonymous upload.</li>
+        <li><code>name</code> (optional) - new filename.</li>
+        <li><code>path</code> (optional) - file path, example : Folder/My sub folder</li>
+        <li><code>pathPublicShare</code> (optional) - path public share, example : auLXofS1Ku7SrnzA90nOz1 from https://vikingfile.com/public-upload/auLXofS1Ku7SrnzA90nOz1</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "name": "example.txt",
+ "size": 12345,
+ "hash": "TPRSfLvcIu",
+ "url": "https://vikingfile.com/f/TPRSfLvcIu"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Delete file</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/delete-file</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>hash</code> (required) - hash file, example : TPRSfLvcIu</li>
+        <li><code>user</code> (required) - your user's hash</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "error": "success"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Rename file</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/rename-file</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>hash</code> (required) - hash file, example : TPRSfLvcIu</li>
+        <li><code>user</code> (required) - your user's hash</li>
+        <li><code>filename</code> (required) - new filename</li>
+    </ul>
+<p></p>
+
+<b>Response</b>
+<pre>{
+ "error": "success"
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>Check file</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/check-file</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>hash</code> (required) - hash file, example : TPRSfLvcIu. Array possible ["TPRSfLvcIu", "anotherHash"]. Max 100 hashes</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "exist": true,
+ "name": "example.txt",
+ "size": 12345,
+}
+</pre>
+
+<br><br><br><br><br>
+
+<h2>List files</h2>
+<p>
+    <code>POST</code> <code>https://vikingfile.com/api/list-files</code>
+</p>
+<p>
+    <b>Parameters</b>
+    </p><ul>
+        <li><code>user</code> (required) - your user's hash</li>
+        <li><code>page</code> (required) - your current page</li>
+        <li><code>path</code> (optional) - file path, example : Folder/My sub folder</li>
+    </ul>
+<p></p>
+<b>Response</b>
+<pre>{
+ "currentPage": 1,
+ "maxPages": 4,
+ "files": [
+            {"hash": "TPRSfLvcIu", "name": "file.rar", "size":10000000, "downloads":0, "created": "2025-12-25 10:01"},
+            {"hash": "TPRSfLvcIv", "name": "file.png", "size":15000000, "downloads":10, "created": "2025-12-26 15:05"},
+            {"hash": "TPRSfLvcIw", "name": "file.zip", "size":19000000, "downloads":5, "created": "2025-12-27 18:39"}
+          ]
+}
+</pre>
+
+            </div>
+
+            <footer class="row">
+                <div class="column">
+                    
+                        <a href="https://vikingfile.com/software" class="">Software</a>
+                        
+                    
+                        <a href="https://vikingfile.com/contact" class="">Contact</a>
+                        
+                    
+                        <a href="https://vikingfile.com/api" class="current-page">API</a>
+                        
+                    
+                        <a href="https://vikingfile.com/terms" class="">Terms</a>
+                        
+                </div>
+                <div>
+                    <a target="_blank" title="Discord" href="https://discord.gg/E4Bt4A7Sed">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"></path>
+                        </svg>
+                    </a>
+                    <a target="_blank" title="Telegram" href="REDACTED">
+                        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path fill-rule="evenodd" clip-rule="evenodd" d="M23.1117 4.49449C23.4296 2.94472 21.9074 1.65683 20.4317 2.227L2.3425 9.21601C0.694517 9.85273 0.621087 12.1572 2.22518 12.8975L6.1645 14.7157L8.03849 21.2746C8.13583 21.6153 8.40618 21.8791 8.74917 21.968C9.09216 22.0568 9.45658 21.9576 9.70712 21.707L12.5938 18.8203L16.6375 21.8531C17.8113 22.7334 19.5019 22.0922 19.7967 20.6549L23.1117 4.49449ZM3.0633 11.0816L21.1525 4.0926L17.8375 20.2531L13.1 16.6999C12.7019 16.4013 12.1448 16.4409 11.7929 16.7928L10.5565 18.0292L10.928 15.9861L18.2071 8.70703C18.5614 8.35278 18.5988 7.79106 18.2947 7.39293C17.9906 6.99479 17.4389 6.88312 17.0039 7.13168L6.95124 12.876L3.0633 11.0816ZM8.17695 14.4791L8.78333 16.6015L9.01614 15.321C9.05253 15.1209 9.14908 14.9366 9.29291 14.7928L11.5128 12.573L8.17695 14.4791Z"></path>
+                        </svg>
+                    </a>
+                </div>
+            </footer>
+        </div>
+
+                    
+<link rel="stylesheet" href="./vikingfiles - api_files/app-4rhy-vB.css">
+<script type="importmap" data-turbo-track="reload">
+{
+    "imports": {
+        "app": "/assets/app-TNXHCQF.js",
+        "/assets/stimulus_bootstrap.js": "/assets/stimulus_bootstrap-HyjiHF_.js",
+        "/assets/styles/app.css": "data:application/javascript,",
+        "@hotwired/stimulus": "/assets/vendor/@hotwired/stimulus/stimulus.index-tbHQDkJ.js",
+        "@symfony/stimulus-bundle": "/assets/@symfony/stimulus-bundle/loader-IOzBDLu.js",
+        "/assets/@symfony/stimulus-bundle/controllers.js": "/assets/@symfony/stimulus-bundle/controllers-RROKarj.js",
+        "/assets/controllers/hello_controller.js": "/assets/controllers/hello_controller-VYgvytJ.js",
+        "/assets/controllers/csrf_protection_controller.js": "/assets/controllers/csrf_protection_controller-6ynUAeX.js",
+        "@hotwired/turbo": "/assets/vendor/@hotwired/turbo/turbo.index-gQ9E7xo.js"
+    }
+}
+</script><script data-turbo-track="reload">
+if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) (function () {
+    const script = document.createElement('script');
+    script.src = 'https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js';
+    if (document.currentScript?.nonce) script.nonce = document.currentScript.nonce;
+    script.setAttribute('crossorigin', 'anonymous');
+    script.setAttribute('integrity', 'sha384-ie1x72Xck445i0j4SlNJ5W5iGeL3Dpa0zD48MZopgWsjNB/lt60SuG1iduZGNnJn');
+    script.setAttribute('data-turbo-track', 'reload');
+    document.head.appendChild(script);
+})();
+</script>
+<link rel="modulepreload" href="https://vikingfile.com/assets/app-TNXHCQF.js">
+<link rel="modulepreload" href="https://vikingfile.com/assets/stimulus_bootstrap-HyjiHF_.js">
+<script type="module" data-turbo-track="reload">import 'app';</script>        
+        
+
+    
+
+</body></html>
