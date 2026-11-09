@@ -1,7 +1,7 @@
 {
   "id": "bsm-palv",
   "name": "prodpwh addon",
-  "version": "2.0.0",
+  "version": "2.5.0",
   "description": "prodpwh personal high-fidelity BitChord streaming addon gateway",
   "author": "BitChord Addon",
   "contributors": [
@@ -15,11 +15,32 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "hires",
+      "default": "atmos",
       "options": [
-        { "value": "hires", "label": "Hi-Res (24-bit / 192 kHz FLAC)" },
-        { "value": "lossless", "label": "CD Lossless (16-bit / 44.1 kHz FLAC)" },
-        { "value": "high", "label": "High (320 kbps MP3)" }
+        {
+          "value": "atmos",
+          "label": "Dolby Atmos (Spatial Audio / E-AC-3 JOC & Binaural FLAC)"
+        },
+        {
+          "value": "hires",
+          "label": "Hi-Res Master (24-bit / 192 kHz FLAC)"
+        },
+        {
+          "value": "lossless",
+          "label": "CD Lossless (16-bit / 44.1 kHz FLAC)"
+        },
+        {
+          "value": "high",
+          "label": "High Fidelity (320 kbps MP3 / AAC)"
+        },
+        {
+          "value": "medium",
+          "label": "Standard (192 kbps MP3)"
+        },
+        {
+          "value": "low",
+          "label": "Data Saver (128 kbps Opus / MP3)"
+        }
       ]
     }
   ],
@@ -30,5 +51,563 @@
   ],
   "types": [
     "music"
+  ],
+  "category:music": [
+    {
+      "id": "netease",
+      "name": "NetEase Cloud Music (Hi-Res Master & Dolby Atmos)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams and Dolby Atmos spatial audio via Anycast mirrors without login.",
+      "tags": [
+        "NETEASE",
+        "HI-RES",
+        "LOSSLESS",
+        "DOLBY ATMOS",
+        "SPATIAL",
+        "FLAC",
+        "192KHZ",
+        "NO LOGIN"
+      ],
+      "download": "modules/netease.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-08"
+    },
+    {
+      "id": "joox",
+      "name": "JOOX Master FLAC (Lossless Commercial)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "True lossless bit-perfect commercial music streaming in 16-bit / 44.1 kHz FLAC format directly from Tencent JOOX CDN.",
+      "tags": [
+        "JOOX",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "COMMERCIAL",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/joox.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "classical",
+      "name": "Classical Music Hi-Res FLAC (Musopen & Archive)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
+      "tags": [
+        "CLASSICAL",
+        "HI-RES",
+        "SYMPHONY",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN",
+        "NO ACCOUNT"
+      ],
+      "download": "modules/classical.js",
+      "trusted": false,
+      "featured": true,
+      "lastUpdated": "2026-11-07"
+    },
+    {
+      "id": "deemix_bridge",
+      "name": "Deezer Headless Gateway",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Direct search and high fidelity audio resolution from Deezer open catalog without credentials.",
+      "tags": [
+        "DEEMIX",
+        "DEEZER",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/deemix_bridge.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "tlmc",
+      "name": "Touhou Lossless Music Collection",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
+      "tags": [
+        "TLMC",
+        "TOUHOU",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/tlmc.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hikarinoakari",
+      "name": "Hikari J-Music CD Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
+      "tags": [
+        "HIKARI",
+        "J-MUSIC",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hikarinoakari.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "georgeblood",
+      "name": "The Great 78 Project",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
+      "tags": [
+        "GEORGEBLOOD",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/georgeblood.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hifidelity",
+      "name": "Audiophile Reel-to-Reel & Vinyl Masters",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
+      "tags": [
+        "HIFIDELITY",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hifidelity.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "national_jukebox",
+      "name": "Library of Congress Studio Masters",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
+      "tags": [
+        "NATIONAL_JUKEBOX",
+        "PRESERVATION",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/national_jukebox.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "pianosociety",
+      "name": "Piano Society Lossless Masters",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
+      "tags": [
+        "PIANOSOCIETY",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/pianosociety.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "imslp_audio",
+      "name": "IMSLP Petrucci Music Library",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Complete orchestral and chamber studio recordings with full score references in FLAC.",
+      "tags": [
+        "IMSLP_AUDIO",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/imslp_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "choral_public_domain",
+      "name": "CPDL Vocal & Choral Masters",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
+      "tags": [
+        "CHORAL_PUBLIC_DOMAIN",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/choral_public_domain.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "gardner_museum",
+      "name": "Calderwood Hall Studio Sessions",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
+      "tags": [
+        "GARDNER_MUSEUM",
+        "CLASSICAL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/gardner_museum.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "blocsonic",
+      "name": "BlocSonic CC Master Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
+      "tags": [
+        "BLOCSONIC",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/blocsonic.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "kahvi",
+      "name": "Kahvi Collective Ambient & IDM",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
+      "tags": [
+        "KAHVI",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/kahvi.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ccmixter_flac",
+      "name": "ccMixter Studio Stems & Masters",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
+      "tags": [
+        "CCMIXTER_FLAC",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ccmixter_flac.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "thinner_netlabel",
+      "name": "Thinner Dub Techno Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Minimal electronic and Dub Techno classics in studio FLAC quality.",
+      "tags": [
+        "THINNER_NETLABEL",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/thinner_netlabel.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "bandcamp_free",
+      "name": "Bandcamp Free Studio Releases",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Independent artist studio albums released for free distribution in FLAC.",
+      "tags": [
+        "BANDCAMP_FREE",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/bandcamp_free.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "sittingonclouds",
+      "name": "Sitting on Clouds OST Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
+      "tags": [
+        "SITTINGONCLOUDS",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/sittingonclouds.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "galbadia_hotel",
+      "name": "Galbadia Hotel RPG Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
+      "tags": [
+        "GALBADIA_HOTEL",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/galbadia_hotel.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "vgmrips",
+      "name": "VGMRips Arcade Direct Line-Out",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
+      "tags": [
+        "VGMRIPS",
+        "VGM",
+        "OST",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/vgmrips.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "snesmusic",
+      "name": "Super Nintendo SPC700 Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
+      "tags": [
+        "SNESMUSIC",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/snesmusic.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "project2612",
+      "name": "Sega Genesis YM2612 Synthesis",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
+      "tags": [
+        "PROJECT2612",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/project2612.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hvsc",
+      "name": "High Voltage SID Collection",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
+      "tags": [
+        "HVSC",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hvsc.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "modarchive",
+      "name": "The Mod Archive Tracker Vault",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
+      "tags": [
+        "MODARCHIVE",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/modarchive.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "arweave_audio",
+      "name": "Arweave Permaweb Decentralized Audio",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Permanent bit-perfect FLAC audio stored permanently on the Arweave blockweave.",
+      "tags": [
+        "ARWEAVE_AUDIO",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/arweave_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "audius_flac",
+      "name": "Audius Decentralized Network",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Original studio audio streams directly from independent artists on the Audius network.",
+      "tags": [
+        "AUDIUS_FLAC",
+        "DECENTRALIZED",
+        "P2P",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/audius_flac.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    }
   ]
 }
