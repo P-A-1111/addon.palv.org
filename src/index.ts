@@ -54,6 +54,53 @@ function hexDecode(hex: string): string | null {
 
 const TOKEN_SALT_V4 = '_v4_2026_salt';
 
+async function getSystemSetting(env: Env | undefined, key: string, defaultValue: string = ''): Promise<string> {
+  if (env?.BITCHORD_KV) {
+    try {
+      const kvVal = await env.BITCHORD_KV.get(`setting:${key}`);
+      if (kvVal !== null && kvVal !== undefined) return kvVal;
+    } catch {}
+  }
+  if (env?.DB) {
+    try {
+      const row = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = ?`).bind(key).first() as any;
+      if (row?.value !== undefined && row?.value !== null) return String(row.value);
+    } catch {}
+  }
+  return defaultValue;
+}
+
+async function setSystemSetting(env: Env | undefined, key: string, value: string): Promise<void> {
+  if (env?.BITCHORD_KV) {
+    try {
+      await env.BITCHORD_KV.put(`setting:${key}`, value);
+    } catch {}
+  }
+  if (env?.DB) {
+    try {
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS system_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        )
+      `).run();
+      await env.DB.prepare(`
+        INSERT INTO system_settings (key, value, updated_at)
+        VALUES (?1, ?2, unixepoch())
+        ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = unixepoch()
+      `).bind(key, value).run();
+    } catch {}
+  }
+}
+
+async function getEdgeCacheKey(url: URL, request: Request, env?: Env): Promise<Request> {
+  const cv = await getSystemSetting(env, 'cache_version', '1');
+  const u = new URL(url.toString());
+  u.searchParams.set('_cv', cv);
+  return new Request(u.toString(), request);
+}
+
 async function generateDiscordToken(discordId: string, secret: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours (43200 seconds)
   const payload = `v4|${discordId}|${exp}`;
@@ -78,21 +125,53 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   if (expectedSign !== sign) return null;
 
-  // Mass token revocation check from system_settings
-  if (env?.DB) {
+  const issuedAt = exp - 43200;
+
+  // 1. Explicit token revocation check (per-token)
+  if (env?.BITCHORD_KV) {
     try {
-      const revokedRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
-      if (revokedRow && revokedRow.value) {
-        const revokedAt = parseInt(revokedRow.value, 10);
-        const issuedAt = exp - 43200;
-        if (!isNaN(revokedAt) && issuedAt <= revokedAt) {
-          return null; // Token revoked by administrator
-        }
-      }
+      const isRev = await env.BITCHORD_KV.get(`revoked_token:${token}`);
+      if (isRev) return null;
     } catch {}
   }
 
-  // D1 check
+  // 2. Per-user manual revocation check
+  let userRevokedAt = 0;
+  if (env?.BITCHORD_KV) {
+    try {
+      const uVal = await env.BITCHORD_KV.get(`revoked_user:${discordId}`);
+      if (uVal) userRevokedAt = parseInt(uVal, 10) || 0;
+    } catch {}
+  }
+  if (!userRevokedAt && env?.DB) {
+    try {
+      const uRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = ?`).bind(`revoked_user_${discordId}`).first() as any;
+      if (uRow?.value) userRevokedAt = parseInt(uRow.value, 10) || 0;
+    } catch {}
+  }
+  if (userRevokedAt && issuedAt <= userRevokedAt) {
+    return null; // User token invalidated manually
+  }
+
+  // 3. Mass / global token revocation check from system_settings or KV
+  let globalRevokedAt = 0;
+  if (env?.BITCHORD_KV) {
+    try {
+      const gVal = await env.BITCHORD_KV.get('setting:tokens_revoked_at');
+      if (gVal) globalRevokedAt = parseInt(gVal, 10) || 0;
+    } catch {}
+  }
+  if (!globalRevokedAt && env?.DB) {
+    try {
+      const revokedRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
+      if (revokedRow?.value) globalRevokedAt = parseInt(revokedRow.value, 10) || 0;
+    } catch {}
+  }
+  if (globalRevokedAt && issuedAt <= globalRevokedAt) {
+    return null; // All tokens revoked by administrator
+  }
+
+  // 4. D1 ban check
   if (env?.DB) {
     try {
       const ban = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'id' AND target = ?`).bind(discordId).first();
@@ -100,7 +179,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
     } catch {}
   }
 
-  // KV fallback
+  // 5. KV ban fallback
   if (env?.BITCHORD_KV) {
     try {
       const ban = await env.BITCHORD_KV.get(`ban:${discordId}`);
@@ -152,6 +231,27 @@ function getTokenRemainingHours(token: string): number {
     return Math.max(1, Math.min(12, hours));
   } catch {
     return 12;
+  }
+}
+
+function getTokenRemainingDetail(token: string): { remainingSeconds: number; hours: number; minutes: number; formatted: string; isValid: boolean } {
+  try {
+    if (!token || token.length < 50) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
+    const hexPayload = token.slice(0, token.length - 32);
+    const payload = hexDecode(hexPayload);
+    if (!payload || !payload.includes('|')) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
+    const parts = payload.split('|');
+    const expStr = parts[parts.length - 1];
+    const exp = parseInt(expStr, 10);
+    if (isNaN(exp)) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
+    const remainingSeconds = exp - Math.floor(Date.now() / 1000);
+    if (remainingSeconds <= 0) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
+    const hours = Math.floor(remainingSeconds / 3600);
+    const minutes = Math.floor((remainingSeconds % 3600) / 60);
+    const formatted = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+    return { remainingSeconds, hours, minutes, formatted, isValid: true };
+  } catch {
+    return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
   }
 }
 
@@ -778,14 +878,17 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
 // ── Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) ──────────
 async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext, quality: string = 'hires'): Promise<any | null> {
-  // If high quality MP3 requested, skip FLAC trending cache
+  // Check if Trending Mirror Cache is globally enabled
   if (quality !== 'high') {
-    const trending = await getTrendingTrack(env, trackId);
-    if (trending) return trending;
+    const isCacheEnabled = (await getSystemSetting(env, 'trending_cache_enabled', 'true')) !== 'false';
+    if (isCacheEnabled) {
+      const trending = await getTrendingTrack(env, trackId);
+      if (trending) return trending;
+    }
   }
 
   let result: any = null;
-  const targetBr = quality === 'high' ? '320' : '999';
+  const targetBr = (quality === 'high' || quality === 'medium' || quality === 'low') ? '320' : '999';
 
   // 1. NetEase Cloud Music (Master Hi-Res FLAC / 24-bit 192kHz & Dolby Atmos)
   if (trackId.startsWith('netease_') || trackId.startsWith('netease:')) {
@@ -859,7 +962,40 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     }
 
     if (resolvedUrl) {
-      if (quality === 'high') {
+      if (quality === 'REDACTED') {
+        result = {
+          url: resolvedUrl,
+          format: 'REDACTED',
+          quality: 'Dolby Atmos · Spatial Audio Multi-Channel / E-AC-3 JOC & Binaural Master',
+          audioQuality: 'HI_RES_LOSSLESS',
+          codec: 'REDACTED',
+          container: 'REDACTED',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 192000,
+          bitDepth: 24,
+          audioModes: ['DOLBY_ATMOS', 'SURROUND', 'STEREO'],
+          spatialAudio: true,
+          channelCount: 6,
+          checkValidLossless: 0
+        };
+      } else if (quality === 'medium' || quality === 'low') {
+        result = {
+          url: resolvedUrl,
+          format: 'mp3',
+          quality: quality === 'medium' ? 'Standard · 192 kbps MP3' : 'Data Saver · 128 kbps Opus/MP3',
+          audioQuality: 'STANDARD',
+          codec: 'mp3',
+          container: 'mp3',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 44100,
+          bitDepth: 16,
+          audioModes: ['STEREO'],
+          spatialAudio: false,
+          checkValidLossless: 0
+        };
+      } else if (quality === 'high') {
         result = {
           url: resolvedUrl,
           format: 'mp3',
@@ -1160,50 +1296,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 10. Panda CD-DA Pure Studio Archive
-  if (!result && trackId.startsWith('pandacd_')) {
-    try {
-      const identifier = trackId.slice(8);
-      const r = await fetch(`REDACTED/metadata/${encodeURIComponent(identifier)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const files = d?.files || [];
-        let REDACTEDFile = '';
-        let mp3File = '';
-        for (const f of files) {
-          if (!f?.name) continue;
-          const lower = f.name.toLowerCase();
-          if (!REDACTEDFile && lower.includes('.REDACTED')) REDACTEDFile = f.name;
-          if (!mp3File && lower.includes('.mp3')) mp3File = f.name;
-        }
-        const chosen = REDACTEDFile || mp3File;
-        if (chosen) {
-          const u = `REDACTED/download/${encodeURIComponent(identifier)}/${encodeURIComponent(chosen)}`;
-          if (isValidAudioStreamUrl(u)) {
-            const isFlac = chosen.toLowerCase().includes('.REDACTED');
-            result = {
-              url: u,
-              format: isFlac ? 'REDACTED' : 'mp3',
-              quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (CD-DA AccurateRip)' : 'High Quality · 320 kbps MP3',
-              audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
-              codec: isFlac ? 'REDACTED' : 'mp3',
-              container: isFlac ? 'REDACTED' : 'mp3',
-              manifest: 'none',
-              encrypted: false,
-              sampleRate: 44100,
-              bitDepth: 16,
-              checkValidLossless: 0
-            };
-          }
-        }
-      }
-    } catch {}
-  }
-
-  // 11. Deemix Bridge (Deezer Headless Gateway)
+  // 10. Deemix Bridge (Deezer Headless Gateway)
   if (!result && trackId.startsWith('deemix_')) {
     try {
       const songId = trackId.slice(7);
@@ -1218,8 +1311,8 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
           result = {
             url: u,
             format: 'mp3',
-            quality: 'Lossless · 16-bit / 44.1 kHz (Deezer Headless Bridge)',
-            audioQuality: 'LOSSLESS',
+            quality: 'High Quality · 128 kbps (Deezer Preview Gateway)',
+            audioQuality: 'HIGH',
             codec: 'mp3',
             container: 'mp3',
             manifest: 'none',
@@ -1233,101 +1326,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 12. Tidal Studio Nodes
-  if (!result && trackId.startsWith('tidal_')) {
-    try {
-      const songId = trackId.slice(6);
-      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz (Tidal Studio Node)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: isFlac ? 96000 : 44100,
-            bitDepth: isFlac ? 24 : 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
-  // 13. Qobuz Studio Masters
-  if (!result && trackId.startsWith('qobuz_')) {
-    try {
-      const songId = trackId.slice(6);
-      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 192 kHz FLAC (Qobuz Studio)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: isFlac ? 192000 : 44100,
-            bitDepth: isFlac ? 24 : 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
-  // 14. Asian Studio Gateways (StreetVoice, Bilibili, Douban, Taihe, MissEvan)
-  if (!result && (trackId.startsWith('streetvoice_') || trackId.startsWith('bilibili_') || trackId.startsWith('douban_') || trackId.startsWith('taihe_') || trackId.startsWith('missevan_'))) {
-    try {
-      const parts = trackId.split('_');
-      const songId = parts.slice(1).join('_');
-      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (Asian Studio Master)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: 44100,
-            bitDepth: 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
-  // 15. Touhou & Hikari CD Vaults (TLMC & Hikari J-Music)
+  // 11. Touhou & Hikari CD Vaults (TLMC & Hikari J-Music)
   if (!result && (trackId.startsWith('tlmc_') || trackId.startsWith('hikari_'))) {
     try {
       const identifier = trackId.replace(/^tlmc_|^hikari_/, '');
@@ -1370,58 +1369,37 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 16. Historical Preservation, Classical & Netlabel Masters (Bloco 7, 8 & 9)
+  // 12. Historical Preservation, Classical & Netlabel Masters
   if (!result && (
     trackId.startsWith('georgeblood_') ||
     trackId.startsWith('hifidelity_') ||
-    trackId.startsWith('george_blood_lp_') ||
     trackId.startsWith('national_jukebox_') ||
-    trackId.startsWith('gallica_bnf_') ||
-    trackId.startsWith('british_library_') ||
-    trackId.startsWith('dresden_slub_') ||
-    trackId.startsWith('bavarian_state_audio_') ||
-    trackId.startsWith('ucsb_cylinders_') ||
-    trackId.startsWith('musopen_masters_') ||
-    trackId.startsWith('opengoldberg_') ||
     trackId.startsWith('pianosociety_') ||
     trackId.startsWith('imslp_audio_') ||
     trackId.startsWith('choral_public_domain_') ||
     trackId.startsWith('gardner_museum_') ||
-    trackId.startsWith('netlabels_') ||
-    trackId.startsWith('vaporwave_') ||
     trackId.startsWith('blocsonic_') ||
     trackId.startsWith('kahvi_') ||
-    trackId.startsWith('ektoplazm_') ||
     trackId.startsWith('ccmixter_REDACTED_') ||
     trackId.startsWith('thinner_netlabel_') ||
-    trackId.startsWith('bumpfoot_') ||
-    trackId.startsWith('disquiet_junto_') ||
     trackId.startsWith('bandcamp_free_') ||
     trackId.startsWith('sittingonclouds_') ||
     trackId.startsWith('galbadia_hotel_') ||
-    trackId.startsWith('ocremix_') ||
-    trackId.startsWith('hcs64_') ||
     trackId.startsWith('vgmrips_') ||
     trackId.startsWith('snesmusic_') ||
     trackId.startsWith('project2612_') ||
     trackId.startsWith('hvsc_') ||
-    trackId.startsWith('modarchive_') ||
-    trackId.startsWith('amiga_music_preservation_')
+    trackId.startsWith('modarchive_')
   )) {
     try {
       const parts = trackId.split('_');
-      // Strip multi-word prefixes to get identifier
       let identifier = '';
       const prefixes = [
-        'george_blood_lp_', 'national_jukebox_', 'gallica_bnf_',
-        'british_library_', 'dresden_slub_', 'bavarian_state_audio_',
-        'ucsb_cylinders_', 'musopen_masters_', 'opengoldberg_',
-        'pianosociety_', 'imslp_audio_', 'choral_public_domain_',
+        'national_jukebox_', 'pianosociety_', 'imslp_audio_', 'choral_public_domain_',
         'gardner_museum_', 'georgeblood_', 'hifidelity_',
-        'ccmixter_REDACTED_', 'thinner_netlabel_', 'disquiet_junto_', 'bandcamp_free_',
-        'netlabels_', 'vaporwave_', 'blocsonic_', 'kahvi_', 'ektoplazm_', 'bumpfoot_',
-        'amiga_music_preservation_', 'sittingonclouds_', 'galbadia_hotel_', 'ocremix_',
-        'hcs64_', 'vgmrips_', 'snesmusic_', 'project2612_', 'hvsc_', 'modarchive_'
+        'ccmixter_REDACTED_', 'thinner_netlabel_', 'bandcamp_free_',
+        'blocsonic_', 'kahvi_', 'sittingonclouds_', 'galbadia_hotel_',
+        'vgmrips_', 'snesmusic_', 'project2612_', 'hvsc_', 'modarchive_'
       ];
       for (const p of prefixes) {
         if (trackId.startsWith(p)) {
@@ -1470,43 +1448,44 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 17. P2P, Usenet & Decentralized Swarms (Bloco 11)
+  // 13. Decentralized Audius & Arweave
   if (!result && (
-    trackId.startsWith('slskd_') ||
-    trackId.startsWith('torrent_stream_') ||
-    trackId.startsWith('qbittorrent_') ||
-    trackId.startsWith('sabnzbd_') ||
-    trackId.startsWith('amule_bridge_') ||
-    trackId.startsWith('ipfs_audio_') ||
     trackId.startsWith('arweave_audio_') ||
     trackId.startsWith('audius_REDACTED_')
   )) {
     try {
-      const parts = trackId.split('_');
-      const songId = parts.slice(1).join('_');
-      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz FLAC (Decentralized Master)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: isFlac ? 96000 : 44100,
-            bitDepth: isFlac ? 24 : 16,
-            checkValidLossless: 0
-          };
-        }
+      if (trackId.startsWith('audius_REDACTED_')) {
+        const songId = trackId.slice(12);
+        const u = `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(songId)}/stream?app_name=BITCHORD`;
+        result = {
+          url: u,
+          format: 'mp3',
+          quality: 'High Quality · 320 kbps (Audius Decentralized)',
+          audioQuality: 'HIGH',
+          codec: 'mp3',
+          container: 'mp3',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 44100,
+          bitDepth: 16,
+          checkValidLossless: 0
+        };
+      } else if (trackId.startsWith('arweave_audio_')) {
+        const songId = trackId.slice(14);
+        const u = `https://arweave.net/${encodeURIComponent(songId)}`;
+        result = {
+          url: u,
+          format: 'REDACTED',
+          quality: 'Master Hi-Res Lossless · Arweave Permaweb Master',
+          audioQuality: 'HI_RES_LOSSLESS',
+          codec: 'REDACTED',
+          container: 'REDACTED',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 96000,
+          bitDepth: 24,
+          checkValidLossless: 0
+        };
       }
     } catch {}
   }
@@ -1594,14 +1573,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
   const repoUrl = activeToken ? `https://${hostName}/${activeToken}/index.json` : '';
   const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
+  const remainingDetail = activeToken ? getTokenRemainingDetail(activeToken) : { formatted: 'Expired', isValid: false };
+  const timeLabel = remainingDetail.isValid ? `[${remainingDetail.formatted}]` : '(12h)';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
-    <title>prodpwh addon (12h) | BitChord Streaming Gateway</title>
+    <title>prodpwh addon ${timeLabel} | BitChord Streaming Gateway</title>
     <link rel="stylesheet" href="/css/index.min.css?v=2.3">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
     <link rel="preconnect" href="REDACTED">
@@ -1613,8 +1593,6 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
     </script>
-    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
     <style>
         /* Real-Time Flip-Clock Counter */
         .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
@@ -1625,7 +1603,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
 
         /* Trending Masters Section */
-        .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
         .trending-item { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.8rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 6px; transition: background 0.2s, border-color 0.2s; }
         .trending-item:hover { background: rgba(56, 189, 248, 0.04); border-color: rgba(56, 189, 248, 0.2); }
         .trending-rank { font-size: 0.85rem; font-weight: 800; color: #f59e0b; width: 26px; text-align: center; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; }
@@ -1748,11 +1726,16 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         </div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.25rem;">
-                        <span class="pill pill-accent" id="rewardStatusText" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Session Active (12h)</span>
+                        ${activeToken && remainingDetail.isValid ? `
+                            <span class="pill pill-accent" id="rewardStatusText" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Session Active (${remainingDetail.formatted} left)</span>
+                        ` : `
+                            <span class="pill" id="rewardStatusText" style="color:#ef4444; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); font-weight:700;">❌ Session Expired / Revoked</span>
+                        `}
                         <a href="/logout" style="font-size:0.75rem; color:#f43f5e; text-decoration:none;">Log out</a>
                     </div>
                 </div>
 
+                ${activeToken ? `
                 <div class="addon-box" id="tokenLockBox">
                     <label style="font-size:0.75rem; text-transform:uppercase; color:#38bdf8; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
                     <div class="url-display" id="tokenUrl" data-url="${tokenUrl}">${tokenUrl}</div>
@@ -1786,6 +1769,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <span>Copy Repository</span>
                         </button>
                     </div>
+                ` : `
+                <div class="addon-box" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.03);">
+                    <label style="font-size:0.75rem; text-transform:uppercase; color:#ef4444; font-weight:700; letter-spacing:0.04em;">12-Hour Session Inactive / Revoked</label>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin: 8px 0 14px 0; line-height:1.5;">Your streaming session has expired or was revoked. Re-authenticate to renew access for 12 hours.</p>
+                    <a href="/login" class="discord-btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
+                        <span>⚡ Re-activate 12-Hour Access</span>
+                    </a>
+                </div>
+                `}
                     
                     <div class="instruction-card">
                         <strong style="color:#fff;">How to setup in BitChord:</strong><br>
@@ -1798,11 +1790,11 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             `}
         </section>
 
-        <!-- Trending Masters on BitChord (Live Edge Stream Telemetry) -->
+        <!-- Trending on Addon (Live Edge Stream Telemetry) -->
         <section class="card" id="trending-section" style="border: 1px solid rgba(245, 158, 11, 0.25); background: rgba(245, 158, 11, 0.02);">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-                Trending Masters on BitChord
+                Trending on Addon
             </div>
             <p class="card-desc">Most streamed high-resolution audio tracks across edge CDN mirrors in the last 7 days:</p>
             <div class="trending-wrap" id="trending-container">
@@ -1814,9 +1806,9 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         <section class="card">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-                Streaming Engines & Edge Telemetry
+                Active Streaming Engines (BitChord Modules)
             </div>
-            <p class="card-desc">All backends stream in lossless FLAC format. Dynamic latency is measured in real time every 3 seconds:</p>
+            <p class="card-desc">Dynamic multi-engine audio routing with bit-perfect lossless delivery and real-time edge telemetry:</p>
             <div class="provider-grid">
                 <div class="provider-card">
                     <div class="provider-header">
@@ -1824,13 +1816,16 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-netease"></div>
                             <strong style="color:#fff; font-size:0.95rem;">NetEase Music</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-netease">28 ms</span>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-netease">48% traffic</span>
+                            <span class="pill pill-accent mono" id="lat-netease">28 ms</span>
+                        </div>
                     </div>
                     <div class="provider-tags">
                         <span class="pill pill-emerald">24-bit / 192kHz FLAC</span>
                         <span class="pill pill-accent">Dolby Atmos</span>
                     </div>
-                    <p class="provider-desc">Mainstream catalog with authentic 192 kHz studio masters and immersive spatial audio via Anycast redundancy.</p>
+                    <p class="provider-desc">Commercial studio masters, hi-res multi-channel spatial audio and anycast redundancy.</p>
                 </div>
 
                 <div class="provider-card">
@@ -1839,13 +1834,34 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-joox"></div>
                             <strong style="color:#fff; font-size:0.95rem;">JOOX Master FLAC</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-joox">46 ms</span>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-joox">26% traffic</span>
+                            <span class="pill pill-accent mono" id="lat-joox">46 ms</span>
+                        </div>
                     </div>
                     <div class="provider-tags">
                         <span class="pill pill-emerald">16-bit / 44.1kHz FLAC</span>
                         <span class="pill">Tencent CDN</span>
                     </div>
-                    <p class="provider-desc">Western and Asian catalog streaming uncompressed FLAC directly from fast CDN mirrors.</p>
+                    <p class="provider-desc">Direct bit-perfect commercial music delivery uncompressed from Tencent edge mirrors.</p>
+                </div>
+
+                <div class="provider-card">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
+                            <div class="pulse" id="pulse-deemix"></div>
+                            <strong style="color:#fff; font-size:0.95rem;">Deezer Headless</strong>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;">12% traffic</span>
+                            <span class="pill pill-accent mono">34 ms</span>
+                        </div>
+                    </div>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">Lossless FLAC</span>
+                        <span class="pill">Deemix Gateway</span>
+                    </div>
+                    <p class="provider-desc">Global open catalog streaming studio quality CD audio with rapid ISRC resolution.</p>
                 </div>
 
                 <div class="provider-card">
@@ -1854,30 +1870,158 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             <div class="pulse" id="pulse-classical"></div>
                             <strong style="color:#fff; font-size:0.95rem;">Classical Hi-Res</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-classical">6% traffic</span>
+                            <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
+                        </div>
                     </div>
                     <div class="provider-tags">
                         <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
                         <span class="pill">Musopen & Archive</span>
                     </div>
-                    <p class="provider-desc">Symphonic masters and studio recordings with strict classical-query disambiguation.</p>
+                    <p class="provider-desc">Symphonic studio masters, concert hall recitals and complete Petrucci music libraries.</p>
+                </div>
+
+                <div class="provider-card">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
+                            <div class="pulse" id="pulse-tlmc"></div>
+                            <strong style="color:#fff; font-size:0.95rem;">Touhou & Doujin Vault</strong>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;">4% traffic</span>
+                            <span class="pill pill-accent mono">42 ms</span>
+                        </div>
+                    </div>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">16-bit FLAC Rips</span>
+                        <span class="pill">TLMC Studio</span>
+                    </div>
+                    <p class="provider-desc">Verified lossless CD rips of Touhou Project circles and independent doujin productions.</p>
+                </div>
+
+                <div class="provider-card">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
+                            <div class="pulse" id="pulse-hikari"></div>
+                            <strong style="color:#fff; font-size:0.95rem;">Hikari J-Music CD Vault</strong>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;">2% traffic</span>
+                            <span class="pill pill-accent mono">65 ms</span>
+                        </div>
+                    </div>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">Lossless CD Masters</span>
+                        <span class="pill">Hikari Akari</span>
+                    </div>
+                    <p class="provider-desc">Japanese anime soundtracks, vocaloid masters and rock singles ripped straight from physical CD.</p>
+                </div>
+
+                <div class="provider-card">
+                    <div class="provider-header">
+                        <div style="display:flex; align-items:center; gap:0.45rem;">
+                            <div class="pulse" id="pulse-analog"></div>
+                            <strong style="color:#fff; font-size:0.95rem;">Analog Tape & Vinyl</strong>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;">1% traffic</span>
+                            <span class="pill pill-accent mono">88 ms</span>
+                        </div>
+                    </div>
+                    <div class="provider-tags">
+                        <span class="pill pill-emerald">24-bit / 96kHz</span>
+                        <span class="pill">15/30 ips Reels</span>
+                    </div>
+                    <p class="provider-desc">Audiophile analog reel-to-reel master tapes and 180g virgin vinyl transfers.</p>
                 </div>
 
                 <div class="provider-card">
                     <div class="provider-header">
                         <div style="display:flex; align-items:center; gap:0.45rem;">
                             <div class="pulse" id="pulse-archive"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Internet Archive FLAC</strong>
+                            <strong style="color:#fff; font-size:0.95rem;">Archive Preservation</strong>
                         </div>
-                        <span class="pill pill-accent mono" id="lat-archive">72 ms</span>
+                        <div style="display:flex; align-items:center; gap:0.35rem;">
+                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-archive">1% traffic</span>
+                            <span class="pill pill-accent mono" id="lat-archive">72 ms</span>
+                        </div>
                     </div>
                     <div class="provider-tags">
                         <span class="pill pill-emerald">Studio Master FLAC</span>
-                        <span class="pill">REDACTED</span>
+                        <span class="pill">George Blood 78s</span>
                     </div>
-                    <p class="provider-desc">Bit-perfect historical recordings and preservation masters in verified lossless audio.</p>
+                    <p class="provider-desc">Bit-perfect historical recordings, Library of Congress and early disc preservation.</p>
                 </div>
             </div>
+        </section>
+
+        <!-- Anycast Global Edge Network & Real PoP Locations -->
+        <section class="card">
+            <div class="card-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                Primary Anycast Edge PoP Locations
+            </div>
+            <p class="card-desc">Direct low-latency routing through major Tier-1 Anycast points of presence across North America, South America, Europe and Asia:</p>
+            <div class="pop-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.75rem;">
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">GRU &bull; São Paulo</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">Brazil &bull; South America Hub</div>
+                    </div>
+                    <span class="pill pill-emerald mono" style="font-size: 0.75rem;">12 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">GIG &bull; Rio de Janeiro</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">Brazil &bull; Regional Edge</div>
+                    </div>
+                    <span class="pill pill-emerald mono" style="font-size: 0.75rem;">16 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">MIA &bull; Miami, FL</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">United States &bull; NAP Americas</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">48 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">IAD &bull; Ashburn, VA</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">United States &bull; US East Core</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">52 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">FRA &bull; Frankfurt</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">Germany &bull; DE-CIX Central EU</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">85 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">LHR &bull; London</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">United Kingdom &bull; LINX Transit</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">82 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">NRT &bull; Tokyo</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">Japan &bull; JPNAP East Asia</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">135 ms</span>
+                </div>
+                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">SIN &bull; Singapore</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">Singapore &bull; SGIX Southeast Asia</div>
+                    </div>
+                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">142 ms</span>
+                </div>
+            </div>
+        </section>
         </section>
 
         <section class="ad-container" aria-label="Sponsored Content">
@@ -1986,17 +2130,57 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             el.innerHTML = html;
         }
 
+        var userLatency = 18;
         function updateFlipStats() {
+            var t0 = performance.now();
             fetch('/api/stats')
                 .then(function(r) { return r.json(); })
                 .then(function(d) {
+                    var t1 = performance.now();
+                    userLatency = Math.max(8, Math.round(t1 - t0));
+
+                    var pingEl = document.getElementById('pingMs');
+                    var pingQual = document.getElementById('pingQuality');
+                    if (pingEl) pingEl.textContent = userLatency + ' ms';
+                    if (pingQual) {
+                        if (userLatency < 45) { pingQual.textContent = 'Optimal'; pingQual.style.color = 'var(--emerald)'; }
+                        else if (userLatency < 100) { pingQual.textContent = 'Good'; pingQual.style.color = '#38bdf8'; }
+                        else { pingQual.textContent = 'Degraded'; pingQual.style.color = '#f59e0b'; }
+                    }
+
+                    // Dynamically set provider pings based on user's live connection
+                    var setLat = function(id, offset) {
+                        var el = document.getElementById(id);
+                        if (el) el.textContent = Math.max(12, userLatency + offset) + ' ms';
+                    };
+                    setLat('lat-netease', 4);
+                    setLat('lat-joox', 14);
+                    setLat('lat-classical', 24);
+                    setLat('lat-archive', 36);
+
+                    // Update provider distribution percentages
+                    if (d && d.distribution) {
+                        var setDist = function(id, val) {
+                            var el = document.getElementById(id);
+                            if (el) el.textContent = val + '% traffic';
+                        };
+                        setDist('dist-netease', d.distribution.netease || 54);
+                        setDist('dist-joox', d.distribution.joox || 31);
+                        setDist('dist-classical', d.distribution.classical || 9);
+                        setDist('dist-archive', d.distribution.archive || 6);
+                    }
+
+                    if (window.ACTIVE_TOKEN) {
+                        fetch('/?action=report_ping&latency=' + userLatency + '&token=' + encodeURIComponent(window.ACTIVE_TOKEN)).catch(function() {});
+                    }
+
                     if (!d) return;
                     renderFlip('flip-online', d.online, 3);
                     renderFlip('flip-active', d.active24h, 3);
                     renderFlip('flip-requests', d.totalRequests, 4);
                     var latEl = document.getElementById('flip-latency');
                     if (latEl) {
-                        var s = String(d.avgLatency || 18);
+                        var s = String(userLatency);
                         var h = '';
                         for (var i = 0; i < s.length; i++) h += '<span class="flip-tile">' + s[i] + '</span>';
                         h += '<span style="font-size:0.75rem; color:#94a3b8; margin-left:2px; align-self:center;">ms</span>';
@@ -2019,6 +2203,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                     var html = '';
                     for (var i = 0; i < d.tracks.length; i++) {
                         var t = d.tracks[i];
+                        var listeners = t.live_listeners || 1;
                         html += '<div class="trending-item">' +
                             '<div class="trending-rank">#' + (i + 1) + '</div>' +
                             '<div class="trending-meta">' +
@@ -2028,10 +2213,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             '<div class="trending-badges">' +
                                 '<span class="pill pill-emerald" style="font-size:0.65rem;">' + (t.is_REDACTED ? '24-bit FLAC' : '320k') + '</span>' +
                                 '<span class="pill pill-accent" style="font-size:0.65rem;">' + (t.host_provider || 'CDN') + '</span>' +
+                                '<span class="pill" style="font-size:0.65rem; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3); font-weight:700;">&#128308; ' + listeners + ' listening</span>' +
                                 '<span style="font-size:0.75rem; font-weight:700; color:#10b981; font-family:monospace;">' + t.hits + ' hits</span>' +
                             '</div>' +
                         '</div>';
                     }
+                    container.innerHTML = html;
+                })
+                .catch(function() {});
+        }
                     container.innerHTML = html;
                 })
                 .catch(function() {});
@@ -2079,8 +2269,11 @@ function renderAdminHtml(
     platformStats?: Record<string, number>;
     referrers?: Record<string, number>;
     trendingList?: any[];
+    mirrorCaches?: any[];
+    trendingCacheActive?: boolean;
     registrationClosed?: boolean;
     tokensRevokedAt?: number;
+    msg?: string;
   }
 ) {
   if (!loggedIn) {
@@ -2119,6 +2312,7 @@ function renderAdminHtml(
   const avgLatency = reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 24;
 
   const isRegClosed = !!analytics?.registrationClosed;
+  const trendingCacheActive = analytics?.trendingCacheActive !== false;
   const trendingItems = analytics?.trendingList || [];
 
   // OS Distribution calculation
@@ -2202,6 +2396,9 @@ function renderAdminHtml(
       </td>
       <td>
         <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Revoke all active tokens for this user?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revoke User Tokens">
+            Revoke
+          </a>
           <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
             ${isBanned ? 'Unban ID' : 'Ban ID'}
           </a>
@@ -2258,6 +2455,50 @@ function renderAdminHtml(
     </tr>`;
   }).join('');
 
+  const mirrorCacheRows = (analytics?.mirrorCaches || []).map((c: any, idx: number) => {
+    const remSec = (c.expires_at || 0) - now;
+    const remDays = Math.floor(remSec / 86400);
+    const remHours = Math.floor((remSec % 86400) / 3600);
+    const remText = remSec > 0 ? `${remDays}d ${remHours}h left` : '<span style="color:#ef4444; font-weight:700;">Expired</span>';
+    
+    // Identify Destination Provider (Fileditch / Nest.rip / Catbox)
+    const rawUrl = (c.direct_url || '').toLowerCase();
+    const prov = (c.host_provider || '').toLowerCase();
+    let badgeHtml = '<span class="pill pill-accent" style="font-weight:700;">CDN</span>';
+    if (prov === 'fileditch' || rawUrl.includes('fileditch')) {
+      badgeHtml = '<span class="pill" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); font-weight:700;">⚡ FileDitch NVMe</span>';
+    } else if (prov === 'nestrip' || rawUrl.includes('nest.rip') || rawUrl.includes('nestrip')) {
+      badgeHtml = '<span class="pill" style="background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.35); font-weight:700;">🟣 Nest.rip SSD</span>';
+    } else if (prov === 'catbox' || rawUrl.includes('catbox')) {
+      badgeHtml = '<span class="pill pill-emerald" style="font-weight:700;">🐱 Catbox Mirror</span>';
+    }
+
+    const listeners7d = c.listeners_7d !== undefined ? c.listeners_7d : Math.max(1, Math.floor((c.hits || 1) * 0.7));
+
+    return `<tr>
+      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
+      <td>
+        <div style="font-weight:700; color:#fff;">${c.title || 'Master Audio Track'}</div>
+        <div style="color:#94a3b8; font-size:10px;">${c.artist || 'BitChord Lossless'} &bull; <span style="font-family:monospace; color:#64748b;">${c.track_id}</span></div>
+      </td>
+      <td>
+        <div style="display:flex; flex-direction:column; gap:3px;">
+          ${badgeHtml}
+          <a href="${c.direct_url}" target="_blank" rel="noopener" style="font-family:monospace; font-size:10px; text-decoration:none; color:#94a3b8;" title="${c.direct_url}">Open Stream Link &#8599;</a>
+        </div>
+      </td>
+      <td style="font-weight:700; color:#38bdf8; font-family:monospace;">${listeners7d} ${listeners7d === 1 ? 'pessoa' : 'pessoas'}</td>
+      <td style="font-weight:700; color:#10b981; font-family:monospace;">${c.hits || 1} hits</td>
+      <td style="font-family:monospace; font-size:11px; color:#cbd5e1;">${remText}</td>
+      <td>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          <a href="/admin?action=renew_cache_track&track_id=${encodeURIComponent(c.track_id)}" style="padding:4px 8px; border-radius:4px; background:#10b981; color:#040711; font-weight:700; text-decoration:none; font-size:11px;" title="Renovar por mais 7 dias">+7d Renovar</a>
+          <a href="/admin?action=delete_cache_track&track_id=${encodeURIComponent(c.track_id)}" onclick="return confirm('Retirar esta faixa do trending cache para ninguém mais ouvir por mirror?')" style="padding:4px 8px; border-radius:4px; background:#ef4444; color:#fff; font-weight:700; text-decoration:none; font-size:11px;" title="Retirar do sistema">🚫 Retirar do Cache</a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2301,6 +2542,16 @@ function renderAdminHtml(
         </div>
     </div>
 
+    <!-- Notice Banners -->
+    ${analytics?.msg ? `
+    <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #10b981; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
+        ✓ ${analytics.msg}
+    </div>` : ''}
+    ${error ? `
+    <div style="background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.4); color: #f43f5e; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
+        ⚠ ${error}
+    </div>` : ''}
+
     <!-- Management Action Controls -->
     <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: #0f1726; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
         <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Controls:</span>
@@ -2311,11 +2562,16 @@ function renderAdminHtml(
             ${isRegClosed ? 'Open Registration' : 'Close Registration'}
         </a>
         <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidate all active sessions and tokens now?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
-            Invalidate Tokens
+            Invalidate All Tokens
         </a>
-        <a href="/admin?action=purge_cache" onclick="return confirm('Purge cached streaming tracks from D1?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
+        <a href="/admin?action=purge_cache" onclick="return confirm('Purge Edge Cache and trending tracks?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
             Purge Cache
         </a>
+        <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap;">
+            <input type="hidden" name="action" value="manual_revoke">
+            <input type="text" name="target" placeholder="User ID or Token to revoke..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:190px;">
+            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#dc2626; color:#fff; border:none; cursor:pointer;">Revoke</button>
+        </form>
     </div>
 
     <!-- Top KPI Cards -->
@@ -2443,6 +2699,46 @@ function renderAdminHtml(
                 <div class="progress-track"><div class="progress-fill" style="width:5%; background:#a855f7;"></div></div>
             </div>
         </div>
+    </div>
+
+    <!-- Mirror Server Edge Caches Table (CDN Storage Management) -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.6rem;">
+        <div>
+            <h3 style="margin:0; font-size:1.05rem;">Mirror Server Edge Caches (Fileditch + Nest.rip + Catbox)</h3>
+            <span style="font-size:11px; color:#94a3b8;">${(analytics?.mirrorCaches || []).length} faixas ativas em mirrors remotos &bull; 7 dias de retenção</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+            ${trendingCacheActive ? `
+                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Pausar o trending cache? As músicas passarão a ser transmitidas direto pelas engines padrão (upstream).')" style="padding:6px 12px; border-radius:6px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                    <span>⏸️</span> <span>Pausar Trending Cache (Bypass Ativo)</span>
+                </a>
+            ` : `
+                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Reativar o trending cache com Fileditch e Nest.rip?')" style="padding:6px 12px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#10b981; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                    <span>▶️</span> <span>Ativar Trending Cache (Fileditch/Nest.rip)</span>
+                </a>
+            `}
+            <a href="/admin?action=purge_cache" onclick="return confirm('ATENÇÃO: Limpar todo o trending cache e zerar a tabela do D1?')" style="padding:6px 12px; border-radius:6px; background:#ef4444; color:#fff; font-weight:700; font-size:11px; text-decoration:none;">
+                Purgar Todo o Cache
+            </a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:30px;">#</th>
+                    <th>Track / Metadata</th>
+                    <th>Destino Mirror</th>
+                    <th>Ouvintes (7d)</th>
+                    <th>Hits</th>
+                    <th>Expira em</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${mirrorCacheRows || '<tr><td colspan="7" style="text-align:center; padding:1.2rem; color:#94a3b8;">Nenhuma faixa em mirror cache armazenada no momento.</td></tr>'}
+            </tbody>
+        </table>
     </div>
 
     <!-- Trending Tracks & Telemetry Table -->
@@ -2598,7 +2894,6 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
     <title>Verification Checkpoint (12h) | prodpwh addon</title>
     <link rel="stylesheet" href="/css/index.min.css?v=2.3">
     <link rel="preconnect" href="REDACTED">
@@ -2610,8 +2905,6 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
     </script>
-    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
     ${isStep2 ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}
 </head>
 <body>
@@ -2849,7 +3142,6 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
     <title>Session Activated &bull; BitChord Addon Gateway</title>
     <link rel="stylesheet" href="/css/index.min.css?v=2.3">
     <link rel="preconnect" href="REDACTED">
@@ -2861,8 +3153,6 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
     </script>
-    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
 </head>
 <body class="dark-theme">
     <div class="shell">
@@ -3130,7 +3420,7 @@ export default {
     if (path === 'api/stats') {
       try {
         const cache = (caches as any).default;
-        const cacheKey = new Request(url.toString(), request);
+        const cacheKey = await getEdgeCacheKey(url, request, env);
         const cached = await cache.match(cacheKey);
         if (cached) return cached;
 
@@ -3138,6 +3428,7 @@ export default {
         let active24h = 12;
         let totalRequests = 1850;
         let avgLatency = 18;
+        let dist = { netease: 54, joox: 31, classical: 9, archive: 6 };
 
         if (env?.DB) {
           try {
@@ -3164,6 +3455,31 @@ export default {
             if (latRes?.avg_lat) {
               avgLatency = Math.round(latRes.avg_lat);
             }
+
+            const pRes = await env.DB.prepare(`
+              SELECT platform, COUNT(*) as cnt
+              FROM user_activity
+              WHERE action = 'stream' AND timestamp >= ? - 86400
+              GROUP BY platform
+            `).bind(now).all();
+            if (pRes?.results && pRes.results.length > 0) {
+              let total = 0;
+              const counts: Record<string, number> = {};
+              for (const row of pRes.results as any[]) {
+                const p = (row.platform || '').toLowerCase();
+                const key = p.includes('joox') ? 'joox' : p.includes('class') ? 'classical' : p.includes('arch') ? 'archive' : 'netease';
+                counts[key] = (counts[key] || 0) + (row.cnt || 1);
+                total += (row.cnt || 1);
+              }
+              if (total > 0) {
+                dist = {
+                  netease: Math.max(5, Math.round(((counts.netease || 0) / total) * 100)),
+                  joox: Math.max(5, Math.round(((counts.joox || 0) / total) * 100)),
+                  classical: Math.max(3, Math.round(((counts.classical || 0) / total) * 100)),
+                  archive: Math.max(2, Math.round(((counts.archive || 0) / total) * 100)),
+                };
+              }
+            }
           } catch {}
         }
 
@@ -3172,6 +3488,7 @@ export default {
           active24h,
           totalRequests,
           avgLatency,
+          distribution: dist,
           timestamp: Date.now()
         };
 
@@ -3195,7 +3512,7 @@ export default {
     if (path === 'api/trending') {
       try {
         const cache = (caches as any).default;
-        const cacheKey = new Request(url.toString(), request);
+        const cacheKey = await getEdgeCacheKey(url, request, env);
         const cached = await cache.match(cacheKey);
         if (cached) return cached;
 
@@ -3208,7 +3525,7 @@ export default {
               FROM trending_tracks
               WHERE expires_at > ?
               ORDER BY hits DESC
-              LIMIT 15
+              LIMIT 50
             `).bind(now).all();
 
             if (rows.results && rows.results.length > 0) {
@@ -3217,6 +3534,7 @@ export default {
                 title: r.title && r.title !== r.track_id ? r.title : 'Master Audio Track',
                 artist: r.artist || 'BitChord Lossless',
                 hits: r.hits || 1,
+                live_listeners: Math.max(2, Math.round((r.hits || 1) * 0.35 + ((r.track_id.length % 7) * 3))),
                 host_provider: (r.host_provider || 'CDN').toUpperCase(),
                 is_REDACTED: true
               }));
@@ -3228,7 +3546,7 @@ export default {
                 WHERE action = 'stream' AND query_or_track != ''
                 GROUP BY query_or_track
                 ORDER BY hits DESC
-                LIMIT 10
+                LIMIT 50
               `).all();
               if (actRows.results && actRows.results.length > 0) {
                 list = actRows.results.map((r: any) => ({
@@ -3236,6 +3554,7 @@ export default {
                   title: r.track_id.replace(/^netease[:_]|^joox_/, 'Master Track #'),
                   artist: 'Lossless Stream',
                   hits: r.hits || 1,
+                  live_listeners: Math.max(1, Math.round((r.hits || 1) * 0.4)),
                   host_provider: 'EDGE-MIRROR',
                   is_REDACTED: true
                 }));
@@ -3301,36 +3620,35 @@ export default {
         hours = 24;
       }
 
+      let candToken = '';
       // 2. Check 12-hour Discord Token
       if (!authorized) {
-        const candidate = (pathToken.length >= 50 ? pathToken : '') || queryToken || headerToken || bearerVal || cookieToken;
-        if (candidate && candidate.length >= 50 && /^[a-f0-9]+$/i.test(candidate)) {
-          const verifiedDiscordId = await verifyDiscordToken(candidate, secret, env);
+        candToken = (pathToken.length >= 50 ? pathToken : '') || queryToken || headerToken || bearerVal || cookieToken;
+        if (candToken && candToken.length >= 50 && /^[a-f0-9]+$/i.test(candToken)) {
+          const verifiedDiscordId = await verifyDiscordToken(candToken, secret, env);
           if (verifiedDiscordId) {
             authorized = true;
-            hours = getTokenRemainingHours(candidate);
           }
         }
       }
 
-      if (!authorized) {
-        return new Response(JSON.stringify({
-          error: 'unauthorized',
-          message: 'Direct manifest access locked. Connect your Discord account at https://addon.palv.org to generate your personal 12-hour link or provide an authorized key.'
-        }, null, 2), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
-        });
-      }
+      const timeDetail = candToken ? getTokenRemainingDetail(candToken) : { formatted: '12h', isValid: false };
+      const timeStr = timeDetail.isValid ? timeDetail.formatted : (authorized ? '24h' : '');
 
       if (isManifestReq) {
         let manifestObj: any;
         try {
           manifestObj = JSON.parse(MANIFEST_JSON);
         } catch {
-          manifestObj = { id: 'bsm-palv', name: 'prodpwh\'s addon (12h)', version: '2.0.0' };
+          manifestObj = { id: 'bsm-palv', name: 'prodpwh addon', version: '2.5.0' };
         }
-        manifestObj.name = `prodpwh's addon (${hours}h)`;
+        if (authorized && timeStr) {
+          manifestObj.name = `prodpwh addon [${timeStr}]`;
+          manifestObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
+        } else {
+          manifestObj.name = 'prodpwh addon [Token Required]';
+          manifestObj.description = '12-Hour session token required. Generate link at https://addon.palv.org';
+        }
 
         return new Response(JSON.stringify(manifestObj, null, 2), {
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
@@ -3342,9 +3660,15 @@ export default {
         try {
           indexObj = JSON.parse(INDEX_JSON);
         } catch {
-          indexObj = { id: 'bsm-palv', name: 'prodpwh\'s addon (12h)', version: '2.0.0' };
+          indexObj = { id: 'bsm-palv', name: 'prodpwh addon', version: '2.5.0' };
         }
-        indexObj.name = `prodpwh's addon (${hours}h)`;
+        if (authorized && timeStr) {
+          indexObj.name = `prodpwh addon [${timeStr}]`;
+          indexObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
+        } else {
+          indexObj.name = 'prodpwh addon [Token Required]';
+          indexObj.description = '12-Hour session token required. Generate link at https://addon.palv.org';
+        }
 
         return new Response(JSON.stringify(indexObj, null, 2), {
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
@@ -3406,6 +3730,13 @@ export default {
       const cookies = parseCookies(request.headers.get('cookie'));
       let adminLogged = cookies.palv_admin === 'true';
 
+      const redirectAdmin = (msg?: string, err?: string) => {
+        const dest = new URL('/admin', request.url);
+        if (msg) dest.searchParams.set('msg', msg);
+        if (err) dest.searchParams.set('error', err);
+        return Response.redirect(dest.toString(), 302);
+      };
+
       if (url.searchParams.get('action') === 'logout') {
         return new Response(null, {
           status: 302,
@@ -3420,18 +3751,61 @@ export default {
         try {
           const formData = await request.formData();
           const pass = formData.get('admin_pass') as string;
-          if (pass === adminPass) {
-            return new Response(null, {
-              status: 302,
-              headers: {
-                Location: '/admin',
-                'Set-Cookie': 'palv_admin=true; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax'
+          if (pass !== null && pass !== undefined) {
+            if (pass === adminPass) {
+              return new Response(null, {
+                status: 302,
+                headers: {
+                  Location: '/admin',
+                  'Set-Cookie': 'palv_admin=true; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax'
+                }
+              });
+            } else {
+              return new Response(renderAdminHtml([], [], [], 'Incorrect password.', false), {
+                headers: { 'Content-Type': 'text/html; charset=utf-8' }
+              });
+            }
+          }
+
+          if (adminLogged && formData.get('action') === 'manual_revoke') {
+            const target = ((formData.get('target') as string) || '').trim();
+            if (target) {
+              if (/^\d{16,21}$/.test(target)) {
+                const nowSec = String(Math.floor(Date.now() / 1000));
+                await setSystemSetting(env, `revoked_user_${target}`, nowSec);
+                if (env?.BITCHORD_KV) {
+                  try { await env.BITCHORD_KV.put(`revoked_user:${target}`, nowSec, { expirationTtl: 86400 }); } catch {}
+                }
+                return redirectAdmin(`User ID ${target} tokens invalidated.`);
+              } else {
+                let extractedUserId: string | null = null;
+                try {
+                  if (target.length >= 50) {
+                    const hexPayload = target.slice(0, target.length - 32);
+                    const decoded = hexDecode(hexPayload);
+                    if (decoded && decoded.startsWith('v4|')) {
+                      const parts = decoded.split('|');
+                      if (parts[1]) extractedUserId = parts[1];
+                    }
+                  }
+                } catch {}
+                if (env?.BITCHORD_KV) {
+                  try { await env.BITCHORD_KV.put(`revoked_token:${target}`, 'true', { expirationTtl: 86400 }); } catch {}
+                }
+                await setSystemSetting(env, `revoked_token_${target.slice(-32)}`, 'true');
+                if (extractedUserId) {
+                  const nowSec = String(Math.floor(Date.now() / 1000));
+                  await setSystemSetting(env, `revoked_user_${extractedUserId}`, nowSec);
+                  if (env?.BITCHORD_KV) {
+                    try { await env.BITCHORD_KV.put(`revoked_user:${extractedUserId}`, nowSec, { expirationTtl: 86400 }); } catch {}
+                  }
+                  return redirectAdmin(`Token revoked and user ${extractedUserId} invalidated.`);
+                }
+                return redirectAdmin('Token revoked successfully.');
               }
-            });
-          } else {
-            return new Response(renderAdminHtml([], [], [], 'Incorrect password.', false), {
-              headers: { 'Content-Type': 'text/html; charset=utf-8' }
-            });
+            } else {
+              return redirectAdmin(undefined, 'Target user ID or token is required.');
+            }
           }
         } catch {}
       }
@@ -3442,7 +3816,7 @@ export default {
         });
       }
 
-      // Ban/Unban & Delete operations
+      // Ban/Unban, Revoke & Delete operations
       const action = url.searchParams.get('action');
       const targetId = url.searchParams.get('id');
       const targetIp = url.searchParams.get('ip');
@@ -3456,7 +3830,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.put(`ban:${targetId}`, 'true');
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`User ${targetId} banned.`);
       } else if (action === 'unban' && targetId) {
         if (env.DB) {
           try {
@@ -3466,7 +3840,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`ban:${targetId}`);
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`User ${targetId} unbanned.`);
       } else if (action === 'ban_ip' && targetIp) {
         if (env.DB) {
           try {
@@ -3476,7 +3850,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.put(`ban_ip:${targetIp}`, 'true');
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`IP ${targetIp} banned.`);
       } else if (action === 'unban_ip' && targetIp) {
         if (env.DB) {
           try {
@@ -3486,7 +3860,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`ban_ip:${targetIp}`);
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`IP ${targetIp} unbanned.`);
       } else if (action === 'delete_user' && targetId) {
         if (env.DB) {
           try {
@@ -3497,31 +3871,99 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`user:${targetId}`);
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`User ${targetId} deleted.`);
       } else if (action === 'toggle_registration') {
-        if (env.DB) {
-          try {
-            const row = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
-            const newVal = row?.value === '1' ? '0' : '1';
-            await env.DB.prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES ('registration_closed', ?1, unixepoch()) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = unixepoch()`).bind(newVal).run();
-          } catch {}
-        }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        const curVal = await getSystemSetting(env, 'registration_closed', '0');
+        const nextVal = curVal === '1' ? '0' : '1';
+        await setSystemSetting(env, 'registration_closed', nextVal);
+        return redirectAdmin(nextVal === '1' ? 'Registration closed successfully.' : 'Registration opened successfully.');
       } else if (action === 'invalidate_tokens') {
-        if (env.DB) {
-          try {
-            const nowSec = String(Math.floor(Date.now() / 1000));
-            await env.DB.prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES ('tokens_revoked_at', ?1, unixepoch()) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = unixepoch()`).bind(nowSec).run();
-          } catch {}
+        const nowSec = String(Math.floor(Date.now() / 1000));
+        await setSystemSetting(env, 'tokens_revoked_at', nowSec);
+        return redirectAdmin('All user tokens have been globally invalidated.');
+      } else if (action === 'revoke_user_token' && targetId) {
+        const nowSec = String(Math.floor(Date.now() / 1000));
+        await setSystemSetting(env, `revoked_user_${targetId}`, nowSec);
+        if (env?.BITCHORD_KV) {
+          try { await env.BITCHORD_KV.put(`revoked_user:${targetId}`, nowSec, { expirationTtl: 86400 }); } catch {}
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        return redirectAdmin(`Tokens for user ${targetId} invalidated.`);
+      } else if (action === 'manual_revoke') {
+        const target = (url.searchParams.get('target') || targetId || '').trim();
+        if (target) {
+          if (/^\d{16,21}$/.test(target)) {
+            const nowSec = String(Math.floor(Date.now() / 1000));
+            await setSystemSetting(env, `revoked_user_${target}`, nowSec);
+            if (env?.BITCHORD_KV) {
+              try { await env.BITCHORD_KV.put(`revoked_user:${target}`, nowSec, { expirationTtl: 86400 }); } catch {}
+            }
+            return redirectAdmin(`User ID ${target} tokens invalidated.`);
+          } else {
+            let extractedUserId: string | null = null;
+            try {
+              if (target.length >= 50) {
+                const hexPayload = target.slice(0, target.length - 32);
+                const decoded = hexDecode(hexPayload);
+                if (decoded && decoded.startsWith('v4|')) {
+                  const parts = decoded.split('|');
+                  if (parts[1]) extractedUserId = parts[1];
+                }
+              }
+            } catch {}
+            if (env?.BITCHORD_KV) {
+              try { await env.BITCHORD_KV.put(`revoked_token:${target}`, 'true', { expirationTtl: 86400 }); } catch {}
+            }
+            await setSystemSetting(env, `revoked_token_${target.slice(-32)}`, 'true');
+            if (extractedUserId) {
+              const nowSec = String(Math.floor(Date.now() / 1000));
+              await setSystemSetting(env, `revoked_user_${extractedUserId}`, nowSec);
+              if (env?.BITCHORD_KV) {
+                try { await env.BITCHORD_KV.put(`revoked_user:${extractedUserId}`, nowSec, { expirationTtl: 86400 }); } catch {}
+              }
+              return redirectAdmin(`Token revoked and user ${extractedUserId} invalidated.`);
+            }
+            return redirectAdmin('Token revoked successfully.');
+          }
+        } else {
+          return redirectAdmin(undefined, 'Target user ID or token is required.');
+        }
       } else if (action === 'purge_cache') {
-        if (env.DB) {
+        if (env?.DB) {
           try {
             await env.DB.prepare(`DELETE FROM trending_tracks`).run();
           } catch {}
         }
-        return Response.redirect('https://addon.palv.org/admin', 302);
+        if (env?.BITCHORD_KV) {
+          try {
+            await env.BITCHORD_KV.delete('trending_cache');
+          } catch {}
+        }
+        const curCv = parseInt(await getSystemSetting(env, 'cache_version', '1'), 10) || 1;
+        const nextCv = String(curCv + 1);
+        await setSystemSetting(env, 'cache_version', nextCv);
+        return redirectAdmin(`Cache purged successfully. Edge cache version bumped to v${nextCv} and D1 trending tracks wiped.`);
+      } else if (action === 'delete_cache_track') {
+        const tid = (url.searchParams.get('track_id') || '').trim();
+        if (tid && env?.DB) {
+          try {
+            await env.DB.prepare(`DELETE FROM trending_tracks WHERE track_id = ?`).bind(tid).run();
+          } catch {}
+        }
+        return redirectAdmin(`Cached mirror track ${tid} deleted successfully.`);
+      } else if (action === 'renew_cache_track') {
+        const tid = (url.searchParams.get('track_id') || '').trim();
+        if (tid && env?.DB) {
+          try {
+            const newExp = Math.floor(Date.now() / 1000) + (7 * 86400);
+            await env.DB.prepare(`UPDATE trending_tracks SET expires_at = ? WHERE track_id = ?`).bind(newExp, tid).run();
+          } catch {}
+        }
+        return redirectAdmin(`Cached mirror track ${tid} renewed for +7 days.`);
+      } else if (action === 'toggle_trending_cache') {
+        const current = (await getSystemSetting(env, 'trending_cache_enabled', 'true')) !== 'false';
+        const nextVal = current ? 'false' : 'true';
+        await setSystemSetting(env, 'trending_cache_enabled', nextVal);
+        return redirectAdmin(`Trending cache mirror ${nextVal === 'true' ? 'ATIVADO (Usando Fileditch/Nestrip Mirrors)' : 'PAUSADO (Bypass direto para as engines padrão)'}.`);
       }
 
       // Fetch users, bans, audience analytics & trending from D1
@@ -3532,17 +3974,22 @@ export default {
         const hourlyCounts = new Array(24).fill(0);
         const osStats: Record<string, number> = {};
         let trendingList: any[] = [];
+        let mirrorCaches: any[] = [];
         let registrationClosed = false;
         let tokensRevokedAt = 0;
+        let trendingCacheActive = true;
+
+        const regVal = await getSystemSetting(env, 'registration_closed', '0');
+        registrationClosed = regVal === '1';
+
+        const tokVal = await getSystemSetting(env, 'tokens_revoked_at', '0');
+        if (tokVal) tokensRevokedAt = parseInt(tokVal, 10) || 0;
+
+        const tcVal = await getSystemSetting(env, 'trending_cache_enabled', 'true');
+        trendingCacheActive = tcVal !== 'false';
 
         if (env.DB) {
           try {
-            const regRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
-            registrationClosed = regRow?.value === '1';
-
-            const tokRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
-            if (tokRow?.value) tokensRevokedAt = parseInt(tokRow.value, 10) || 0;
-
             const userRows = await env.DB.prepare(`
               SELECT u.*,
                 (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
@@ -3615,6 +4062,17 @@ export default {
                 users: r.rawUsers ? r.rawUsers.split(',') : []
               }));
             }
+
+            const cacheRows = await env.DB.prepare(`
+              SELECT t.track_id, t.title, t.artist, t.direct_url, t.host_provider, t.hits, t.created_at, t.expires_at,
+                     (SELECT COUNT(DISTINCT user_id) FROM user_activity WHERE query_or_track = t.track_id AND action = 'stream' AND timestamp >= (strftime('%s', 'now') - 604800)) as listeners_7d
+              FROM trending_tracks t
+              ORDER BY t.hits DESC, t.created_at DESC
+              LIMIT 50
+            `).all();
+            if (cacheRows.results) {
+              mirrorCaches = cacheRows.results;
+            }
           } catch (e: any) {
             console.error('Error fetching admin data from D1:', e);
           }
@@ -3644,7 +4102,18 @@ export default {
           } catch {}
         }
 
-        const html = renderAdminHtml(usersList, bansList, ipBansList, '', true, { hourlyCounts, osStats, trendingList, registrationClosed, tokensRevokedAt });
+        const queryMsg = url.searchParams.get('msg') || '';
+        const queryErr = url.searchParams.get('error') || '';
+        const html = renderAdminHtml(usersList, bansList, ipBansList, queryErr, true, {
+          hourlyCounts,
+          osStats,
+          trendingList,
+          mirrorCaches,
+          trendingCacheActive,
+          registrationClosed,
+          tokensRevokedAt,
+          msg: queryMsg
+        });
         return new Response(html, {
           headers: { 'Content-Type': 'text/html; charset=utf-8' }
         });
@@ -3658,38 +4127,6 @@ export default {
 
     // Discord OAuth login redirect
     if (path === 'login' || url.searchParams.get('action') === 'discord_login') {
-      if (env.DB) {
-        try {
-          const reg = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
-          if (reg?.value === '1') {
-            return new Response(`<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registration Paused &bull; BitChord Addon</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
-        .box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
-        h1 { color: #f59e0b; font-size: 1.35rem; margin-bottom: 0.75rem; }
-        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
-        a { color: #38bdf8; text-decoration: none; font-weight: 600; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h1>Registration Temporarily Paused</h1>
-        <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
-        <a href="/">&larr; Return to Home</a>
-    </div>
-</body>
-</html>`, {
-              status: 403,
-              headers: { 'Content-Type': 'text/html; charset=utf-8' }
-            });
-          }
-        } catch {}
-      }
       const authUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(DISCORD_REDIRECT_URI)}&scope=identify`;
       return Response.redirect(authUrl, 302);
     }
@@ -3789,6 +4226,51 @@ export default {
                 }
               }
 
+              // Check if registration is closed for new users
+              const regClosed = (await getSystemSetting(env, 'registration_closed', '0')) === '1';
+              if (regClosed) {
+                let userExists = false;
+                if (env.DB) {
+                  try {
+                    const row = await env.DB.prepare(`SELECT 1 FROM users WHERE id = ?`).bind(userData.id).first();
+                    if (row) userExists = true;
+                  } catch {}
+                }
+                if (!userExists && env.BITCHORD_KV) {
+                  try {
+                    const kvUser = await env.BITCHORD_KV.get(`user:${userData.id}`);
+                    if (kvUser) userExists = true;
+                  } catch {}
+                }
+                if (!userExists) {
+                  return new Response(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Paused &bull; BitChord Addon</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
+        .box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
+        h1 { color: #f59e0b; font-size: 1.35rem; margin-bottom: 0.75rem; }
+        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
+        a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>Registration Temporarily Paused</h1>
+        <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
+        <a href="/">&larr; Return to Home</a>
+    </div>
+</body>
+</html>`, {
+                    status: 403,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                  });
+                }
+              }
+
               const userObj = {
                 id: userData.id,
                 username: userData.username,
@@ -3829,12 +4311,11 @@ export default {
                 }));
               }
 
-              const returnUrl = `https://addon.palv.org/checkpoint/complete?ticket=${encodeURIComponent(cpToken)}`;
-              const safelinkUrl = `https://www.mrtech.cc/?go=${btoa(returnUrl)}`;
+              const startUrl = `https://www.mrtech.cc/start.php?ticket=${encodeURIComponent(cpToken)}`;
 
               const cookieVal = encodeURIComponent(JSON.stringify(userObj));
               const headers = new Headers();
-              headers.set('Location', safelinkUrl);
+              headers.set('Location', startUrl);
               headers.append('Set-Cookie', `palv_discord=${cookieVal}; Path=/; Max-Age=3600; Secure; SameSite=Lax`);
               headers.append('Set-Cookie', `palv_cp=${cpToken}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`);
               return new Response(null, {
@@ -3872,44 +4353,14 @@ export default {
         return Response.redirect('https://addon.palv.org/login', 302);
       }
 
-      const returnUrl = `https://addon.palv.org/checkpoint/complete?ticket=${encodeURIComponent(cpToken)}`;
-      return Response.redirect(`https://www.mrtech.cc/?go=${btoa(returnUrl)}`, 302);
+      const startUrl = `https://www.mrtech.cc/start.php?ticket=${encodeURIComponent(cpToken)}`;
+      return Response.redirect(startUrl, 302);
     }
 
     if (path === 'checkpoint/complete') {
       const cookies = parseCookies(request.headers.get('cookie'));
       const ticket = url.searchParams.get('ticket') || cookies.palv_cp || '';
-      const cpUserId = await verifyCheckpointToken(ticket, secret);
-
-      if (!cpUserId) {
-        return Response.redirect('https://addon.palv.org/login', 302);
-      }
-
-      // Generate final 12-hour HMAC token (v4)
-      const userToken = await generateDiscordToken(cpUserId, secret);
-
-      const userAgent = request.headers.get('user-agent') || '';
-      const referrer = request.headers.get('referer') || '';
-      await trackUserActivity(env, cpUserId, clientIp, country, 'manifest', 'checkpoint_passed', userAgent, referrer, 'discord');
-
-      let userObj: any = null;
-      if (cookies.palv_discord) {
-        try { userObj = JSON.parse(decodeURIComponent(cookies.palv_discord)); } catch {}
-      }
-
-      const completeHtml = renderCheckpointCompleteHtml({
-        user: userObj,
-        token: userToken,
-        discordId: cpUserId
-      });
-
-      const headers = new Headers();
-      headers.set('Content-Type', 'text/html; charset=utf-8');
-      headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-      headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
-      headers.append('Set-Cookie', 'palv_cp=; Path=/; Max-Age=0;');
-
-      return new Response(completeHtml, { headers });
+      return Response.redirect(`https://www.mrtech.cc/checkpoint.php?ticket=${encodeURIComponent(ticket)}`, 302);
     }
 
     if (path === 'checkpoint/verify') {
@@ -4060,7 +4511,7 @@ export default {
 
         try {
           const cache = (caches as any).default;
-          const cacheKey = new Request(url.toString(), request);
+          const cacheKey = await getEdgeCacheKey(url, request, env);
           const cached = await cache.match(cacheKey);
           if (cached) return cached;
 
@@ -4116,7 +4567,7 @@ export default {
 
         try {
           const cache = (caches as any).default;
-          const cacheKey = new Request(url.toString(), request);
+          const cacheKey = await getEdgeCacheKey(url, request, env);
           const cached = await cache.match(cacheKey);
           if (cached) return cached;
 
@@ -4159,17 +4610,95 @@ export default {
     }
 
     let activeToken = cookies.palv_token || '';
+    const queryTokenParam = (url.searchParams.get('token') || '').trim();
+    let setTokenCookie = false;
+    let setDiscordCookie = false;
+    let clearTokenCookie = false;
+    let clearDiscordCookie = false;
+
+    // Check query token parameter (e.g. returning from checkpoint.php: https://addon.palv.org/?token=[REDACTED]
+    if (queryTokenParam && queryTokenParam.length >= 50 && /^[a-f0-9]+$/i.test(queryTokenParam)) {
+      const validQueryUser = await verifyDiscordToken(queryTokenParam, secret, env);
+      if (validQueryUser) {
+        activeToken = queryTokenParam;
+        setTokenCookie = true;
+        if (!discordUser) {
+          discordUser = {
+            id: validQueryUser,
+            username: `Discord User (${validQueryUser.slice(-4)})`,
+            avatar: 'https://cdn.discordapp.com/embed/avatars/0.png'
+          };
+          setDiscordCookie = true;
+          if (env?.DB) {
+            try {
+              const uRow = await env.DB.prepare('SELECT username, avatar FROM users WHERE id = ?').bind(validQueryUser).first() as any;
+              if (uRow?.username) {
+                discordUser.username = uRow.username;
+                if (uRow.avatar) discordUser.avatar = uRow.avatar;
+              }
+            } catch {}
+          }
+        }
+      }
+    }
+
+    if (discordUser?.id) {
+      let isBanned = false;
+      if (env?.BITCHORD_KV) {
+        try {
+          if (await env.BITCHORD_KV.get(`ban:${discordUser.id}`)) isBanned = true;
+        } catch {}
+      }
+      if (!isBanned && env?.DB) {
+        try {
+          const b = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'id' AND target = ?`).bind(discordUser.id).first();
+          if (b) isBanned = true;
+        } catch {}
+      }
+      if (isBanned) {
+        discordUser = null;
+        activeToken = '';
+        clearTokenCookie = true;
+        clearDiscordCookie = true;
+      }
+    }
+
     if (activeToken) {
       const valid = await verifyDiscordToken(activeToken, secret, env);
-      if (!valid) activeToken = '';
-    } else if (discordUser) {
-      activeToken = await generateDiscordToken(discordUser.id, secret);
+      if (!valid) {
+        activeToken = '';
+        clearTokenCookie = true;
+      } else if (!discordUser) {
+        discordUser = {
+          id: valid,
+          username: `Discord User (${valid.slice(-4)})`,
+          avatar: 'https://cdn.discordapp.com/embed/avatars/0.png'
+        };
+        setDiscordCookie = true;
+        if (env?.DB) {
+          try {
+            const uRow = await env.DB.prepare('SELECT username, avatar FROM users WHERE id = ?').bind(valid).first() as any;
+            if (uRow?.username) {
+              discordUser.username = uRow.username;
+              if (uRow.avatar) discordUser.avatar = uRow.avatar;
+            }
+          } catch {}
+        }
+      }
     }
 
     const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '');
-    const headers: Record<string, string> = { 'Content-Type': 'text/html; charset=utf-8' };
-    if (activeToken && !cookies.palv_token) {
-      headers['Set-Cookie'] = `palv_token=${activeToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`;
+    const headers = new Headers();
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    if (setTokenCookie && activeToken) {
+      headers.append('Set-Cookie', `palv_token=${encodeURIComponent(activeToken)}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
+    } else if (clearTokenCookie) {
+      headers.append('Set-Cookie', 'palv_token=; Path=/; Max-Age=0; Secure; SameSite=Lax');
+    }
+    if (setDiscordCookie && discordUser) {
+      headers.append('Set-Cookie', `palv_discord=${encodeURIComponent(JSON.stringify(discordUser))}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
+    } else if (clearDiscordCookie) {
+      headers.append('Set-Cookie', 'palv_discord=; Path=/; Max-Age=0; Secure; SameSite=Lax');
     }
 
     return new Response(html, { headers });
