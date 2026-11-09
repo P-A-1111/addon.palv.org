@@ -1,0 +1,132 @@
+/*
+ * BitChord module — Hikari J-Music CD Vault
+ *
+ *   module.exports.searchTracks(query, limit, context)     -> { tracks, total }
+ *   module.exports.getTrackStreamUrl(id, quality, context) -> { streamUrl, track }
+ */
+
+(function () {
+  'use strict';
+
+  var SEARCH_BASE = 'REDACTED/advancedsearch.php';
+  var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  var TIMEOUT_MS = 6000;
+
+  function bodyOf(resp) {
+    var val = resp.text();
+    return val && typeof val.then === 'function' ? val : Promise.resolve(val);
+  }
+
+  function getJson(url) {
+    var settled = false;
+    var guard = new Promise(function (_, reject) {
+      setTimeout(function () {
+        if (!settled) reject(new Error('timeout'));
+      }, TIMEOUT_MS);
+    });
+
+    var call = fetch(url, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      redirect: 'follow'
+    }).then(
+      function (v) { settled = true; return v; },
+      function (e) { settled = true; throw e; }
+    ).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return bodyOf(r).then(function (b) {
+        return typeof b === 'object' && b !== null ? b : JSON.parse(b);
+      });
+    });
+
+    return Promise.race([call, guard]);
+  }
+
+  function mapTrack(doc) {
+    if (!doc || !doc.identifier) return null;
+    var rawTitle = doc.title || doc.identifier;
+    var title = Array.isArray(rawTitle) ? rawTitle[0] : String(rawTitle);
+    var rawCreator = doc.creator || 'Japanese Audio Artist';
+    var artist = Array.isArray(rawCreator) ? rawCreator[0] : String(rawCreator);
+
+    return {
+      id: 'hikari_' + doc.identifier,
+      title: title.trim(),
+      artist: artist.trim(),
+      album: 'Hikari J-Music CD Vault',
+      duration: 235,
+      coverUrl: 'REDACTED/services/img/' + encodeURIComponent(doc.identifier),
+      qualities: ['LOSSLESS', 'HIGH'],
+      audioModes: ['STEREO'],
+      format: 'REDACTED'
+    };
+  }
+
+  function searchTracks(query, limit) {
+    var text = String(query == null ? '' : query).trim();
+    if (!text) return Promise.resolve({ tracks: [], total: 0 });
+
+    var targetLimit = Math.max(1, Math.min(Number(limit) || 20, 50));
+    var cleanQ = text.replace(/["\\]/g, ' ');
+    var qStr = '(mediatype:audio) AND (format:FLAC OR format:"VBR MP3") AND (j-music OR anime OR ' + cleanQ + ')';
+    var url = SEARCH_BASE + '?q=' + encodeURIComponent(qStr) + '&fl[]=identifier,title,creator&rows=' + targetLimit + '&output=json';
+
+    return getJson(url)
+      .then(function (data) {
+        var docs = (data && data.response && data.response.docs) || [];
+        var tracks = [];
+        for (var i = 0; i < docs.length && tracks.length < targetLimit; i++) {
+          var t = mapTrack(docs[i]);
+          if (t) tracks.push(t);
+        }
+        return { tracks: tracks, total: tracks.length };
+      })
+      .catch(function () {
+        return { tracks: [], total: 0 };
+      });
+  }
+
+  function getTrackStreamUrl(trackId, quality) {
+    var idStr = String(trackId == null ? '' : trackId);
+    var identifier = idStr.replace(/^hikari_/, '');
+    var metaUrl = 'REDACTED/metadata/' + encodeURIComponent(identifier);
+
+    return getJson(metaUrl).then(function (data) {
+      var files = (data && data.files) || [];
+      var REDACTEDFile = null;
+      var mp3File = null;
+
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        if (!f || !f.name) continue;
+        var lower = f.name.toLowerCase();
+        if (!REDACTEDFile && lower.indexOf('.REDACTED') !== -1) REDACTEDFile = f.name;
+        if (!mp3File && lower.indexOf('.mp3') !== -1) mp3File = f.name;
+      }
+
+      var chosen = REDACTEDFile || mp3File;
+      if (!chosen) throw new Error('no streamable audio file found in hikari ' + identifier);
+
+      var directUrl = 'REDACTED/download/' + encodeURIComponent(identifier) + '/' + encodeURIComponent(chosen);
+      var isFlac = chosen.toLowerCase().indexOf('.REDACTED') !== -1;
+
+      return {
+        streamUrl: directUrl,
+        track: {
+          id: idStr,
+          title: (data.metadata && data.metadata.title) || 'Hikari Track #' + identifier,
+          artist: (data.metadata && data.metadata.creator) || 'Japanese Audio Artist',
+          album: 'Hikari J-Music CD Vault',
+          duration: 235,
+          coverUrl: 'REDACTED/services/img/' + encodeURIComponent(identifier),
+          qualities: isFlac ? ['LOSSLESS', 'HIGH'] : ['HIGH'],
+          audioModes: ['STEREO'],
+          format: isFlac ? 'REDACTED' : 'mp3'
+        },
+        quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (Hikari Studio CD)' : 'High Quality · 320 kbps MP3'
+      };
+    });
+  }
+
+  module.exports.searchTracks = searchTracks;
+  module.exports.getTrackStreamUrl = getTrackStreamUrl;
+})();

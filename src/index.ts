@@ -1295,6 +1295,81 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
+  // 14. Asian Studio Gateways (StreetVoice, Bilibili, Douban, Taihe, MissEvan)
+  if (!result && (trackId.startsWith('streetvoice_') || trackId.startsWith('bilibili_') || trackId.startsWith('douban_') || trackId.startsWith('taihe_') || trackId.startsWith('missevan_'))) {
+    try {
+      const parts = trackId.split('_');
+      const songId = parts.slice(1).join('_');
+      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.REDACTED');
+          result = {
+            url: u,
+            format: isFlac ? 'REDACTED' : 'mp3',
+            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (Asian Studio Master)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'REDACTED' : 'mp3',
+            container: isFlac ? 'REDACTED' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: 44100,
+            bitDepth: 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 15. Touhou & Hikari CD Vaults (TLMC & Hikari J-Music)
+  if (!result && (trackId.startsWith('tlmc_') || trackId.startsWith('hikari_'))) {
+    try {
+      const identifier = trackId.replace(/^tlmc_|^hikari_/, '');
+      const r = await fetch(`REDACTED/metadata/${encodeURIComponent(identifier)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const files = d?.files || [];
+        let REDACTEDFile = '';
+        let mp3File = '';
+        for (const f of files) {
+          if (!f?.name) continue;
+          const lower = f.name.toLowerCase();
+          if (!REDACTEDFile && lower.includes('.REDACTED')) REDACTEDFile = f.name;
+          if (!mp3File && lower.includes('.mp3')) mp3File = f.name;
+        }
+        const chosen = REDACTEDFile || mp3File;
+        if (chosen) {
+          const u = `REDACTED/download/${encodeURIComponent(identifier)}/${encodeURIComponent(chosen)}`;
+          if (isValidAudioStreamUrl(u)) {
+            const isFlac = chosen.toLowerCase().includes('.REDACTED');
+            result = {
+              url: u,
+              format: isFlac ? 'REDACTED' : 'mp3',
+              quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (J-Music Studio CD)' : 'High Quality · 320 kbps MP3',
+              audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+              codec: isFlac ? 'REDACTED' : 'mp3',
+              container: isFlac ? 'REDACTED' : 'mp3',
+              manifest: 'none',
+              encrypted: false,
+              sampleRate: 44100,
+              bitDepth: 16,
+              checkValidLossless: 0
+            };
+          }
+        }
+      }
+    } catch {}
+  }
+
   if (result && isValidAudioStreamUrl(result.url)) {
     if (env?.DB) {
       const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '');
