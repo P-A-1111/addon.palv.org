@@ -14,12 +14,12 @@
     {
       "key": "quality",
       "type": "select",
-      "label": "Audio quality",
+      "label": "Audio Quality",
       "default": "hires",
       "options": [
-        { "value": "hires", "label": "Hi-Res (up to 24-bit / 192 kHz FLAC)" },
+        { "value": "hires", "label": "Hi-Res (24-bit / 192 kHz FLAC)" },
         { "value": "lossless", "label": "CD Lossless (16-bit / 44.1 kHz FLAC)" },
-        { "value": "high", "label": "High (320 kbps)" }
+        { "value": "high", "label": "High (320 kbps MP3)" }
       ]
     }
   ],
@@ -30,95 +30,5 @@
   ],
   "types": [
     "music"
-  ],
-  "category:music": [
-    {
-      "id": "netease",
-      "name": "NetEase Cloud Music (Hi-Res Master & Dolby Atmos)",
-      "author": "community",
-      "version": "2.0.0",
-      "code": 5,
-      "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams and Dolby Atmos spatial audio via Anycast mirrors without login.",
-      "tags": [
-        "NETEASE",
-        "HI-RES",
-        "LOSSLESS",
-        "DOLBY ATMOS",
-        "SPATIAL",
-        "FLAC",
-        "192KHZ",
-        "NO LOGIN"
-      ],
-      "download": "modules/netease.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-08"
-    },
-    {
-      "id": "joox",
-      "name": "JOOX Master FLAC (Lossless Commercial)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "True lossless bit-perfect commercial music streaming in 16-bit / 44.1 kHz FLAC format directly from Tencent JOOX CDN.",
-      "tags": [
-        "JOOX",
-        "HI-RES",
-        "LOSSLESS",
-        "FLAC",
-        "COMMERCIAL",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/joox.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-07"
-    },
-    {
-      "id": "classical",
-      "name": "Classical Music Hi-Res FLAC (Musopen & Archive)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
-      "tags": [
-        "CLASSICAL",
-        "HI-RES",
-        "SYMPHONY",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/classical.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-07"
-    },
-    {
-      "id": "archive",
-      "name": "Internet Archive FLAC (archive.org)",
-      "author": "community",
-      "version": "1.0.0",
-      "code": 4,
-      "type": "MODULE",
-      "description": "Bit-perfect uncompressed studio masters and rare historical recordings in 16-bit / 44.1 kHz FLAC format without login.",
-      "tags": [
-        "ARCHIVE",
-        "LOSSLESS",
-        "FLAC",
-        "STUDIO MASTER",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/archive.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-08"
-    }
   ]
 }
