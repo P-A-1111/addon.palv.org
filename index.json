@@ -220,6 +220,88 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "pandacd",
+      "name": "Panda CD-DA Pure Studio Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Bit-perfect CD-DA studio rips with AccurateRip verification in true 16-bit / 44.1 kHz FLAC.",
+      "tags": [
+        "PANDACD",
+        "CD-DA",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/pandacd.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "deemix_bridge",
+      "name": "Deezer Headless Gateway",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Direct search and high fidelity audio resolution from Deezer open catalog without credentials.",
+      "tags": [
+        "DEEMIX",
+        "DEEZER",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/deemix_bridge.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hifi_tidal_node",
+      "name": "Tidal Studio Nodes",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz studio master audio resolution via decentralized Tidal open nodes.",
+      "tags": [
+        "TIDAL",
+        "HIFI",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hifi_tidal_node.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "qobuz_gateway",
+      "name": "Qobuz Studio Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Authentic 24-bit / 192 kHz FLAC studio masters via community open gateways without private credentials.",
+      "tags": [
+        "QOBUZ",
+        "STUDIO MASTER",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/qobuz_gateway.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }
