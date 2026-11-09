@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>Safelink Seguro &bull; Verificacao e Redirecionamento</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KSCFM8SF"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
+    <style>
+        /* Scoped emoji isolation to prevent huge/stretched icons */
+        .sl-emoji, img.emoji, svg.emoji, span.emoji, .wp-smiley {
+            display: inline-block !important;
+            width: 1.25em !important;
+            height: 1.25em !important;
+            max-width: 24px !important;
+            max-height: 24px !important;
+            font-size: 1.15em !important;
+            line-height: 1 !important;
+            vertical-align: -0.15em !important;
+            margin: 0 4px !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+
+        .sl-wrap {
+            max-width: 720px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .sl-card {
+            background: rgba(13, 21, 36, 0.75);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 2.25rem 1.75rem;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .sl-progress-track {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            height: 8px;
+            overflow: hidden;
+            width: 100%;
+            max-width: 360px;
+            margin: 0 auto 1.25rem;
+        }
+
+        .sl-progress-fill {
+            background: linear-gradient(90deg, var(--accent), var(--emerald));
+            width: 0%;
+            height: 100%;
+            transition: width 0.25s linear;
+        }
+
+        .sl-timer-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .sl-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            max-width: 360px;
+            padding: 0.95rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 8px;
+            border: none;
+            cursor: not-allowed;
+            text-decoration: none;
+            transition: transform 0.15s ease, background 0.2s ease, opacity 0.2s ease;
+            background: #1e293b;
+            color: #64748b;
+            opacity: 0.6;
+        }
+
+        .sl-btn.ready {
+            background: var(--emerald);
+            color: #040711;
+            cursor: pointer;
+            opacity: 1;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+        }
+        .sl-btn.ready:hover {
+            transform: translateY(-2px);
+            background: #059669;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container sl-wrap">
+        <header class="top-bar">
+            <nav class="nav-links">
+                <a href="/">&larr; Home</a>
+                <a href="/docs">Docs</a>
+                <a href="/help">Help &amp; FAQ</a>
+                <a href="/about">About</a>
+                <a href="/status">Status</a>
+            </nav>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <span class="pill pill-accent">Safelink</span>
+                <span class="pill pill-emerald">Zero IVT</span>
+            </div>
+        </header>
+
+        <!-- Top Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Safelink Countdown Card -->
+        <main class="sl-card">
+            <div style="margin-bottom: 1rem;">
+                <span class="pill pill-emerald"><span class="sl-emoji">&#x1F512;</span> Verificacao Segura</span>
+            </div>
+
+            <h1 style="font-size: 1.5rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">
+                Preparando seu Link Seguro
+            </h1>
+            <p style="color: var(--muted); font-size: 0.95rem; max-width: 480px; margin: 0 auto 1.5rem;">
+                Aguarde o contador regressivo para validar a sessao e liberar o seu acesso automaticamente. Nao e necessario clicar em anuncios para continuar.
+            </p>
+
+            <div class="sl-progress-track">
+                <div class="sl-progress-fill" id="sl-progress"></div>
+            </div>
+
+            <div style="margin-bottom: 1.75rem;">
+                <span class="sl-timer-num" id="sl-timer">10</span>
+                <span style="font-size: 0.95rem; color: var(--muted); margin-left: 0.35rem;">segundos restantes</span>
+            </div>
+
+            <button id="sl-btn" class="sl-btn" disabled>
+                <span class="sl-emoji">&#x23F3;</span> Aguarde a validacao...
+            </button>
+        </main>
+
+        <!-- Mid Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <div class="footer-row">
+                <ul class="footer-links">
+                    <li><a href="/terms">Terms</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                    <li><a href="/dmca">DMCA</a></li>
+                    <li><a href="/status">Status</a></li>
+                </ul>
+                <span>BitChord Addon Gateway &bull; 100% FLAC</span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        (function() {
+            var totalWait = 10;
+            var startTime = Date.now();
+            var timerEl = document.getElementById('sl-timer');
+            var progressEl = document.getElementById('sl-progress');
+            var btnEl = document.getElementById('sl-btn');
+
+            function getDestination() {
+                try {
+                    var params = new URLSearchParams(window.location.search);
+                    var raw = params.get('go') || params.get('url') || params.get('link');
+                    if (!raw) return 'https://addon.palv.org';
+                    var b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+                    while (b64.length % 4) b64 += '=';
+                    var decoded = atob(b64);
+                    if (/^https?:\/\//i.test(decoded)) {
+                        return decoded;
+                    }
+                } catch (e) {
+                    console.warn('Decode fallback:', e);
+                }
+                return 'https://addon.palv.org';
+            }
+
+            var destUrl = getDestination();
+
+            var timerInterval = setInterval(function() {
+                var elapsed = Math.floor((Date.now() - startTime) / 1000);
+                var remaining = Math.max(0, totalWait - elapsed);
+
+                if (timerEl) timerEl.textContent = remaining;
+                if (progressEl) {
+                    var pct = Math.min(100, Math.round((elapsed / totalWait) * 100));
+                    progressEl.style.width = pct + '%';
+                }
+
+                if (remaining <= 0) {
+                    clearInterval(timerInterval);
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.className = 'sl-btn ready';
+                        btnEl.innerHTML = '<span class="sl-emoji">&#x1F680;</span> Acessar Link / Continue';
+                        btnEl.onclick = function() {
+                            window.location.href = destUrl;
+                        };
+                    }
+                }
+            }, 250);
+        })();
+    </script>
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGYXKCr8QDZfv6oBL6wtbiJM2YZnSPegUhyQ36UtvLE9cf8ClAzNeDxW"></script>
+</body>
+</html>

@@ -22,6 +22,8 @@ help_html = (ROOT / "public" / "help.html").read_text(encoding="utf-8")
 about_html = (ROOT / "public" / "about.html").read_text(encoding="utf-8")
 contact_html = (ROOT / "public" / "contact.html").read_text(encoding="utf-8")
 status_html = (ROOT / "public" / "status.html").read_text(encoding="utf-8")
+safelink_html = (ROOT / "public" / "safelink.html").read_text(encoding="utf-8")
+safelink_js = (ROOT / "public" / "js" / "safelink.js").read_text(encoding="utf-8")
 ads_txt = (ROOT / "ads.txt").read_text(encoding="utf-8")
 
 def minify_js(source: str) -> str:
@@ -57,6 +59,8 @@ export const HELP_HTML = {json.dumps(help_html)};
 export const ABOUT_HTML = {json.dumps(about_html)};
 export const CONTACT_HTML = {json.dumps(contact_html)};
 export const STATUS_HTML = {json.dumps(status_html)};
+export const SAFELINK_HTML = {json.dumps(safelink_html)};
+export const SAFELINK_JS = {json.dumps(safelink_js)};
 export const ADS_TXT = {json.dumps(ads_txt)};
 export const MODULES: Record<string, string> = {json.dumps(modules, indent=2)};
 """
