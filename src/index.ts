@@ -52,10 +52,12 @@ function hexDecode(hex: string): string | null {
   return new TextDecoder().decode(bytes);
 }
 
+const TOKEN_SALT_V2 = '_v2_2026_salt';
+
 async function generateDiscordToken(discordId: string, secret: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours (43200 seconds)
-  const payload = `${discordId}|${exp}`;
-  const sign = await getHmacSignature(payload, secret);
+  const payload = `v2|${discordId}|${exp}`;
+  const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V2);
   return hexEncode(payload) + sign;
 }
 
@@ -64,13 +66,16 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const hexPayload = token.slice(0, token.length - 32);
   const sign = token.slice(-32);
   const payload = hexDecode(hexPayload);
-  if (!payload || !payload.includes('|')) return null;
+  // Strictly enforce v2 prefix to invalidate all legacy token hashes
+  if (!payload || !payload.startsWith('v2|')) return null;
 
-  const [discordId, expStr] = payload.split('|');
-  const exp = parseInt(expStr, 10);
+  const parts = payload.split('|');
+  if (parts.length < 3) return null;
+  const discordId = parts[1];
+  const exp = parseInt(parts[2], 10);
   if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
 
-  const expectedSign = await getHmacSignature(payload, secret);
+  const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V2);
   if (expectedSign !== sign) return null;
 
   // D1 check
@@ -124,7 +129,8 @@ function getTokenRemainingHours(token: string): number {
     const hexPayload = token.slice(0, token.length - 32);
     const payload = hexDecode(hexPayload);
     if (!payload || !payload.includes('|')) return 12;
-    const [, expStr] = payload.split('|');
+    const parts = payload.split('|');
+    const expStr = parts[parts.length - 1];
     const exp = parseInt(expStr, 10);
     if (isNaN(exp)) return 12;
     const remainingSeconds = exp - Math.floor(Date.now() / 1000);
@@ -965,8 +971,8 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
       gtag('js', new Date());
     </script>
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script>(function(s){s.dataset.zone='12213799',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
-    <script>(function(s){s.dataset.zone='12213800',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script src="https://al5sm.com/tag.min.js" data-zone="12213799" data-cfasync="false" async></script>
+    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
 </head>
 <body>
     <div class="container">
@@ -1006,8 +1012,8 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         ${error ? `
             <div style="background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); border-radius: 10px; padding: 1.15rem 1.25rem; margin-bottom: 1.5rem; color: #fca5a5; font-size: 0.95rem; text-align: center; line-height: 1.5;">
-                <strong style="color: #fff;">Falha na autenticação do Discord:</strong><br>
-                ${error === 'discord_token_failed' ? 'O Discord rejeitou as credenciais (Client Secret inválido ou desatualizado no Discord Developer Portal).' : 'Não foi possível concluir o login com o Discord. Verifique a autorização e tente novamente.'}
+                <strong style="color: #fff;">Discord Authentication Failed:</strong><br>
+                ${error === 'discord_token_failed' ? 'Discord rejected the credentials (Client Secret invalid or outdated in the Discord Developer Portal).' : 'Could not complete Discord sign-in. Please verify authorization and try again.'}
             </div>
         ` : ''}
 
@@ -1049,14 +1055,14 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
                 <div class="addon-box reward-locked" id="tokenLockBox">
                     <label style="font-size:0.75rem; text-transform:uppercase; color:#38bdf8; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
-                    <div class="url-display blur-content" id="tokenUrl" data-url="${tokenUrl}">🔒 [Bloqueado - Clique abaixo para ver o anúncio e liberar o link]</div>
+                    <div class="url-display blur-content" id="tokenUrl" data-url="${tokenUrl}">🔒 [Locked - Support gateway below to unlock link]</div>
                     
                     <button class="unlock-btn btn-reward" id="unlockBtn" onclick="unlockAddonUrl()" aria-label="Unlock your personal BitChord Addon URL">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                             <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
                         </svg>
-                        <span>Apoiar Gateway para Liberar Link</span>
+                        <span>Support Gateway to Unlock Link</span>
                     </button>
 
                     <div class="btn-row">
@@ -1065,7 +1071,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                             </svg>
-                            <span id="copyText">Copiar Link do Addon</span>
+                            <span id="copyText">Copy Addon Link</span>
                         </button>
                         <a href="#" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1073,19 +1079,19 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                                 <polyline points="7 10 12 15 17 10"></polyline>
                                 <line x1="12" y1="15" x2="12" y2="3"></line>
                             </svg>
-                            <span>Instalar no BitChord</span>
+                            <span>Install in BitChord</span>
                         </a>
                     </div>
 
                     <div class="repo-box" style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
                         <label style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; display:block; margin-bottom:0.4rem;">BitChord Modules Repository (Local Modules)</label>
-                        <div class="url-display blur-content" id="repoUrl" data-url="${repoUrl}" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">🔒 [Bloqueado - Ver anúncio]</div>
+                        <div class="url-display blur-content" id="repoUrl" data-url="${repoUrl}" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">🔒 [Locked - Watch sponsor ad]</div>
                         <button class="btn-secondary" id="copyRepoBtn" onclick="copyRepoUrl()" aria-label="Copy module catalog repository URL to clipboard" style="margin-top:0.5rem;">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                             </svg>
-                            <span>Copiar Repositório</span>
+                            <span>Copy Repository</span>
                         </button>
                     </div>
                     
@@ -1628,8 +1634,8 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
       gtag('js', new Date());
     </script>
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script>(function(s){s.dataset.zone='12213799',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
-    <script>(function(s){s.dataset.zone='12213800',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+    <script src="https://al5sm.com/tag.min.js" data-zone="12213799" data-cfasync="false" async></script>
+    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
     ${isStep2 ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}
 </head>
 <body>
@@ -1637,8 +1643,8 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         <header class="top-bar">
             <div class="badge-bar">
                 <div class="pulse" id="pingPulse"></div>
-                <span>Checkpoint de Acesso:</span>
-                <span class="mono" style="color: var(--emerald);">Etapa ${isStep2 ? '2 de 2' : '1 de 2'}</span>
+                <span>Access Checkpoint:</span>
+                <span class="mono" style="color: var(--emerald);">Step ${isStep2 ? '2 of 2' : '1 of 2'}</span>
             </div>
             <nav class="nav-links">
                 <a href="/docs">Docs</a>
@@ -1657,7 +1663,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 
         <!-- Anti-Adblock Notice -->
         <div id="adblockNotice" style="display:none; background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; color:#fca5a5; padding:1rem; border-radius:8px; margin-bottom:1.5rem; text-align:center; font-size:0.9rem;">
-            <strong>Bloqueador de anuncios detectado:</strong> Para manter o gateway gratuito e com streams Hi-Res de 192 kHz sem custos, por favor pause o AdBlock nesta pagina e recarregue para prosseguir.
+            <strong>Ad blocker detected:</strong> To keep this gateway free and operating 192 kHz Hi-Res streams without subscription fees, please pause AdBlock on this page and reload to proceed.
         </div>
 
         <section class="card" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03); margin-bottom: 2rem;">
@@ -1665,24 +1671,24 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                 <div style="display: flex; align-items: center; gap: 0.8rem">
                     <img src="${user?.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png'}" style="width: 44px; height: 44px; border-radius: 50%; border:2px solid #5865F2" alt="Discord avatar">
                     <div>
-                        <div style="font-size:1rem; font-weight:700; color:#fff;">${user?.username || 'Usuario Discord'}</div>
+                        <div style="font-size:1rem; font-weight:700; color:#fff;">${user?.username || 'Discord User'}</div>
                         <div style="font-size:0.75rem; color:var(--muted); font-family:'JetBrains Mono', monospace">ID: ${user?.id || '---'}</div>
                     </div>
                 </div>
-                <span class="pill pill-accent" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Etapa ${isStep2 ? '2/2' : '1/2'}</span>
+                <span class="pill pill-accent" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Step ${isStep2 ? '2/2' : '1/2'}</span>
             </div>
 
             ${!isStep2 ? `
                 <div style="text-align: center; padding: 1rem 0;">
                     <div class="hero-tags" style="justify-content: center; margin-bottom: 1rem;">
-                        <span class="pill pill-accent">Etapa 1 de 2</span>
-                        <span class="pill pill-emerald">Aguarde a Validacao</span>
+                        <span class="pill pill-accent">Step 1 of 2</span>
+                        <span class="pill pill-emerald">Validation In Progress</span>
                     </div>
                     <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">
-                        Carregando recursos do gateway
+                        Loading gateway edge resources
                     </h2>
                     <p style="color: var(--muted); font-size: 0.95rem; max-width: 540px; margin: 0 auto 1.5rem;">
-                        Aguarde a contagem regressiva para validar a conectividade dos servidores espelho e liberar o botao de continuacao.
+                        Please wait for the brief countdown to verify mirror connectivity and enable the next step button.
                     </p>
 
                     <div style="background: rgba(255,255,255,0.08); border-radius: 999px; height: 10px; overflow: hidden; max-width: 420px; margin: 0 auto 1.25rem;">
@@ -1691,11 +1697,11 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 
                     <div style="margin-bottom: 2rem;">
                         <span style="font-size: 2.5rem; font-weight: 800; color: #fff;" class="mono" id="secondsLeft">20</span>
-                        <span style="font-size: 1.1rem; color: var(--muted); margin-left: 0.35rem;">segundos restantes</span>
+                        <span style="font-size: 1.1rem; color: var(--muted); margin-left: 0.35rem;">seconds remaining</span>
                     </div>
 
                     <button id="btnContinue" disabled class="btn btn-emerald" style="opacity: 0.45; cursor: not-allowed; width: 100%; max-width: 420px; padding: 1rem; font-size: 1rem; font-weight: 700; margin: 0 auto;" onclick="handleContinue()">
-                        Aguarde a contagem regressiva...
+                        Please wait for countdown...
                     </button>
                 </div>
 
@@ -1731,7 +1737,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                           elBtn.disabled = false;
                           elBtn.style.opacity = '1';
                           elBtn.style.cursor = 'pointer';
-                          elBtn.textContent = 'Continuar para o Captcha';
+                          elBtn.textContent = 'Continue to Captcha Verification';
                         }
                       }
                     }, 1000);
@@ -1745,14 +1751,14 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
             ` : `
                 <div style="text-align: center; padding: 1rem 0;">
                     <div class="hero-tags" style="justify-content: center; margin-bottom: 1rem;">
-                        <span class="pill pill-accent">Etapa 2 de 2</span>
-                        <span class="pill pill-emerald">Desafio Turnstile</span>
+                        <span class="pill pill-accent">Step 2 of 2</span>
+                        <span class="pill pill-emerald">Turnstile Challenge</span>
                     </div>
                     <h2 style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">
-                        Verificacao Interativa Cloudflare
+                        Cloudflare Interactive Verification
                     </h2>
                     <p style="color: var(--muted); font-size: 0.95rem; max-width: 540px; margin: 0 auto 1.5rem;">
-                        Resolva a verificacao de seguranca interativa abaixo para confirmar que voce e um usuario humano legitimo.
+                        Complete the interactive challenge below to confirm human attendance and issue your token.
                     </p>
 
                     <div style="display: flex; justify-content: center; margin: 1.5rem 0;">
@@ -1761,13 +1767,13 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 
                     <div id="finalContainer" style="display: none; border-top: 1px solid var(--border); padding-top: 1.5rem; text-align: center; max-width: 460px; margin: 1.5rem auto 0;">
                         <div style="color: #10b981; font-weight: 700; font-size: 1.1rem; margin-bottom: 0.5rem;">
-                            Verificacao Concluida com Sucesso!
+                            Verification Completed Successfully!
                         </div>
                         <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
-                            Aguarde <span id="finalCount" class="mono" style="font-weight: 700; color: #fff;">10</span>s para que o manifesto de 12 horas seja assinado e liberado.
+                            Please wait <span id="finalCount" class="mono" style="font-weight: 700; color: #fff;">10</span>s while the 12-hour manifest is cryptographically signed.
                         </p>
                         <button id="btnFinalSubmit" disabled class="btn btn-emerald" style="opacity: 0.45; cursor: not-allowed; width: 100%; padding: 1rem; font-size: 1rem; font-weight: 700;" onclick="submitVerification()">
-                            Liberando em 10s...
+                            Releasing in 10s...
                         </button>
                     </div>
                 </div>
@@ -1785,14 +1791,14 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                     var t = setInterval(function() {
                       left--;
                       if (countEl) countEl.textContent = left;
-                      if (btn && left > 0) btn.textContent = 'Liberando em ' + left + 's...';
+                      if (btn && left > 0) btn.textContent = 'Releasing in ' + left + 's...';
                       if (left <= 0) {
                         clearInterval(t);
                         if (btn) {
                           btn.disabled = false;
                           btn.style.opacity = '1';
                           btn.style.cursor = 'pointer';
-                          btn.textContent = 'Liberar meu Addon BitChord (12 Horas)';
+                          btn.textContent = 'Unlock my BitChord Addon (12 Hours)';
                         }
                       }
                     }, 1000);
@@ -1802,7 +1808,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                     var btn = document.getElementById('btnFinalSubmit');
                     if (btn) {
                       btn.disabled = true;
-                      btn.textContent = 'Assinando token de 12 horas...';
+                      btn.textContent = 'Signing 12-hour session token...';
                     }
                     fetch('/checkpoint/verify', {
                       method: 'POST',
@@ -1814,18 +1820,18 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                       if (data && data.success) {
                         window.location.href = data.redirect || '/?verified=1';
                       } else {
-                        alert((data && data.message) || 'Falha na verificacao do captcha. Recarregue a pagina.');
+                        alert((data && data.message) || 'Verification challenge failed. Please reload the page.');
                         if (btn) {
                           btn.disabled = false;
-                          btn.textContent = 'Tentar Novamente';
+                          btn.textContent = 'Try Again';
                         }
                       }
                     })
                     .catch(function() {
-                      alert('Erro ao conectar com o gateway. Tente novamente.');
+                      alert('Error communicating with gateway. Please try again.');
                       if (btn) {
                         btn.disabled = false;
-                        btn.textContent = 'Tentar Novamente';
+                        btn.textContent = 'Try Again';
                       }
                     });
                   };
@@ -2024,7 +2030,7 @@ export default {
       if (!authorized) {
         return new Response(JSON.stringify({
           error: 'unauthorized',
-          message: 'Acesso direto ao manifesto bloqueado. Conecte sua conta Discord em https://addon.palv.org para gerar seu link pessoal de 12h ou forneca uma chave autorizada.'
+          message: 'Direct manifest access locked. Connect your Discord account at https://addon.palv.org to generate your personal 12-hour link or provide an authorized key.'
         }, null, 2), {
           status: 401,
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
@@ -2597,7 +2603,7 @@ export default {
       if (!isAuthorized) {
         return new Response(JSON.stringify({
           error: 'unauthorized',
-          message: 'Acesso negado. Token de 12h obrigatorio para busca, streaming e resolucao. Conecte sua conta em https://addon.palv.org'
+          message: 'Access denied. Valid 12-hour token required for search, streaming, and resolution. Connect your account at https://addon.palv.org'
         }, null, 2), {
           status: 401,
           headers: {
