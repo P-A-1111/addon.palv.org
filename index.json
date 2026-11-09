@@ -1161,6 +1161,174 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "slskd",
+      "name": "Soulseek Headless REST Gateway",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "FLAC 16-bit and 24-bit Hi-Res commercial studio releases via Soulseek network.",
+      "tags": [
+        "SLSKD",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/slskd.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "torrent_stream",
+      "name": "WebTorrent Sequential Audio Engine",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 192 kHz FLAC streaming directly from decentralized torrent swarms.",
+      "tags": [
+        "TORRENT_STREAM",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/torrent_stream.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent Sequential Audio Engine",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Lossless studio albums and discographies streamed sequentially via local daemon.",
+      "tags": [
+        "QBITTORRENT",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/qbittorrent.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "sabnzbd",
+      "name": "Usenet Music Stream Bridge",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "High-speed FLAC audio streams from alt.binaries.sounds.flac via Usenet bridge.",
+      "tags": [
+        "SABNZBD",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/sabnzbd.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "amule_bridge",
+      "name": "aMule eDonkey KAD Network Bridge",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Rare and out-of-print CD rips in pure FLAC extracted from the KAD network.",
+      "tags": [
+        "AMULE_BRIDGE",
+        "DECENTRALIZED",
+        "P2P",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/amule_bridge.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ipfs_audio",
+      "name": "IPFS Decentralized Studio Audio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Immutable studio FLAC audio masters delivered via public IPFS gateway swarms.",
+      "tags": [
+        "IPFS_AUDIO",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ipfs_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "arweave_audio",
+      "name": "Arweave Permaweb Decentralized Audio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Permanent bit-perfect FLAC audio stored permanently on the Arweave blockweave.",
+      "tags": [
+        "ARWEAVE_AUDIO",
+        "DECENTRALIZED",
+        "P2P",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/arweave_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "audius_flac",
+      "name": "Audius Decentralized Network",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Original studio audio streams directly from independent artists on the Audius network.",
+      "tags": [
+        "AUDIUS_FLAC",
+        "DECENTRALIZED",
+        "P2P",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/audius_flac.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }

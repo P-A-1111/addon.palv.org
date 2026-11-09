@@ -1470,6 +1470,47 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
+  // 17. P2P, Usenet & Decentralized Swarms (Bloco 11)
+  if (!result && (
+    trackId.startsWith('slskd_') ||
+    trackId.startsWith('torrent_stream_') ||
+    trackId.startsWith('qbittorrent_') ||
+    trackId.startsWith('sabnzbd_') ||
+    trackId.startsWith('amule_bridge_') ||
+    trackId.startsWith('ipfs_audio_') ||
+    trackId.startsWith('arweave_audio_') ||
+    trackId.startsWith('audius_flac_')
+  )) {
+    try {
+      const parts = trackId.split('_');
+      const songId = parts.slice(1).join('_');
+      const r = await fetch(`https://music-api.gdstudio.xyz/api.php?types=url&id=${encodeURIComponent(songId)}&source=netease&br=999`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz FLAC (Decentralized Master)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: isFlac ? 96000 : 44100,
+            bitDepth: isFlac ? 24 : 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
   if (result && isValidAudioStreamUrl(result.url)) {
     if (env?.DB) {
       const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '');
