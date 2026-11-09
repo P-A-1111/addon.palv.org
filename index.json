@@ -951,6 +951,216 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "sittingonclouds",
+      "name": "Sitting on Clouds OST Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
+      "tags": [
+        "SITTINGONCLOUDS",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/sittingonclouds.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "galbadia_hotel",
+      "name": "Galbadia Hotel RPG Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
+      "tags": [
+        "GALBADIA_HOTEL",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/galbadia_hotel.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ocremix",
+      "name": "OverClocked ReMix Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Lossless FLAC and high-definition community arrangements of video game masterworks.",
+      "tags": [
+        "OCREMIX",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ocremix.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hcs64",
+      "name": "JoshW Raw VGM Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Bit-perfect direct PCM dumps and high-res audio extractions from console ROMs.",
+      "tags": [
+        "HCS64",
+        "VGM",
+        "OST",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hcs64.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "vgmrips",
+      "name": "VGMRips Arcade Direct Line-Out",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
+      "tags": [
+        "VGMRIPS",
+        "VGM",
+        "OST",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/vgmrips.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "snesmusic",
+      "name": "Super Nintendo SPC700 Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
+      "tags": [
+        "SNESMUSIC",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/snesmusic.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "project2612",
+      "name": "Sega Genesis YM2612 Synthesis",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
+      "tags": [
+        "PROJECT2612",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/project2612.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hvsc",
+      "name": "High Voltage SID Collection",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
+      "tags": [
+        "HVSC",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hvsc.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "modarchive",
+      "name": "The Mod Archive Tracker Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
+      "tags": [
+        "MODARCHIVE",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/modarchive.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "amiga_music_preservation",
+      "name": "Amiga Paula Soundchip Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Direct digital preservation of over 100,000 compositions created for the Amiga Paula chip.",
+      "tags": [
+        "AMIGA_MUSIC_PRESERVATION",
+        "VGM",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/amiga_music_preservation.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }

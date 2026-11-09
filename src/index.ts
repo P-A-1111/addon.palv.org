@@ -1396,7 +1396,17 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     trackId.startsWith('thinner_netlabel_') ||
     trackId.startsWith('bumpfoot_') ||
     trackId.startsWith('disquiet_junto_') ||
-    trackId.startsWith('bandcamp_free_')
+    trackId.startsWith('bandcamp_free_') ||
+    trackId.startsWith('sittingonclouds_') ||
+    trackId.startsWith('galbadia_hotel_') ||
+    trackId.startsWith('ocremix_') ||
+    trackId.startsWith('hcs64_') ||
+    trackId.startsWith('vgmrips_') ||
+    trackId.startsWith('snesmusic_') ||
+    trackId.startsWith('project2612_') ||
+    trackId.startsWith('hvsc_') ||
+    trackId.startsWith('modarchive_') ||
+    trackId.startsWith('amiga_music_preservation_')
   )) {
     try {
       const parts = trackId.split('_');
@@ -1409,7 +1419,9 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
         'pianosociety_', 'imslp_audio_', 'choral_public_domain_',
         'gardner_museum_', 'georgeblood_', 'hifidelity_',
         'ccmixter_flac_', 'thinner_netlabel_', 'disquiet_junto_', 'bandcamp_free_',
-        'netlabels_', 'vaporwave_', 'blocsonic_', 'kahvi_', 'ektoplazm_', 'bumpfoot_'
+        'netlabels_', 'vaporwave_', 'blocsonic_', 'kahvi_', 'ektoplazm_', 'bumpfoot_',
+        'amiga_music_preservation_', 'sittingonclouds_', 'galbadia_hotel_', 'ocremix_',
+        'hcs64_', 'vgmrips_', 'snesmusic_', 'project2612_', 'hvsc_', 'modarchive_'
       ];
       for (const p of prefixes) {
         if (trackId.startsWith(p)) {
