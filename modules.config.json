@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "version": "2.0.0",
   "updatedAt": "2026-11-08",
-  "activeModules": ["netease", "joox", "classical", "archive", "5sing", "gequbao", "myfreemp3", "jbsou", "lx_source", "pandacd", "deemix_bridge", "hifi_tidal_node", "qobuz_gateway"],
+  "activeModules": ["netease", "joox", "classical", "archive", "5sing", "gequbao", "myfreemp3", "jbsou", "lx_source", "pandacd", "deemix_bridge", "hifi_tidal_node", "qobuz_gateway", "streetvoice", "bilibili_audio", "douban_artist", "taihe_music", "missevan_audio", "tlmc", "hikarinoakari"],
   "providers": {
     "netease": {
       "id": "netease",
@@ -133,6 +133,62 @@
       "name": "Qobuz Studio Masters",
       "priority": 13,
       "qualities": ["HI_RES_LOSSLESS", "LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "streetvoice": {
+      "id": "streetvoice",
+      "name": "StreetVoice Studio (TW & HK)",
+      "priority": 14,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "bilibili_audio": {
+      "id": "bilibili_audio",
+      "name": "Bilibili Music Library Studio",
+      "priority": 15,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "douban_artist": {
+      "id": "douban_artist",
+      "name": "Douban Indie Music Studio",
+      "priority": 16,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "taihe_music": {
+      "id": "taihe_music",
+      "name": "Taihe / Qianqian Open Mirror",
+      "priority": 17,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "missevan_audio": {
+      "id": "missevan_audio",
+      "name": "MissEvan Studio OST",
+      "priority": 18,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "tlmc": {
+      "id": "tlmc",
+      "name": "Touhou Lossless Music Collection",
+      "priority": 19,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "hikarinoakari": {
+      "id": "hikarinoakari",
+      "name": "Hikari J-Music CD Vault",
+      "priority": 20,
+      "qualities": ["LOSSLESS", "HIGH"],
       "audioModes": ["STEREO"],
       "timeoutMs": 6000
     }

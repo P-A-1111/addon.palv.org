@@ -302,6 +302,146 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "streetvoice",
+      "name": "StreetVoice Studio (TW & HK)",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Studio master audio from independent Asian and Taiwanese record labels in FLAC format.",
+      "tags": [
+        "STREETVOICE",
+        "ASIAN",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/streetvoice.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "bilibili_audio",
+      "name": "Bilibili Music Library Studio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Original studio productions, arrangements and soundtracks from Bilibili library.",
+      "tags": [
+        "BILIBILI",
+        "ANIME",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/bilibili_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "douban_artist",
+      "name": "Douban Indie Music Studio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Original studio releases of Post-Rock, Shoegaze, Dream Pop and Folk in lossless audio.",
+      "tags": [
+        "DOUBAN",
+        "INDIE",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/douban_artist.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "taihe_music",
+      "name": "Taihe / Qianqian Open Mirror",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Commercial Asian pop and rock studio archive in 16-bit FLAC via open delivery mirrors.",
+      "tags": [
+        "TAIHE",
+        "POP",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/taihe_music.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "missevan_audio",
+      "name": "MissEvan Studio OST",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Studio soundtracks and audio dramas from East Asian animations and productions.",
+      "tags": [
+        "MISSEVAN",
+        "OST",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/missevan_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "tlmc",
+      "name": "Touhou Lossless Music Collection",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
+      "tags": [
+        "TLMC",
+        "TOUHOU",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/tlmc.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hikarinoakari",
+      "name": "Hikari J-Music CD Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
+      "tags": [
+        "HIKARI",
+        "J-MUSIC",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hikarinoakari.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }
