@@ -1370,6 +1370,70 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
+  // 16. Historical Preservation & Masters (Bloco 7)
+  if (!result && (
+    trackId.startsWith('georgeblood_') ||
+    trackId.startsWith('hifidelity_') ||
+    trackId.startsWith('george_blood_lp_') ||
+    trackId.startsWith('national_jukebox_') ||
+    trackId.startsWith('gallica_bnf_') ||
+    trackId.startsWith('british_library_') ||
+    trackId.startsWith('dresden_slub_') ||
+    trackId.startsWith('bavarian_state_audio_') ||
+    trackId.startsWith('ucsb_cylinders_')
+  )) {
+    try {
+      const parts = trackId.split('_');
+      // For multi-word prefixes like george_blood_lp, find the identifier part
+      let identifier = '';
+      if (trackId.startsWith('george_blood_lp_')) identifier = trackId.slice('george_blood_lp_'.length);
+      else if (trackId.startsWith('national_jukebox_')) identifier = trackId.slice('national_jukebox_'.length);
+      else if (trackId.startsWith('gallica_bnf_')) identifier = trackId.slice('gallica_bnf_'.length);
+      else if (trackId.startsWith('british_library_')) identifier = trackId.slice('british_library_'.length);
+      else if (trackId.startsWith('dresden_slub_')) identifier = trackId.slice('dresden_slub_'.length);
+      else if (trackId.startsWith('bavarian_state_audio_')) identifier = trackId.slice('bavarian_state_audio_'.length);
+      else if (trackId.startsWith('ucsb_cylinders_')) identifier = trackId.slice('ucsb_cylinders_'.length);
+      else identifier = parts.slice(1).join('_');
+
+      const r = await fetch(`REDACTED/metadata/${encodeURIComponent(identifier)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const files = d?.files || [];
+        let REDACTEDFile = '';
+        let mp3File = '';
+        for (const f of files) {
+          if (!f?.name) continue;
+          const lower = f.name.toLowerCase();
+          if (!REDACTEDFile && lower.includes('.REDACTED')) REDACTEDFile = f.name;
+          if (!mp3File && lower.includes('.mp3')) mp3File = f.name;
+        }
+        const chosen = REDACTEDFile || mp3File;
+        if (chosen) {
+          const u = `REDACTED/download/${encodeURIComponent(identifier)}/${encodeURIComponent(chosen)}`;
+          if (isValidAudioStreamUrl(u)) {
+            const isFlac = chosen.toLowerCase().includes('.REDACTED');
+            result = {
+              url: u,
+              format: isFlac ? 'REDACTED' : 'mp3',
+              quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz FLAC (Historical Preservation)' : 'High Quality · 320 kbps MP3',
+              audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
+              codec: isFlac ? 'REDACTED' : 'mp3',
+              container: isFlac ? 'REDACTED' : 'mp3',
+              manifest: 'none',
+              encrypted: false,
+              sampleRate: isFlac ? 96000 : 44100,
+              bitDepth: isFlac ? 24 : 16,
+              checkValidLossless: 0
+            };
+          }
+        }
+      }
+    } catch {}
+  }
+
   if (result && isValidAudioStreamUrl(result.url)) {
     if (env?.DB) {
       const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '');
