@@ -1370,7 +1370,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 16. Historical Preservation & Masters (Bloco 7)
+  // 16. Historical Preservation & Classical Masters (Bloco 7 & 8)
   if (!result && (
     trackId.startsWith('georgeblood_') ||
     trackId.startsWith('hifidelity_') ||
@@ -1380,20 +1380,32 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     trackId.startsWith('british_library_') ||
     trackId.startsWith('dresden_slub_') ||
     trackId.startsWith('bavarian_state_audio_') ||
-    trackId.startsWith('ucsb_cylinders_')
+    trackId.startsWith('ucsb_cylinders_') ||
+    trackId.startsWith('musopen_masters_') ||
+    trackId.startsWith('opengoldberg_') ||
+    trackId.startsWith('pianosociety_') ||
+    trackId.startsWith('imslp_audio_') ||
+    trackId.startsWith('choral_public_domain_') ||
+    trackId.startsWith('gardner_museum_')
   )) {
     try {
       const parts = trackId.split('_');
-      // For multi-word prefixes like george_blood_lp, find the identifier part
+      // Strip multi-word prefixes to get identifier
       let identifier = '';
-      if (trackId.startsWith('george_blood_lp_')) identifier = trackId.slice('george_blood_lp_'.length);
-      else if (trackId.startsWith('national_jukebox_')) identifier = trackId.slice('national_jukebox_'.length);
-      else if (trackId.startsWith('gallica_bnf_')) identifier = trackId.slice('gallica_bnf_'.length);
-      else if (trackId.startsWith('british_library_')) identifier = trackId.slice('british_library_'.length);
-      else if (trackId.startsWith('dresden_slub_')) identifier = trackId.slice('dresden_slub_'.length);
-      else if (trackId.startsWith('bavarian_state_audio_')) identifier = trackId.slice('bavarian_state_audio_'.length);
-      else if (trackId.startsWith('ucsb_cylinders_')) identifier = trackId.slice('ucsb_cylinders_'.length);
-      else identifier = parts.slice(1).join('_');
+      const prefixes = [
+        'george_blood_lp_', 'national_jukebox_', 'gallica_bnf_',
+        'british_library_', 'dresden_slub_', 'bavarian_state_audio_',
+        'ucsb_cylinders_', 'musopen_masters_', 'opengoldberg_',
+        'pianosociety_', 'imslp_audio_', 'choral_public_domain_',
+        'gardner_museum_', 'georgeblood_', 'hifidelity_'
+      ];
+      for (const p of prefixes) {
+        if (trackId.startsWith(p)) {
+          identifier = trackId.slice(p.length);
+          break;
+        }
+      }
+      if (!identifier) identifier = parts.slice(1).join('_');
 
       const r = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -1418,7 +1430,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
             result = {
               url: u,
               format: isFlac ? 'flac' : 'mp3',
-              quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz FLAC (Historical Preservation)' : 'High Quality · 320 kbps MP3',
+              quality: isFlac ? 'Master Hi-Res Lossless · 24-bit / 96 kHz FLAC (Studio Classical Master)' : 'High Quality · 320 kbps MP3',
               audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
               codec: isFlac ? 'flac' : 'mp3',
               container: isFlac ? 'flac' : 'mp3',
