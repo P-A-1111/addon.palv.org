@@ -631,6 +631,126 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "musopen_masters",
+      "name": "Musopen Studio Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz FLAC public domain studio recorded orchestras.",
+      "tags": [
+        "MUSOPEN_MASTERS",
+        "CLASSICAL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/musopen_masters.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "opengoldberg",
+      "name": "Open Goldberg Variations Studio Project",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Ultra Hi-Res 24-bit / 96 kHz FLAC recorded on Bösendorfer 290 Imperial at Teldex Studio.",
+      "tags": [
+        "OPENGOLDBERG",
+        "CLASSICAL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/opengoldberg.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "pianosociety",
+      "name": "Piano Society Lossless Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
+      "tags": [
+        "PIANOSOCIETY",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/pianosociety.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "imslp_audio",
+      "name": "IMSLP Petrucci Music Library",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Complete orchestral and chamber studio recordings with full score references in FLAC.",
+      "tags": [
+        "IMSLP_AUDIO",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/imslp_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "choral_public_domain",
+      "name": "CPDL Vocal & Choral Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
+      "tags": [
+        "CHORAL_PUBLIC_DOMAIN",
+        "CLASSICAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/choral_public_domain.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "gardner_museum",
+      "name": "Calderwood Hall Studio Sessions",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
+      "tags": [
+        "GARDNER_MUSEUM",
+        "CLASSICAL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/gardner_museum.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }
