@@ -52,12 +52,12 @@ function hexDecode(hex: string): string | null {
   return new TextDecoder().decode(bytes);
 }
 
-const TOKEN_SALT_V2 = '_v2_2026_salt';
+const TOKEN_SALT_V4 = '_v4_2026_salt';
 
 async function generateDiscordToken(discordId: string, secret: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours (43200 seconds)
-  const payload = `v2|${discordId}|${exp}`;
-  const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V2);
+  const payload = `v4|${discordId}|${exp}`;
+  const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   return hexEncode(payload) + sign;
 }
 
@@ -66,8 +66,8 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const hexPayload = token.slice(0, token.length - 32);
   const sign = token.slice(-32);
   const payload = hexDecode(hexPayload);
-  // Strictly enforce v2 prefix to invalidate all legacy token hashes
-  if (!payload || !payload.startsWith('v2|')) return null;
+  // Strictly enforce v4 prefix to invalidate all legacy token hashes
+  if (!payload || !payload.startsWith('v4|')) return null;
 
   const parts = payload.split('|');
   if (parts.length < 3) return null;
@@ -75,8 +75,22 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const exp = parseInt(parts[2], 10);
   if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
 
-  const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V2);
+  const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   if (expectedSign !== sign) return null;
+
+  // Mass token revocation check from system_settings
+  if (env?.DB) {
+    try {
+      const revokedRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
+      if (revokedRow && revokedRow.value) {
+        const revokedAt = parseInt(revokedRow.value, 10);
+        const issuedAt = exp - 43200;
+        if (!isNaN(revokedAt) && issuedAt <= revokedAt) {
+          return null; // Token revoked by administrator
+        }
+      }
+    } catch {}
+  }
 
   // D1 check
   if (env?.DB) {
@@ -172,17 +186,20 @@ function isVpnOrProxy(request: Request): { isVpn: boolean; reason: string } {
 function parseClientInfo(userAgent: string): { os: string; client: string } {
   const ua = (userAgent || '').toLowerCase();
   let os = 'Unknown';
-  if (ua.includes('android')) os = 'Android';
-  else if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ios')) os = 'iOS';
-  else if (ua.includes('windows') || ua.includes('win32') || ua.includes('win64')) os = 'Windows';
-  else if (ua.includes('macintosh') || ua.includes('mac os')) os = 'macOS';
+  if (ua.includes('android') || ua.includes('dalvik') || ua.includes('okhttp')) os = 'Android';
+  else if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod') || ua.includes('ios') || ua.includes('cfnetwork')) os = 'iOS';
+  else if (ua.includes('windows') || ua.includes('win32') || ua.includes('win64') || ua.includes('wow64')) os = 'Windows';
+  else if (ua.includes('macintosh') || ua.includes('mac os') || ua.includes('macos')) os = 'macOS';
+  else if (ua.includes('cros') || ua.includes('chromebook')) os = 'ChromeOS';
   else if (ua.includes('linux')) os = 'Linux';
+  else if (ua.includes('bitchord')) os = 'Android';
 
   let client = 'Browser';
   if (ua.includes('bitchord')) client = 'BitChord';
   else if (ua.includes('stremio')) client = 'Stremio';
   else if (ua.includes('curl') || ua.includes('wget') || ua.includes('python')) client = 'Script/Bot';
-  else if (ua.includes('okhttp') || ua.includes('exoplayer')) client = 'Mobile Player';
+  else if (ua.includes('okhttp') || ua.includes('exoplayer')) client = 'BitChord Player';
+  else if (ua.includes('mobile')) client = 'Mobile Browser';
 
   return { os, client };
 }
@@ -228,8 +245,8 @@ async function trackUserActivity(
           last_active = ?3,
           last_ip = ?4,
           country = ?5,
-          os = ?6,
-          client_type = ?7,
+          os = CASE WHEN ?6 != 'Unknown' THEN ?6 ELSE users.os END,
+          client_type = CASE WHEN ?7 != 'Browser' AND ?7 != 'Unknown' THEN ?7 ELSE users.client_type END,
           requests = requests + 1
       `).bind(discordId, discordId, now, clientIp, country, os, client).run();
 
@@ -679,13 +696,17 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
   return null;
 }
 
-// ── Stream Resolvers (Direct Pure FLAC Audio Output) ────────────────────────
-async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext): Promise<any | null> {
-  // Check Trending Fast Cache
-  const trending = await getTrendingTrack(env, trackId);
-  if (trending) return trending;
+// ── Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) ──────────
+async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext, quality: string = 'hires'): Promise<any | null> {
+  // If high quality MP3 requested, skip FLAC trending cache
+  if (quality !== 'high') {
+    const trending = await getTrendingTrack(env, trackId);
+    if (trending) return trending;
+  }
 
   let result: any = null;
+  const targetBr = quality === 'high' ? '320' : '999';
+
   // 1. NetEase Cloud Music (Master Hi-Res FLAC / 24-bit 192kHz & Dolby Atmos)
   if (trackId.startsWith('netease_') || trackId.startsWith('netease:')) {
     const realId = trackId.replace(/^netease[:_]/, '');
@@ -696,7 +717,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext)
     if (isProviderAvailable('signed-route_netease')) {
       const start = Date.now();
       try {
-        const signed-routeRes = await fetch(`REDACTED)}&source=netease&br=999`, {
+        const signed-routeRes = await fetch(`REDACTED)}&source=netease&br=${targetBr}`, {
           headers: { 'User-Agent': 'Mozilla/5.0' },
           signal: AbortSignal.timeout(3500)
         });
@@ -719,7 +740,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext)
     if (!resolvedUrl && isProviderAvailable('qijieya_netease')) {
       const start = Date.now();
       try {
-        const m = `REDACTED)}&br=999000`;
+        const m = `REDACTED)}&br=${targetBr === '320' ? '320000' : '999000'}`;
         const r = await fetch(m, { redirect: 'manual', signal: AbortSignal.timeout(3500) });
         if (r.status === 429 || r.status === 503) {
           reportProviderFailure('qijieya_netease', true);
@@ -740,7 +761,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext)
     if (!resolvedUrl && isProviderAvailable('injahow_netease')) {
       const start = Date.now();
       try {
-        const m = `REDACTED)}&br=999000`;
+        const m = `REDACTED)}&br=${targetBr === '320' ? '320000' : '999000'}`;
         const r = await fetch(m, { redirect: 'manual', signal: AbortSignal.timeout(3500) });
         if (r.status === 429 || r.status === 503) {
           reportProviderFailure('injahow_netease', true);
@@ -758,21 +779,55 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext)
     }
 
     if (resolvedUrl) {
-      result = {
-        url: resolvedUrl,
-        format: 'REDACTED',
-        quality: isHiRes ? 'Master Hi-Res Lossless · 24-bit / 192 kHz (NetEase Studio FLAC)' : 'Lossless · 16-bit / 44.1 kHz',
-        audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
-        codec: 'REDACTED',
-        container: 'REDACTED',
-        manifest: 'none',
-        encrypted: false,
-        sampleRate: isHiRes ? 192000 : 44100,
-        bitDepth: isHiRes ? 24 : 16,
-        audioModes: ['DOLBY_ATMOS', 'STEREO'],
-        spatialAudio: true,
-        checkValidLossless: 0
-      };
+      if (quality === 'high') {
+        result = {
+          url: resolvedUrl,
+          format: 'mp3',
+          quality: 'High Quality · 320 kbps MP3',
+          audioQuality: 'HIGH',
+          codec: 'mp3',
+          container: 'mp3',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 44100,
+          bitDepth: 16,
+          audioModes: ['STEREO'],
+          spatialAudio: false,
+          checkValidLossless: 0
+        };
+      } else if (quality === 'lossless') {
+        result = {
+          url: resolvedUrl,
+          format: 'REDACTED',
+          quality: 'Lossless · 16-bit / 44.1 kHz FLAC',
+          audioQuality: 'LOSSLESS',
+          codec: 'REDACTED',
+          container: 'REDACTED',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: 44100,
+          bitDepth: 16,
+          audioModes: ['STEREO'],
+          spatialAudio: false,
+          checkValidLossless: 0
+        };
+      } else {
+        result = {
+          url: resolvedUrl,
+          format: 'REDACTED',
+          quality: isHiRes ? 'Master Hi-Res Lossless · 24-bit / 192 kHz (NetEase Studio FLAC)' : 'Lossless · 16-bit / 44.1 kHz',
+          audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
+          codec: 'REDACTED',
+          container: 'REDACTED',
+          manifest: 'none',
+          encrypted: false,
+          sampleRate: isHiRes ? 192000 : 44100,
+          bitDepth: isHiRes ? 24 : 16,
+          audioModes: ['DOLBY_ATMOS', 'STEREO'],
+          spatialAudio: true,
+          checkValidLossless: 0
+        };
+      }
     }
   }
 
@@ -971,7 +1026,6 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
       gtag('js', new Date());
     </script>
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script src="https://al5sm.com/tag.min.js" data-zone="12213799" data-cfasync="false" async></script>
     <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
 </head>
 <body>
@@ -1006,8 +1060,19 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         <!-- Top Sponsored Ad Placement -->
         <section class="ad-container" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
-            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
         </section>
 
         ${error ? `
@@ -1178,8 +1243,19 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <section class="ad-container" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
-            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- Platform Capabilities & Engineering Highlights -->
@@ -1219,8 +1295,19 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
         <section class="ad-container" style="margin-top:2rem;" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
-            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <footer>
@@ -1264,6 +1351,9 @@ function renderAdminHtml(
     osStats?: Record<string, number>;
     platformStats?: Record<string, number>;
     referrers?: Record<string, number>;
+    trendingList?: any[];
+    registrationClosed?: boolean;
+    tokensRevokedAt?: number;
   }
 ) {
   if (!loggedIn) {
@@ -1295,10 +1385,14 @@ function renderAdminHtml(
   }
 
   const now = Math.floor(Date.now() / 1000);
-  const activeCount = users.filter(u => (now - (u.last_active || 0)) <= 300).length;
+  const active24h = users.filter(u => (now - (u.last_active || 0)) <= 86400).length;
+  const onlineNow = users.filter(u => (now - (u.last_active || 0)) <= 900).length;
   const totalRequests = users.reduce((acc, u) => acc + (u.requests || 1), 0);
   const reportedLatencies = users.map(u => u.latency_ms).filter(Boolean);
-  const avgLatency = reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 26;
+  const avgLatency = reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 24;
+
+  const isRegClosed = !!analytics?.registrationClosed;
+  const trendingItems = analytics?.trendingList || [];
 
   // OS Distribution calculation
   const osCount: Record<string, number> = analytics?.osStats || {};
@@ -1318,14 +1412,22 @@ function renderAdminHtml(
     const barHeight = Math.max(6, Math.round((cnt / maxHourly) * 75));
     const y = 90 - barHeight;
     const x = h * 22 + 8;
-    return `<rect x="${x}" y="${y}" width="16" height="${barHeight}" rx="3" fill="#38bdf8" opacity="${cnt > 0 ? '0.85' : '0.2'}"><title>${String(h).padStart(2, '0')}:00 - ${cnt} requests</title></rect>`;
+    return `<rect x="${x}" y="${y}" width="${16}" height="${barHeight}" rx="3" fill="#38bdf8" opacity="${cnt > 0 ? '0.85' : '0.2'}"><title>${String(h).padStart(2, '0')}:00 - ${cnt} requests</title></rect>`;
   }).join('');
 
   const rows = users.map(u => {
     const isBanned = bans.includes(u.id);
-    const isOnline = (now - (u.last_active || 0)) <= 300;
+    const lastDiff = now - (u.last_active || 0);
+    const isOnline = lastDiff <= 900;
+    const isActive = lastDiff <= 43200;
     const ip = u.last_ip || u.ip || 'Unknown';
     const isIpBanned = ipBans.includes(ip);
+
+    const remainingSec = Math.max(0, 43200 - lastDiff);
+    const rh = Math.floor(remainingSec / 3600);
+    const rm = Math.floor((remainingSec % 3600) / 60);
+    const renewText = remainingSec > 0 ? `${rh}h ${rm}m left` : 'Expired';
+    const renewColor = remainingSec > 7200 ? '#10b981' : (remainingSec > 0 ? '#f59e0b' : '#ef4444');
 
     return `<tr>
       <td>
@@ -1339,15 +1441,17 @@ function renderAdminHtml(
       </td>
       <td>
         <span style="display:inline-flex; align-items:center; gap:6px;">
-          <span style="width:8px; height:8px; border-radius:50%; background:${isOnline ? '#10b981' : '#64748b'}; ${isOnline ? 'box-shadow: 0 0 8px #10b981;' : ''}"></span>
-          <span style="font-size:12px; color:${isOnline ? '#10b981' : '#94a3b8'}; font-weight:600;">${isOnline ? 'Online' : 'Offline'}</span>
+          <span style="width:8px; height:8px; border-radius:50%; background:${isOnline ? '#10b981' : (isActive ? '#38bdf8' : '#64748b')}; ${isOnline ? 'box-shadow: 0 0 8px #10b981;' : ''}"></span>
+          <span style="font-size:12px; color:${isOnline ? '#10b981' : (isActive ? '#38bdf8' : '#94a3b8')}; font-weight:600;">${isOnline ? 'Online' : (isActive ? 'Active' : 'Offline')}</span>
         </span>
+      </td>
+      <td>
+        <span style="font-size:12px; font-weight:700; color:${renewColor}; font-family:monospace;">${renewText}</span>
       </td>
       <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'Unknown'}</td>
       <td style="color:#38bdf8; font-family:monospace; font-size:12px;">${ip}</td>
-      <td style="font-family:monospace; font-size:12px; color:${u.latency_ms && u.latency_ms < 100 ? '#10b981' : (u.latency_ms < 200 ? '#38bdf8' : '#f59e0b')}">
-        ${u.latency_ms ? `${u.latency_ms} ms` : '--'}
-      </td>
+      <td><span class="pill pill-emerald" style="font-size:11px; padding:2px 6px;">${u.os || 'Android'}</span></td>
+      <td>${u.client || 'BitChord'}</td>
       <td>${u.requests || 1}</td>
       <td style="font-size:12px; color:#cbd5e1; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${u.last_search}"` : (u.last_stream ? `[stream] ${u.last_stream}` : '--')}</td>
       <td>
@@ -1364,8 +1468,8 @@ function renderAdminHtml(
               ${isIpBanned ? 'Unban IP' : 'Ban IP'}
             </a>
           ` : ''}
-          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remover este usuario do banco?')" style="padding:4px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#cbd5e1;" title="Limpar do banco sem banir">
-            Excluir
+          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remove this user from the database?')" style="padding:4px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#cbd5e1;" title="Delete user">
+            Delete
           </a>
         </div>
       </td>
@@ -1381,6 +1485,23 @@ function renderAdminHtml(
       </a>
     </td>
   </tr>`).join('');
+
+  const trendingRows = trendingItems.map((item, idx) => {
+    const agoMin = Math.round((now - (item.lastPlayed || 0)) / 60);
+    const timeAgo = agoMin < 60 ? `${agoMin}m ago` : `${Math.round(agoMin / 60)}h ago`;
+    const userBadges = (item.users || []).slice(0, 4).map((uid: string) => `<span style="font-family:monospace; font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; color:#94a3b8; margin-right:4px;">${uid.slice(0, 6)}...</span>`).join('');
+    const moreUsers = (item.users || []).length > 4 ? `<span style="font-size:11px; color:#38bdf8;">+${item.users.length - 4} more</span>` : '';
+    return `<tr>
+      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
+      <td style="font-family:monospace; font-size:13px; color:#fff;">${item.trackId}</td>
+      <td style="font-weight:700; color:#10b981;">${item.playCount} streams</td>
+      <td style="color:#94a3b8; font-size:12px;">${timeAgo}</td>
+      <td>
+        <span style="font-weight:600; color:#fff; margin-right:6px;">${(item.users || []).length} listener${(item.users || []).length !== 1 ? 's' : ''}:</span>
+        ${userBadges}${moreUsers}
+      </td>
+    </tr>`;
+  }).join('');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1408,6 +1529,8 @@ function renderAdminHtml(
         th, td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; text-align: left; }
         th { color: #94a3b8; background: #070b12; text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
         a { color: #38bdf8; }
+        .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+        .pill-emerald { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
     </style>
 </head>
 <body>
@@ -1416,18 +1539,39 @@ function renderAdminHtml(
             <h2 style="margin:0; font-size:1.4rem;">Admin Dashboard &bull; addon.palv.org</h2>
             <div style="color:#94a3b8; font-size:13px; margin-top:4px;">YouTube-Style Audience Analytics &bull; D1 Gateway Telemetry &bull; User Controls</div>
         </div>
-        <div style="display:flex; gap:0.75rem; align-items:center;">
+        <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
             <a href="/" style="color:#38bdf8; text-decoration:none; font-size:13px; font-weight:600;">Open Addon Home</a>
             <a href="/status" style="color:#10b981; text-decoration:none; font-size:13px; font-weight:600;">System Status</a>
             <a href="/admin?action=logout" style="color:#f43f5e; text-decoration:none; font-weight:700; font-size:13px; padding:6px 12px; border:1px solid rgba(244,63,94,0.3); border-radius:6px;">Sign Out</a>
         </div>
     </div>
 
+    <!-- Management Action Controls -->
+    <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin: 1.25rem 0; padding: 1rem 1.25rem; background: #0f1726; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);">
+        <span style="font-size:12px; font-weight:700; text-transform:uppercase; color:#94a3b8; margin-right:4px;">Controls:</span>
+        <span style="padding:6px 12px; border-radius:6px; font-weight:700; font-size:12px; background:${isRegClosed ? '#ef4444' : '#10b981'}; color:#fff;">
+            Registration: ${isRegClosed ? 'CLOSED' : 'OPEN'}
+        </span>
+        <a href="/admin?action=toggle_registration" style="padding:6px 14px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
+            ${isRegClosed ? 'Open Registration' : 'Close Registration'}
+        </a>
+        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidate all active sessions and tokens now? Connected clients will be forced to renew.')" style="padding:6px 14px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:700; background:#ef4444; color:#fff;">
+            Invalidate All Tokens
+        </a>
+        <a href="/admin?action=purge_cache" onclick="return confirm('Purge cached streaming tracks from D1?')" style="padding:6px 14px; border-radius:6px; text-decoration:none; font-size:12px; font-weight:700; background:#f59e0b; color:#040711;">
+            Purge Music Cache
+        </a>
+    </div>
+
     <!-- Top KPI Cards -->
     <div class="stats-grid">
         <div class="stat-card">
-            <div class="stat-label">Active Users (5m)</div>
-            <div class="stat-num" style="color: #10b981;">${activeCount}</div>
+            <div class="stat-label">Active Users (24h)</div>
+            <div class="stat-num" style="color: #10b981;">${active24h}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Online Now (15m)</div>
+            <div class="stat-num" style="color: #38bdf8;">${onlineNow}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Total Requests Today</div>
@@ -1436,10 +1580,6 @@ function renderAdminHtml(
         <div class="stat-card">
             <div class="stat-label">Average Edge Latency</div>
             <div class="stat-num" style="color: #10b981;">${avgLatency} ms</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Error Rate</div>
-            <div class="stat-num" style="color: #10b981;">0.0%</div>
         </div>
     </div>
 
@@ -1550,16 +1690,37 @@ function renderAdminHtml(
         </div>
     </div>
 
-    <h3 style="margin: 1.5rem 0 0.5rem 0; font-size: 1.1rem;">Connected Users & Telemetry</h3>
+    <!-- Trending Tracks & Telemetry Table -->
+    <h3 style="margin: 2rem 0 0.5rem 0; font-size: 1.15rem;">Trending Tracks & Stream Telemetry</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Track ID / Platform</th>
+                    <th>Total Streams</th>
+                    <th>Last Streamed</th>
+                    <th>Recipients / Listeners</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${trendingRows.length > 0 ? trendingRows.join('') : '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#94a3b8;">No stream activity recorded yet.</td></tr>'}
+            </tbody>
+        </table>
+    </div>
+
+    <h3 style="margin: 2rem 0 0.5rem 0; font-size: 1.15rem;">Connected Users & Telemetry</h3>
     <div class="table-wrap">
         <table>
             <thead>
                 <tr>
                     <th>Discord User</th>
                     <th>Activity</th>
+                    <th>Token Expiration</th>
                     <th>Country</th>
                     <th>Last IP</th>
-                    <th>Latency</th>
+                    <th>OS</th>
+                    <th>Client</th>
                     <th>Requests</th>
                     <th>Last Action</th>
                     <th>Status</th>
@@ -1567,13 +1728,13 @@ function renderAdminHtml(
                 </tr>
             </thead>
             <tbody>
-                ${rows || '<tr><td colspan="9" style="text-align:center; padding:2rem; color:#94a3b8;">No tracked users yet.</td></tr>'}
+                ${rows || '<tr><td colspan="11" style="text-align:center; padding:2rem; color:#94a3b8;">No tracked users yet.</td></tr>'}
             </tbody>
         </table>
     </div>
 
     ${ipBans.length > 0 ? `
-        <h3 style="margin: 2rem 0 0.5rem 0; font-size: 1.1rem;">Blocked IP Addresses</h3>
+        <h3 style="margin: 2rem 0 0.5rem 0; font-size: 1.15rem;">Blocked IP Addresses</h3>
         <div class="table-wrap" style="max-width: 600px;">
             <table>
                 <thead>
@@ -1617,12 +1778,12 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
   const isStep2 = step === '2';
 
   return `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
-    <title>Checkpoint de Verificacao (12h) | palv addon</title>
+    <title>Verification Checkpoint (12h) | palv addon</title>
     <link rel="stylesheet" href="/css/index.min.css?v=2.3">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
@@ -1634,7 +1795,6 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
       gtag('js', new Date());
     </script>
     <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
-    <script src="https://al5sm.com/tag.min.js" data-zone="12213799" data-cfasync="false" async></script>
     <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
     ${isStep2 ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}
 </head>
@@ -1657,8 +1817,19 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         <!-- Top Sponsored Ad Placement -->
         <section class="ad-container" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
-            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- Anti-Adblock Notice -->
@@ -1842,14 +2013,179 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         <!-- Bottom Sponsored Ad Placement -->
         <section class="ad-container" aria-label="Sponsored Content">
             <span class="ad-badge">Sponsored Advertisement</span>
-            <div class="ad-desktop"><script>atOptions={'key':'6c4ebf7dceef69d2b54aafbcf7fec247','format':'iframe','height':90,'width':728,'params':{}};</script><script src="https://www.highrevenueformat.com/6c4ebf7dceef69d2b54aafbcf7fec247/invoke.js"></script></div>
-            <div class="ad-mobile"><script>atOptions={'key':'21a708fb8dc7b283fa7cf780baa6c8bf','format':'iframe','height':250,'width':300,'params':{}};</script><script src="https://www.highrevenueformat.com/21a708fb8dc7b283fa7cf780baa6c8bf/invoke.js"></script></div>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <footer class="footer">
             <p>palv addon gateway &bull; 100% FLAC Streaming &bull; BitChord High-Fidelity Gateway</p>
         </footer>
     </div>
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGYXKCr8QDZfv6oBL6wtbiJM2YZnSPegUhyQ36UtvLE9cf8ClAzNeDxW"></script>
+</body>
+</html>`;
+}
+
+// ── Checkpoint Complete Page HTML Renderer (1-Click Install & Token Output) ──
+function renderCheckpointCompleteHtml(options: { user: any; token: string; discordId: string }): string {
+  const { user, token, discordId } = options;
+  const manifestUrl = `https://addon.palv.org/manifest.json?token=[REDACTED]
+  const bitchordDeepLink = `bitchord://addon.palv.org/manifest.json?token=[REDACTED]
+  const avatarUrl = user?.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+  const username = user?.username || `User (${discordId.slice(0, 6)}...)`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="monetag" content="eeeaf497fdc08e38a24b8dc7b4d7a2df">
+    <title>Session Activated &bull; BitChord Addon Gateway</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="preconnect" href="REDACTED">
+    <link rel="preconnect" href="REDACTED" crossorigin>
+    <link href="REDACTED" rel="stylesheet">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KSCFM8SF"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <script src="//libtl.com/sdk.js" data-zone="12212839" data-sdk="show_12212839"></script>
+    <script src="https://n6wxm.com/vignette.min.js" data-zone="12213800" data-cfasync="false" async></script>
+</head>
+<body class="dark-theme">
+    <div class="shell">
+        <header class="navbar" role="banner">
+            <div class="nav-brand">
+                <a href="/" class="brand-link" aria-label="Addon Home">
+                    <span class="brand-dot"></span>
+                    <span class="brand-text">BitChord<span class="brand-accent">Addon</span></span>
+                </a>
+            </div>
+            <div class="nav-right">
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/docs" class="nav-link">Docs</a>
+            </div>
+        </header>
+
+        <!-- Top Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Verification Success Card -->
+        <section class="glass-panel" style="padding: 2.25rem 2rem; margin: 2rem 0; text-align: center;">
+            <div style="display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(16,185,129,0.15); border: 2px solid #10b981; color: #10b981; font-size: 2rem; margin-bottom: 1.25rem;">
+                &#10003;
+            </div>
+            <div class="hero-tags" style="justify-content: center; margin-bottom: 1rem;">
+                <span class="pill pill-emerald">12-Hour Session Active</span>
+                <span class="pill pill-accent">Hi-Res Lossless</span>
+            </div>
+            <h1 style="font-size: 1.85rem; font-weight: 800; color: #fff; margin: 0 0 0.75rem 0;">
+                Verification Completed
+            </h1>
+            <p style="color: var(--muted); font-size: 1rem; max-width: 540px; margin: 0 auto 1.75rem;">
+                Your session is activated for the next 12 hours. Install or paste your personal Addon URL into BitChord to stream pure Lossless and Master Hi-Res audio.
+            </p>
+
+            <!-- Discord Identity Card -->
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem 1.25rem; max-width: 480px; margin: 0 auto 2rem; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <img src="${avatarUrl}" alt="${username}" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15);">
+                    <div style="text-align: left;">
+                        <div style="color: #fff; font-weight: 700; font-size: 0.95rem;">${username}</div>
+                        <div style="color: #94a3b8; font-size: 0.75rem; font-family: monospace;">ID: ${discordId}</div>
+                    </div>
+                </div>
+                <span class="pill pill-emerald" style="font-size: 11px;">Verified</span>
+            </div>
+
+            <!-- Install & Copy Actions -->
+            <div style="display: flex; flex-direction: column; gap: 0.85rem; max-width: 480px; margin: 0 auto 2rem;">
+                <a href="${bitchordDeepLink}" class="btn btn-emerald" style="width: 100%; padding: 0.95rem; font-size: 1rem; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                    <span>Open in BitChord Player</span>
+                </a>
+                <div style="position: relative;">
+                    <input type="text" id="manifestInput" readonly value="${manifestUrl}" style="width: 100%; box-sizing: border-box; padding: 0.85rem 5rem 0.85rem 1rem; background: #040711; border: 1px solid rgba(255,255,255,0.15); color: #38bdf8; border-radius: 8px; font-family: monospace; font-size: 0.85rem;" onclick="this.select();">
+                    <button id="copyBtn" onclick="copyManifestUrl()" style="position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; background: #38bdf8; color: #040711; border: none; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                        Copy
+                    </button>
+                </div>
+                <a href="/" style="color: #94a3b8; font-size: 0.85rem; text-decoration: none; margin-top: 0.5rem;">Return to Gateway Home</a>
+            </div>
+        </section>
+
+        <!-- Bottom Sponsored Ad Placement -->
+        <section class="ad-container" aria-label="Sponsored Content">
+            <span class="ad-badge">Sponsored Advertisement</span>
+            <div class="ad-desktop">
+                <div style="width: 728px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461531' src='//ad.a-ads.com/2461531/?size=728x90' style='border:0; padding:0; width:728px; height:90px; overflow:hidden; display:block; margin:auto'></iframe>
+                </div>
+            </div>
+            <div class="ad-mobile">
+                <div style="width: 300px; margin: auto; z-index: 99998; height: auto">
+                    <iframe data-aa='2461530' src='//ad.a-ads.com/2461530/?size=300x250' style='border:0; padding:0; width:300px; height:250px; overflow:hidden; display:block; margin:auto'></iframe>
+                    <div style="width: 300px; margin:auto; position: relative; text-align: center;">
+                        <a target="_blank" style="display:inline-block; font-size: 11px; color: #94a3b8; padding: 2px 8px; text-decoration: none;" href="https://aads.com/campaigns/new/?source_id=2461530&source_type=ad_unit&partner=2461530">Advertise here</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p>BitChord Addon Gateway &bull; 100% FLAC Streaming &bull; Native HTTP Addon Protocol</p>
+        </footer>
+    </div>
+
+    <script>
+        function copyManifestUrl() {
+            var input = document.getElementById('manifestInput');
+            var btn = document.getElementById('copyBtn');
+            if (!input || !btn) return;
+            input.select();
+            input.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(input.value).then(function() {
+                var prevText = btn.textContent;
+                btn.textContent = 'Copied!';
+                btn.style.background = '#10b981';
+                btn.style.color = '#fff';
+                setTimeout(function() {
+                    btn.textContent = prevText;
+                    btn.style.background = '#38bdf8';
+                    btn.style.color = '#040711';
+                }, 2000);
+            }).catch(function() {
+                document.execCommand('copy');
+            });
+        }
+    </script>
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGYXKCr8QDZfv6oBL6wtbiJM2YZnSPegUhyQ36UtvLE9cf8ClAzNeDxW"></script>
 </body>
 </html>`;
@@ -2212,18 +2548,59 @@ export default {
           await env.BITCHORD_KV.delete(`user:${targetId}`);
         }
         return Response.redirect('https://addon.palv.org/admin', 302);
+      } else if (action === 'toggle_registration') {
+        if (env.DB) {
+          try {
+            const row = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
+            const newVal = row?.value === '1' ? '0' : '1';
+            await env.DB.prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES ('registration_closed', ?1, unixepoch()) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = unixepoch()`).bind(newVal).run();
+          } catch {}
+        }
+        return Response.redirect('https://addon.palv.org/admin', 302);
+      } else if (action === 'invalidate_tokens') {
+        if (env.DB) {
+          try {
+            const nowSec = String(Math.floor(Date.now() / 1000));
+            await env.DB.prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES ('tokens_revoked_at', ?1, unixepoch()) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = unixepoch()`).bind(nowSec).run();
+          } catch {}
+        }
+        return Response.redirect('https://addon.palv.org/admin', 302);
+      } else if (action === 'purge_cache') {
+        if (env.DB) {
+          try {
+            await env.DB.prepare(`DELETE FROM trending_tracks`).run();
+          } catch {}
+        }
+        return Response.redirect('https://addon.palv.org/admin', 302);
       }
 
-      // Fetch users, bans, and audience analytics from D1 (or fallback KV)
+      // Fetch users, bans, audience analytics & trending from D1
       let usersList: any[] = [];
       const bansList: string[] = [];
       const ipBansList: string[] = [];
       const hourlyCounts = new Array(24).fill(0);
       const osStats: Record<string, number> = {};
+      let trendingList: any[] = [];
+      let registrationClosed = false;
+      let tokensRevokedAt = 0;
 
       if (env.DB) {
         try {
-          const userRows = await env.DB.prepare(`SELECT * FROM users ORDER BY last_active DESC LIMIT 100`).all();
+          const regRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
+          registrationClosed = regRow?.value === '1';
+
+          const tokRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
+          if (tokRow?.value) tokensRevokedAt = parseInt(tokRow.value, 10) || 0;
+
+          const userRows = await env.DB.prepare(`
+            SELECT u.*,
+              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
+              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'stream' ORDER BY timestamp DESC LIMIT 1) as last_stream
+            FROM users u
+            ORDER BY u.last_active DESC
+            LIMIT 100
+          `).all();
+
           if (userRows.results && userRows.results.length > 0) {
             usersList = userRows.results.map((r: any) => ({
               id: r.id,
@@ -2235,7 +2612,9 @@ export default {
               os: r.os,
               client: r.client_type,
               requests: r.requests || 1,
-              latency_ms: 0
+              latency_ms: 0,
+              last_search: r.last_search || '',
+              last_stream: r.last_stream || ''
             }));
           }
 
@@ -2267,6 +2646,24 @@ export default {
               if (o.os) osStats[o.os] = o.cnt;
             }
           }
+
+          const trendingRows = await env.DB.prepare(`
+            SELECT query_or_track as trackId, COUNT(*) as playCount, MAX(timestamp) as lastPlayed, GROUP_CONCAT(DISTINCT user_id) as rawUsers
+            FROM user_activity
+            WHERE action = 'stream' AND query_or_track != ''
+            GROUP BY query_or_track
+            ORDER BY playCount DESC
+            LIMIT 10
+          `).all();
+
+          if (trendingRows.results) {
+            trendingList = trendingRows.results.map((r: any) => ({
+              trackId: r.trackId,
+              playCount: r.playCount,
+              lastPlayed: r.lastPlayed,
+              users: r.rawUsers ? r.rawUsers.split(',') : []
+            }));
+          }
         } catch (e) {
           console.error('Error fetching admin data from D1:', e);
         }
@@ -2296,13 +2693,45 @@ export default {
         } catch {}
       }
 
-      return new Response(renderAdminHtml(usersList, bansList, ipBansList, '', true, { hourlyCounts, osStats }), {
+      return new Response(renderAdminHtml(usersList, bansList, ipBansList, '', true, { hourlyCounts, osStats, trendingList, registrationClosed, tokensRevokedAt }), {
         headers: { 'Content-Type': 'text/html; charset=utf-8' }
       });
     }
 
     // Discord OAuth login redirect
     if (path === 'login' || url.searchParams.get('action') === 'discord_login') {
+      if (env.DB) {
+        try {
+          const reg = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
+          if (reg?.value === '1') {
+            return new Response(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Paused &bull; BitChord Addon</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
+        .box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
+        h1 { color: #f59e0b; font-size: 1.35rem; margin-bottom: 0.75rem; }
+        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
+        a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>Registration Temporarily Paused</h1>
+        <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
+        <a href="/">&larr; Return to Home</a>
+    </div>
+</body>
+</html>`, {
+              status: 403,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' }
+            });
+          }
+        } catch {}
+      }
       const authUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(DISCORD_REDIRECT_URI)}&scope=identify`;
       return Response.redirect(authUrl, 302);
     }
@@ -2408,6 +2837,28 @@ export default {
                 avatar: userData.avatar ? `https://cdn.discordapp.com/avatars/${userData.id}/${userData.avatar}.png` : 'https://cdn.discordapp.com/embed/avatars/0.png'
               };
 
+              // Persist authentic Discord username and avatar into D1
+              if (env.DB) {
+                try {
+                  const now = Math.floor(Date.now() / 1000);
+                  const { os, client } = parseClientInfo(request.headers.get('user-agent') || '');
+                  await env.DB.prepare(`
+                    INSERT INTO users (id, username, avatar, created_at, last_active, last_ip, country, os, client_type, requests)
+                    VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, 1)
+                    ON CONFLICT(id) DO UPDATE SET
+                      username = ?2,
+                      avatar = ?3,
+                      last_active = ?4,
+                      last_ip = ?5,
+                      country = ?6,
+                      os = CASE WHEN ?7 != 'Unknown' THEN ?7 ELSE users.os END,
+                      client_type = CASE WHEN ?8 != 'Browser' AND ?8 != 'Unknown' THEN ?8 ELSE users.client_type END
+                  `).bind(userData.id, userData.username, userObj.avatar, now, clientIp, country, os, client).run();
+                } catch (e) {
+                  console.error('Failed to save user in D1:', e);
+                }
+              }
+
               const cpToken = await generateCheckpointToken(userData.id, secret);
               if (env.BITCHORD_KV) {
                 await env.BITCHORD_KV.put(`user:${userData.id}`, JSON.stringify({
@@ -2420,9 +2871,12 @@ export default {
                 }));
               }
 
+              const returnUrl = `https://addon.palv.org/checkpoint/complete?ticket=${encodeURIComponent(cpToken)}`;
+              const safelinkUrl = `https://www.mrtech.cc/?go=${btoa(returnUrl)}`;
+
               const cookieVal = encodeURIComponent(JSON.stringify(userObj));
               const headers = new Headers();
-              headers.set('Location', '/checkpoint?step=1');
+              headers.set('Location', safelinkUrl);
               headers.append('Set-Cookie', `palv_discord=${cookieVal}; Path=/; Max-Age=3600; Secure; SameSite=Lax`);
               headers.append('Set-Cookie', `palv_cp=${cpToken}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`);
               return new Response(null, {
@@ -2450,30 +2904,54 @@ export default {
       });
     }
 
-    // ── Checkpoint Routes (/checkpoint & /checkpoint/verify) ─────────────────
+    // ── Checkpoint Routes (/checkpoint, /checkpoint/complete & /checkpoint/verify) ──
     if (path === 'checkpoint') {
       const cookies = parseCookies(request.headers.get('cookie'));
       const cpToken = cookies.palv_cp || url.searchParams.get('cp') || '';
       const cpUserId = await verifyCheckpointToken(cpToken, secret);
 
       if (!cpUserId) {
-        return Response.redirect('/login', 302);
+        return Response.redirect('https://addon.palv.org/login', 302);
       }
+
+      const returnUrl = `https://addon.palv.org/checkpoint/complete?ticket=${encodeURIComponent(cpToken)}`;
+      return Response.redirect(`https://www.mrtech.cc/?go=${btoa(returnUrl)}`, 302);
+    }
+
+    if (path === 'checkpoint/complete') {
+      const cookies = parseCookies(request.headers.get('cookie'));
+      const ticket = url.searchParams.get('ticket') || cookies.palv_cp || '';
+      const cpUserId = await verifyCheckpointToken(ticket, secret);
+
+      if (!cpUserId) {
+        return Response.redirect('https://addon.palv.org/login', 302);
+      }
+
+      // Generate final 12-hour HMAC token (v4)
+      const userToken = await generateDiscordToken(cpUserId, secret);
+
+      const userAgent = request.headers.get('user-agent') || '';
+      const referrer = request.headers.get('referer') || '';
+      await trackUserActivity(env, cpUserId, clientIp, country, 'manifest', 'checkpoint_passed', userAgent, referrer, 'discord');
 
       let userObj: any = null;
       if (cookies.palv_discord) {
         try { userObj = JSON.parse(decodeURIComponent(cookies.palv_discord)); } catch {}
       }
 
-      const step = url.searchParams.get('step') || '1';
-      const sitekey = env.TURNSTILE_SITEKEY || '';
-
-      return new Response(renderCheckpointHtml({ user: userObj, step, sitekey }), {
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-cache, no-store, must-revalidate'
-        }
+      const completeHtml = renderCheckpointCompleteHtml({
+        user: userObj,
+        token: userToken,
+        discordId: cpUserId
       });
+
+      const headers = new Headers();
+      headers.set('Content-Type', 'text/html; charset=utf-8');
+      headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
+      headers.append('Set-Cookie', 'palv_cp=; Path=/; Max-Age=0;');
+
+      return new Response(completeHtml, { headers });
     }
 
     if (path === 'checkpoint/verify') {
@@ -2675,6 +3153,7 @@ export default {
       if (isStreamRoute) {
         const trackId = pathParts[1] === 'stream' ? (pathParts[2] || '') : (pathParts[1] || '');
         const platform = trackId.split(':')[0] || '';
+        const quality = url.searchParams.get('quality') || 'hires';
         if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'stream', trackId, userAgent, referrer, platform);
 
         try {
@@ -2683,7 +3162,7 @@ export default {
           const cached = await cache.match(cacheKey);
           if (cached) return cached;
 
-          const resolved = await resolveStream(trackId, env, ctx);
+          const resolved = await resolveStream(trackId, env, ctx, quality);
           if (resolved) {
             const resp = new Response(JSON.stringify(resolved, null, 2), {
               headers: {
@@ -2696,7 +3175,7 @@ export default {
             return resp;
           }
         } catch {
-          const resolved = await resolveStream(trackId, env, ctx);
+          const resolved = await resolveStream(trackId, env, ctx, quality);
           if (resolved) {
             return new Response(JSON.stringify(resolved, null, 2), {
               headers: {
