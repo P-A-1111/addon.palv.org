@@ -47,7 +47,17 @@
     "thinner_netlabel",
     "bumpfoot",
     "disquiet_junto",
-    "bandcamp_free"
+    "bandcamp_free",
+    "sittingonclouds",
+    "galbadia_hotel",
+    "ocremix",
+    "hcs64",
+    "vgmrips",
+    "snesmusic",
+    "project2612",
+    "hvsc",
+    "modarchive",
+    "amiga_music_preservation"
   ],
   "providers": {
     "netease": {
@@ -668,6 +678,138 @@
       "id": "bandcamp_free",
       "name": "Bandcamp Free Studio Releases",
       "priority": 45,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "sittingonclouds": {
+      "id": "sittingonclouds",
+      "name": "Sitting on Clouds OST Vault",
+      "priority": 46,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "galbadia_hotel": {
+      "id": "galbadia_hotel",
+      "name": "Galbadia Hotel RPG Vault",
+      "priority": 47,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "ocremix": {
+      "id": "ocremix",
+      "name": "OverClocked ReMix Masters",
+      "priority": 48,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "hcs64": {
+      "id": "hcs64",
+      "name": "JoshW Raw VGM Archive",
+      "priority": 49,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "vgmrips": {
+      "id": "vgmrips",
+      "name": "VGMRips Arcade Direct Line-Out",
+      "priority": 50,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "snesmusic": {
+      "id": "snesmusic",
+      "name": "Super Nintendo SPC700 Vault",
+      "priority": 51,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "project2612": {
+      "id": "project2612",
+      "name": "Sega Genesis YM2612 Synthesis",
+      "priority": 52,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "hvsc": {
+      "id": "hvsc",
+      "name": "High Voltage SID Collection",
+      "priority": 53,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "modarchive": {
+      "id": "modarchive",
+      "name": "The Mod Archive Tracker Vault",
+      "priority": 54,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "amiga_music_preservation": {
+      "id": "amiga_music_preservation",
+      "name": "Amiga Paula Soundchip Masters",
+      "priority": 55,
       "qualities": [
         "LOSSLESS",
         "HIGH"
