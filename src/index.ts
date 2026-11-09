@@ -1704,7 +1704,7 @@ function renderAdminHtml(
                 </tr>
             </thead>
             <tbody>
-                ${trendingRows.length > 0 ? trendingRows.join('') : '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#94a3b8;">No stream activity recorded yet.</td></tr>'}
+                ${trendingRows || '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#94a3b8;">No stream activity recorded yet.</td></tr>'}
             </tbody>
         </table>
     </div>
@@ -2575,127 +2575,135 @@ export default {
       }
 
       // Fetch users, bans, audience analytics & trending from D1
-      let usersList: any[] = [];
-      const bansList: string[] = [];
-      const ipBansList: string[] = [];
-      const hourlyCounts = new Array(24).fill(0);
-      const osStats: Record<string, number> = {};
-      let trendingList: any[] = [];
-      let registrationClosed = false;
-      let tokensRevokedAt = 0;
+      try {
+        let usersList: any[] = [];
+        const bansList: string[] = [];
+        const ipBansList: string[] = [];
+        const hourlyCounts = new Array(24).fill(0);
+        const osStats: Record<string, number> = {};
+        let trendingList: any[] = [];
+        let registrationClosed = false;
+        let tokensRevokedAt = 0;
 
-      if (env.DB) {
-        try {
-          const regRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
-          registrationClosed = regRow?.value === '1';
+        if (env.DB) {
+          try {
+            const regRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'registration_closed'`).first() as any;
+            registrationClosed = regRow?.value === '1';
 
-          const tokRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
-          if (tokRow?.value) tokensRevokedAt = parseInt(tokRow.value, 10) || 0;
+            const tokRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
+            if (tokRow?.value) tokensRevokedAt = parseInt(tokRow.value, 10) || 0;
 
-          const userRows = await env.DB.prepare(`
-            SELECT u.*,
-              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
-              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'stream' ORDER BY timestamp DESC LIMIT 1) as last_stream
-            FROM users u
-            ORDER BY u.last_active DESC
-            LIMIT 100
-          `).all();
+            const userRows = await env.DB.prepare(`
+              SELECT u.*,
+                (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
+                (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'stream' ORDER BY timestamp DESC LIMIT 1) as last_stream
+              FROM users u
+              ORDER BY u.last_active DESC
+              LIMIT 100
+            `).all();
 
-          if (userRows.results && userRows.results.length > 0) {
-            usersList = userRows.results.map((r: any) => ({
-              id: r.id,
-              username: r.username,
-              avatar: r.avatar,
-              last_active: r.last_active,
-              last_ip: r.last_ip,
-              country: r.country,
-              os: r.os,
-              client: r.client_type,
-              requests: r.requests || 1,
-              latency_ms: 0,
-              last_search: r.last_search || '',
-              last_stream: r.last_stream || ''
-            }));
-          }
-
-          const banRows = await env.DB.prepare(`SELECT type, target FROM bans`).all();
-          if (banRows.results) {
-            for (const b of banRows.results as any[]) {
-              if (b.type === 'id') bansList.push(b.target);
-              if (b.type === 'ip') ipBansList.push(b.target);
+            if (userRows.results && userRows.results.length > 0) {
+              usersList = userRows.results.map((r: any) => ({
+                id: r.id,
+                username: r.username,
+                avatar: r.avatar,
+                last_active: r.last_active,
+                last_ip: r.last_ip,
+                country: r.country,
+                os: r.os,
+                client: r.client_type,
+                requests: r.requests || 1,
+                latency_ms: 0,
+                last_search: r.last_search || '',
+                last_stream: r.last_stream || ''
+              }));
             }
-          }
 
-          const hourlyRows = await env.DB.prepare(`
-            SELECT CAST(strftime('%H', timestamp, 'unixepoch') AS INTEGER) as hr, COUNT(*) as cnt
-            FROM user_activity
-            WHERE timestamp >= (unixepoch() - 86400)
-            GROUP BY hr
-          `).all();
-          if (hourlyRows.results) {
-            for (const h of hourlyRows.results as any[]) {
-              if (typeof h.hr === 'number' && h.hr >= 0 && h.hr < 24) {
-                hourlyCounts[h.hr] = h.cnt;
+            const banRows = await env.DB.prepare(`SELECT type, target FROM bans`).all();
+            if (banRows.results) {
+              for (const b of banRows.results as any[]) {
+                if (b.type === 'id') bansList.push(b.target);
+                if (b.type === 'ip') ipBansList.push(b.target);
               }
             }
-          }
 
-          const osRows = await env.DB.prepare(`SELECT os, COUNT(*) as cnt FROM users GROUP BY os`).all();
-          if (osRows.results) {
-            for (const o of osRows.results as any[]) {
-              if (o.os) osStats[o.os] = o.cnt;
+            const hourlyRows = await env.DB.prepare(`
+              SELECT CAST(strftime('%H', timestamp, 'unixepoch') AS INTEGER) as hr, COUNT(*) as cnt
+              FROM user_activity
+              WHERE timestamp >= (unixepoch() - 86400)
+              GROUP BY hr
+            `).all();
+            if (hourlyRows.results) {
+              for (const h of hourlyRows.results as any[]) {
+                if (typeof h.hr === 'number' && h.hr >= 0 && h.hr < 24) {
+                  hourlyCounts[h.hr] = h.cnt;
+                }
+              }
             }
-          }
 
-          const trendingRows = await env.DB.prepare(`
-            SELECT query_or_track as trackId, COUNT(*) as playCount, MAX(timestamp) as lastPlayed, GROUP_CONCAT(DISTINCT user_id) as rawUsers
-            FROM user_activity
-            WHERE action = 'stream' AND query_or_track != ''
-            GROUP BY query_or_track
-            ORDER BY playCount DESC
-            LIMIT 10
-          `).all();
+            const osRows = await env.DB.prepare(`SELECT os, COUNT(*) as cnt FROM users GROUP BY os`).all();
+            if (osRows.results) {
+              for (const o of osRows.results as any[]) {
+                if (o.os) osStats[o.os] = o.cnt;
+              }
+            }
 
-          if (trendingRows.results) {
-            trendingList = trendingRows.results.map((r: any) => ({
-              trackId: r.trackId,
-              playCount: r.playCount,
-              lastPlayed: r.lastPlayed,
-              users: r.rawUsers ? r.rawUsers.split(',') : []
-            }));
+            const trendingRows = await env.DB.prepare(`
+              SELECT query_or_track as trackId, COUNT(*) as playCount, MAX(timestamp) as lastPlayed, GROUP_CONCAT(DISTINCT user_id) as rawUsers
+              FROM user_activity
+              WHERE action = 'stream' AND query_or_track != ''
+              GROUP BY query_or_track
+              ORDER BY playCount DESC
+              LIMIT 10
+            `).all();
+
+            if (trendingRows.results) {
+              trendingList = trendingRows.results.map((r: any) => ({
+                trackId: r.trackId,
+                playCount: r.playCount,
+                lastPlayed: r.lastPlayed,
+                users: r.rawUsers ? r.rawUsers.split(',') : []
+              }));
+            }
+          } catch (e: any) {
+            console.error('Error fetching admin data from D1:', e);
           }
-        } catch (e) {
-          console.error('Error fetching admin data from D1:', e);
         }
-      }
 
-      // KV fallback if D1 has no users or failed
-      if (usersList.length === 0 && env.BITCHORD_KV) {
-        try {
-          const list = await env.BITCHORD_KV.list({ prefix: 'user:' });
-          for (const key of list.keys) {
-            const val = await env.BITCHORD_KV.get(key.name);
-            if (val) {
-              try { usersList.push(JSON.parse(val)); } catch {}
+        // KV fallback if D1 has no users or failed
+        if (usersList.length === 0 && env.BITCHORD_KV) {
+          try {
+            const list = await env.BITCHORD_KV.list({ prefix: 'user:' });
+            for (const key of list.keys) {
+              const val = await env.BITCHORD_KV.get(key.name);
+              if (val) {
+                try { usersList.push(JSON.parse(val)); } catch {}
+              }
             }
-          }
-          usersList.sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
+            usersList.sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
 
-          const banList = await env.BITCHORD_KV.list({ prefix: 'ban:' });
-          for (const key of banList.keys) {
-            bansList.push(key.name.slice(4));
-          }
+            const banList = await env.BITCHORD_KV.list({ prefix: 'ban:' });
+            for (const key of banList.keys) {
+              bansList.push(key.name.slice(4));
+            }
 
-          const ipBanList = await env.BITCHORD_KV.list({ prefix: 'ban_ip:' });
-          for (const key of ipBanList.keys) {
-            ipBansList.push(key.name.slice(7));
-          }
-        } catch {}
+            const ipBanList = await env.BITCHORD_KV.list({ prefix: 'ban_ip:' });
+            for (const key of ipBanList.keys) {
+              ipBansList.push(key.name.slice(7));
+            }
+          } catch {}
+        }
+
+        const html = renderAdminHtml(usersList, bansList, ipBansList, '', true, { hourlyCounts, osStats, trendingList, registrationClosed, tokensRevokedAt });
+        return new Response(html, {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+      } catch (err: any) {
+        return new Response(`Admin Render Error: ${err?.stack || err?.message || err}`, {
+          status: 500,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
       }
-
-      return new Response(renderAdminHtml(usersList, bansList, ipBansList, '', true, { hourlyCounts, osStats, trendingList, registrationClosed, tokensRevokedAt }), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8' }
-      });
     }
 
     // Discord OAuth login redirect
