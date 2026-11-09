@@ -1,4 +1,4 @@
-import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, ADS_TXT, MODULES } from './assets';
+import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, ADS_TXT, MODULES } from './assets';
 
 export interface Env {
   DB?: D1Database;
@@ -1753,19 +1753,11 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                     </div>
                 </div>
 
-                <div class="addon-box reward-locked" id="tokenLockBox">
+                <div class="addon-box" id="tokenLockBox">
                     <label style="font-size:0.75rem; text-transform:uppercase; color:#38bdf8; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
-                    <div class="url-display blur-content" id="tokenUrl" data-url="${tokenUrl}">🔒 [Locked - Support gateway below to unlock link]</div>
-                    
-                    <button class="unlock-btn btn-reward" id="unlockBtn" onclick="unlockAddonUrl()" aria-label="Unlock your personal BitChord Addon URL">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                            <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-                        </svg>
-                        <span>Support Gateway to Unlock Link</span>
-                    </button>
+                    <div class="url-display" id="tokenUrl" data-url="${tokenUrl}">${tokenUrl}</div>
 
-                    <div class="btn-row">
+                    <div class="btn-row" style="margin-top:0.75rem;">
                         <button class="copy-btn btn-primary" id="copyBtn" onclick="copyTokenUrl()" aria-label="Copy personal addon streaming URL to clipboard">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -1773,7 +1765,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                             </svg>
                             <span id="copyText">Copy Addon Link</span>
                         </button>
-                        <a href="#" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
+                        <a href="${installScheme}" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -1785,7 +1777,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
 
                     <div class="repo-box" style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
                         <label style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; display:block; margin-bottom:0.4rem;">BitChord Modules Repository (Local Modules)</label>
-                        <div class="url-display blur-content" id="repoUrl" data-url="${repoUrl}" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">🔒 [Locked - Watch sponsor ad]</div>
+                        <div class="url-display" id="repoUrl" data-url="${repoUrl}" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">${repoUrl}</div>
                         <button class="btn-secondary" id="copyRepoBtn" onclick="copyRepoUrl()" aria-label="Copy module catalog repository URL to clipboard" style="margin-top:0.5rem;">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -2656,11 +2648,6 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
             </div>
         </section>
 
-        <!-- Anti-Adblock Notice -->
-        <div id="adblockNotice" style="display:none; background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; color:#fca5a5; padding:1rem; border-radius:8px; margin-bottom:1.5rem; text-align:center; font-size:0.9rem;">
-            <strong>Ad blocker detected:</strong> To keep this gateway free and operating 192 kHz Hi-Res streams without subscription fees, please pause AdBlock on this page and reload to proceed.
-        </div>
-
         <section class="card" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03); margin-bottom: 2rem;">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem;">
                 <div style="display: flex; align-items: center; gap: 0.8rem">
@@ -2687,11 +2674,11 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                     </p>
 
                     <div style="background: rgba(255,255,255,0.08); border-radius: 999px; height: 10px; overflow: hidden; max-width: 420px; margin: 0 auto 1.25rem;">
-                        <div id="progressBar" style="background: var(--emerald, #10b981); width: 0%; height: 100%; transition: width 1s linear;"></div>
+                        <div id="progressBar" style="background: var(--emerald, #10b981); width: 0%; height: 100%; transition: width 0.3s linear;"></div>
                     </div>
 
                     <div style="margin-bottom: 2rem;">
-                        <span style="font-size: 2.5rem; font-weight: 800; color: #fff;" class="mono" id="secondsLeft">20</span>
+                        <span style="font-size: 2.5rem; font-weight: 800; color: #fff;" class="mono" id="secondsLeft">10</span>
                         <span style="font-size: 1.1rem; color: var(--muted); margin-left: 0.35rem;">seconds remaining</span>
                     </div>
 
@@ -2702,31 +2689,18 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 
                 <script>
                   (function() {
-                    var wait = 20;
-                    var total = wait;
+                    var total = 10;
+                    var startTime = Date.now();
                     var elSec = document.getElementById('secondsLeft');
                     var elBar = document.getElementById('progressBar');
                     var elBtn = document.getElementById('btnContinue');
 
-                    setTimeout(function() {
-                      var testAd = document.createElement('div');
-                      testAd.className = 'adsbox ad-placement pub_300x250';
-                      testAd.style.height = '1px';
-                      testAd.style.position = 'absolute';
-                      testAd.style.left = '-9999px';
-                      document.body.appendChild(testAd);
-                      if (testAd.offsetHeight === 0 || testAd.offsetParent === null) {
-                        var notice = document.getElementById('adblockNotice');
-                        if (notice) notice.style.display = 'block';
-                      }
-                      try { document.body.removeChild(testAd); } catch(e){}
-                    }, 1200);
-
                     var timer = setInterval(function() {
-                      wait--;
-                      if (elSec) elSec.textContent = wait;
-                      if (elBar) elBar.style.width = Math.round(((total - wait) / total) * 100) + '%';
-                      if (wait <= 0) {
+                      var elapsed = Math.floor((Date.now() - startTime) / 1000);
+                      var remaining = Math.max(0, total - elapsed);
+                      if (elSec) elSec.textContent = remaining;
+                      if (elBar) elBar.style.width = Math.min(100, Math.round(((total - remaining) / total) * 100)) + '%';
+                      if (remaining <= 0) {
                         clearInterval(timer);
                         if (elBtn) {
                           elBtn.disabled = false;
@@ -2735,10 +2709,11 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                           elBtn.textContent = 'Continue to Captcha Verification';
                         }
                       }
-                    }, 1000);
+                    }, 250);
 
                     window.handleContinue = function() {
-                      if (wait > 0) return;
+                      var elapsed = Math.floor((Date.now() - startTime) / 1000);
+                      if (elapsed < total) return;
                       window.location.href = '/checkpoint?step=2';
                     };
                   })();
@@ -3138,6 +3113,16 @@ export default {
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+      });
+    }
+    if (path === 'safelink' || path === 'safelink.html') {
+      return new Response(SAFELINK_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
+      });
+    }
+    if (path === 'js/safelink.js') {
+      return new Response(SAFELINK_JS, {
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600', ...corsHeaders }
       });
     }
 
