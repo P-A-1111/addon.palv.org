@@ -57,7 +57,15 @@
     "project2612",
     "hvsc",
     "modarchive",
-    "amiga_music_preservation"
+    "amiga_music_preservation",
+    "slskd",
+    "torrent_stream",
+    "qbittorrent",
+    "sabnzbd",
+    "amule_bridge",
+    "ipfs_audio",
+    "arweave_audio",
+    "audius_REDACTED"
   ],
   "providers": {
     "netease": {
@@ -810,6 +818,116 @@
       "id": "amiga_music_preservation",
       "name": "Amiga Paula Soundchip Masters",
       "priority": 55,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "slskd": {
+      "id": "slskd",
+      "name": "Soulseek Headless REST Gateway",
+      "priority": 56,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "torrent_stream": {
+      "id": "torrent_stream",
+      "name": "WebTorrent Sequential Audio Engine",
+      "priority": 57,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "qbittorrent": {
+      "id": "qbittorrent",
+      "name": "qBittorrent Sequential Audio Engine",
+      "priority": 58,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "sabnzbd": {
+      "id": "sabnzbd",
+      "name": "Usenet Music Stream Bridge",
+      "priority": 59,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "amule_bridge": {
+      "id": "amule_bridge",
+      "name": "aMule eDonkey KAD Network Bridge",
+      "priority": 60,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "ipfs_audio": {
+      "id": "ipfs_audio",
+      "name": "IPFS Decentralized Studio Audio",
+      "priority": 61,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "arweave_audio": {
+      "id": "arweave_audio",
+      "name": "Arweave Permaweb Decentralized Audio",
+      "priority": 62,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "audius_REDACTED": {
+      "id": "audius_REDACTED",
+      "name": "Audius Decentralized Network",
+      "priority": 63,
       "qualities": [
         "LOSSLESS",
         "HIGH"
