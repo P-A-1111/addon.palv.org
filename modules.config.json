@@ -37,7 +37,17 @@
     "pianosociety",
     "imslp_audio",
     "choral_public_domain",
-    "gardner_museum"
+    "gardner_museum",
+    "netlabels",
+    "vaporwave",
+    "blocsonic",
+    "kahvi",
+    "ektoplazm",
+    "ccmixter_flac",
+    "thinner_netlabel",
+    "bumpfoot",
+    "disquiet_junto",
+    "bandcamp_free"
   ],
   "providers": {
     "netease": {
@@ -525,6 +535,140 @@
       "priority": 35,
       "qualities": [
         "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "netlabels": {
+      "id": "netlabels",
+      "name": "Independent Netlabels Archive",
+      "priority": 36,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "vaporwave": {
+      "id": "vaporwave",
+      "name": "Vaporwave & Synthwave Archive",
+      "priority": 37,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "blocsonic": {
+      "id": "blocsonic",
+      "name": "BlocSonic CC Master Vault",
+      "priority": 38,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "kahvi": {
+      "id": "kahvi",
+      "name": "Kahvi Collective Ambient & IDM",
+      "priority": 39,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "ektoplazm": {
+      "id": "ektoplazm",
+      "name": "Ektoplazm Psytrance & Ambient",
+      "priority": 40,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "ccmixter_flac": {
+      "id": "ccmixter_flac",
+      "name": "ccMixter Studio Stems & Masters",
+      "priority": 41,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "thinner_netlabel": {
+      "id": "thinner_netlabel",
+      "name": "Thinner Dub Techno Vault",
+      "priority": 42,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "bumpfoot": {
+      "id": "bumpfoot",
+      "name": "Bump Foot Netlabel Japan",
+      "priority": 43,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "disquiet_junto": {
+      "id": "disquiet_junto",
+      "name": "Disquiet Junto Modular Studio",
+      "priority": 44,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "bandcamp_free": {
+      "id": "bandcamp_free",
+      "name": "Bandcamp Free Studio Releases",
+      "priority": 45,
+      "qualities": [
         "LOSSLESS",
         "HIGH"
       ],

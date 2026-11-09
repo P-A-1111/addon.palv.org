@@ -1370,7 +1370,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 16. Historical Preservation & Classical Masters (Bloco 7 & 8)
+  // 16. Historical Preservation, Classical & Netlabel Masters (Bloco 7, 8 & 9)
   if (!result && (
     trackId.startsWith('georgeblood_') ||
     trackId.startsWith('hifidelity_') ||
@@ -1386,7 +1386,17 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     trackId.startsWith('pianosociety_') ||
     trackId.startsWith('imslp_audio_') ||
     trackId.startsWith('choral_public_domain_') ||
-    trackId.startsWith('gardner_museum_')
+    trackId.startsWith('gardner_museum_') ||
+    trackId.startsWith('netlabels_') ||
+    trackId.startsWith('vaporwave_') ||
+    trackId.startsWith('blocsonic_') ||
+    trackId.startsWith('kahvi_') ||
+    trackId.startsWith('ektoplazm_') ||
+    trackId.startsWith('ccmixter_flac_') ||
+    trackId.startsWith('thinner_netlabel_') ||
+    trackId.startsWith('bumpfoot_') ||
+    trackId.startsWith('disquiet_junto_') ||
+    trackId.startsWith('bandcamp_free_')
   )) {
     try {
       const parts = trackId.split('_');
@@ -1397,7 +1407,9 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
         'british_library_', 'dresden_slub_', 'bavarian_state_audio_',
         'ucsb_cylinders_', 'musopen_masters_', 'opengoldberg_',
         'pianosociety_', 'imslp_audio_', 'choral_public_domain_',
-        'gardner_museum_', 'georgeblood_', 'hifidelity_'
+        'gardner_museum_', 'georgeblood_', 'hifidelity_',
+        'ccmixter_flac_', 'thinner_netlabel_', 'disquiet_junto_', 'bandcamp_free_',
+        'netlabels_', 'vaporwave_', 'blocsonic_', 'kahvi_', 'ektoplazm_', 'bumpfoot_'
       ];
       for (const p of prefixes) {
         if (trackId.startsWith(p)) {
