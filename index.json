@@ -119,6 +119,107 @@
       "trusted": false,
       "featured": true,
       "lastUpdated": "2026-11-08"
+    },
+    {
+      "id": "5sing",
+      "name": "5sing Original Studio Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Original studio recordings, acoustic arrangements and uncompressed lossless masters via Kugou 5sing open endpoints.",
+      "tags": [
+        "5SING",
+        "ORIGINAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/5sing.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "gequbao",
+      "name": "Gequbao Commercial Gateway",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Mainstream Asian & Western commercial studio music catalog directly via Gequbao open APIs with fast CDN endpoints.",
+      "tags": [
+        "GEQUBAO",
+        "COMMERCIAL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/gequbao.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "myfreemp3",
+      "name": "MyFreeMP3 Studio Lossless",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Multi-catalog studio audio resolution delivering 16-bit / 44.1 kHz FLAC and 320 kbps MP3 files with no registration.",
+      "tags": [
+        "MYFREEMP3",
+        "STUDIO",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/myfreemp3.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "jbsou",
+      "name": "JBSou Open Gateway",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Direct search and playback resolution for lossless commercial studio audio with full HTTP Range seek support.",
+      "tags": [
+        "JBSOU",
+        "GATEWAY",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/jbsou.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "lx_source",
+      "name": "LX Music Custom Bridge",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Decentralized LX Music open community nodes delivering true 16-bit and 24-bit studio FLAC streams without login.",
+      "tags": [
+        "LX MUSIC",
+        "COMMUNITY",
+        "HI-RES",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/lx_source.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }

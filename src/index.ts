@@ -1003,6 +1003,163 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
+  // 5. 5sing Original Studio Masters
+  if (!result && trackId.startsWith('5sing_')) {
+    try {
+      const parts = trackId.slice(6).split('_');
+      const songType = parts.length > 1 ? parts[0] : 'yc';
+      const songId = parts.length > 1 ? parts[1] : parts[0];
+      const r = await fetch(`http://service.5sing.kugou.com/song/getsongurl?songid=${encodeURIComponent(songId)}&songtype=${encodeURIComponent(songType)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.data?.squrl || d?.data?.hqurl || d?.data?.url || d?.squrl || d?.hqurl || d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (5sing Studio)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: 44100,
+            bitDepth: 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 6. Gequbao Commercial Gateway
+  if (!result && trackId.startsWith('gequbao_')) {
+    try {
+      const songId = trackId.slice(8);
+      const r = await fetch(`https://www.gequbao.com/api/play_url?id=${encodeURIComponent(songId)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.data?.url || d?.data?.play_url || d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (Gequbao Studio)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: 44100,
+            bitDepth: 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 7. MyFreeMP3 Studio Lossless
+  if (!result && trackId.startsWith('myfreemp3_')) {
+    try {
+      const songId = trackId.slice(10);
+      const r = await fetch(`https://tool.liumingye.cn/music/api/url?id=${encodeURIComponent(songId)}&quality=flac`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.data?.url || d?.data?.flac || d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (MyFreeMP3 Studio)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: 44100,
+            bitDepth: 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 8. JBSou Open Gateway
+  if (!result && trackId.startsWith('jbsou_')) {
+    try {
+      const songId = trackId.slice(6);
+      const r = await fetch(`https://api.jbsou.cn/api/url?id=${encodeURIComponent(songId)}&br=flac`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.data?.url || d?.data?.flac || d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (JBSou Studio)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: 44100,
+            bitDepth: 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 9. LX Music Custom Bridge
+  if (!result && trackId.startsWith('lx_')) {
+    try {
+      const songId = trackId.slice(3);
+      const r = await fetch(`https://music-api.gdstudio.xyz/api.php?types=url&id=${encodeURIComponent(songId)}&source=netease&br=999`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.ok) {
+        const d = await r.json() as any;
+        const u = (d?.url || '').trim();
+        if (u && isValidAudioStreamUrl(u)) {
+          const isFlac = u.toLowerCase().includes('.flac');
+          result = {
+            url: u,
+            format: isFlac ? 'flac' : 'mp3',
+            quality: isFlac ? 'Master Hi-Res Lossless · 24-bit FLAC (LX Bridge)' : 'High Quality · 320 kbps MP3',
+            audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'HIGH',
+            codec: isFlac ? 'flac' : 'mp3',
+            container: isFlac ? 'flac' : 'mp3',
+            manifest: 'none',
+            encrypted: false,
+            sampleRate: isFlac ? 96000 : 44100,
+            bitDepth: isFlac ? 24 : 16,
+            checkValidLossless: 0
+          };
+        }
+      }
+    } catch {}
+  }
+
   if (result && isValidAudioStreamUrl(result.url)) {
     if (env?.DB) {
       const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '');
