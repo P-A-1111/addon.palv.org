@@ -1045,3 +1045,18 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+/* Universal Emoji normalization */
+.sl-emoji, img.emoji, svg.emoji, span.emoji, .wp-smiley {
+  display: inline-block !important;
+  width: 1.25em !important;
+  height: 1.25em !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  font-size: 1.15em !important;
+  line-height: 1 !important;
+  vertical-align: -0.15em !important;
+  margin: 0 3px !important;
+  box-shadow: none !important;
+  border: none !important;
+}
