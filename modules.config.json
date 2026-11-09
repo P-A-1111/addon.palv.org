@@ -2,15 +2,51 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "version": "2.0.0",
   "updatedAt": "2026-11-08",
-  "activeModules": ["netease", "joox", "classical", "archive", "5sing", "gequbao", "myfreemp3", "jbsou", "lx_source", "pandacd", "deemix_bridge", "hifi_tidal_node", "qobuz_gateway", "streetvoice", "bilibili_audio", "douban_artist", "taihe_music", "missevan_audio", "tlmc", "hikarinoakari"],
+  "activeModules": [
+    "netease",
+    "joox",
+    "classical",
+    "archive",
+    "5sing",
+    "gequbao",
+    "myfreemp3",
+    "jbsou",
+    "lx_source",
+    "pandacd",
+    "deemix_bridge",
+    "hifi_tidal_node",
+    "qobuz_gateway",
+    "streetvoice",
+    "bilibili_audio",
+    "douban_artist",
+    "taihe_music",
+    "missevan_audio",
+    "tlmc",
+    "hikarinoakari",
+    "georgeblood",
+    "hifidelity",
+    "george_blood_lp",
+    "national_jukebox",
+    "gallica_bnf",
+    "british_library",
+    "dresden_slub",
+    "bavarian_state_audio",
+    "ucsb_cylinders"
+  ],
   "providers": {
     "netease": {
       "id": "netease",
       "name": "NetEase Cloud Music (Master Hi-Res & Dolby Atmos)",
       "priority": 1,
       "maxBitrate": 999000,
-      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS"],
-      "audioModes": ["DOLBY_ATMOS", "STEREO"],
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS"
+      ],
+      "audioModes": [
+        "DOLBY_ATMOS",
+        "STEREO"
+      ],
       "mirrors": [
         {
           "name": "gdstudio",
@@ -37,8 +73,12 @@
       "name": "JOOX Master FLAC (Commercial Lossless)",
       "priority": 2,
       "maxBitrate": 320000,
-      "qualities": ["LOSSLESS"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "mirrors": [
         {
           "name": "gdstudio_joox",
@@ -52,144 +92,358 @@
       "id": "classical",
       "name": "Classical Studio Masters",
       "priority": 3,
-      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 5000
     },
     "archive": {
       "id": "archive",
       "name": "Internet Archive Studio FLAC",
       "priority": 4,
-      "qualities": ["LOSSLESS"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "5sing": {
       "id": "5sing",
       "name": "5sing Original Studio Masters",
       "priority": 5,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "gequbao": {
       "id": "gequbao",
       "name": "Gequbao Commercial Gateway",
       "priority": 6,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "myfreemp3": {
       "id": "myfreemp3",
       "name": "MyFreeMP3 Studio Lossless",
       "priority": 7,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "jbsou": {
       "id": "jbsou",
       "name": "JBSou Open Gateway",
       "priority": 8,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "lx_source": {
       "id": "lx_source",
       "name": "LX Music Custom Bridge",
       "priority": 9,
-      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "pandacd": {
       "id": "pandacd",
       "name": "Panda CD-DA Pure Studio Archive",
       "priority": 10,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "deemix_bridge": {
       "id": "deemix_bridge",
       "name": "Deezer Headless Gateway",
       "priority": 11,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "hifi_tidal_node": {
       "id": "hifi_tidal_node",
       "name": "Tidal Studio Nodes",
       "priority": 12,
-      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "qobuz_gateway": {
       "id": "qobuz_gateway",
       "name": "Qobuz Studio Masters",
       "priority": 13,
-      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "streetvoice": {
       "id": "streetvoice",
       "name": "StreetVoice Studio (TW & HK)",
       "priority": 14,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "bilibili_audio": {
       "id": "bilibili_audio",
       "name": "Bilibili Music Library Studio",
       "priority": 15,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "douban_artist": {
       "id": "douban_artist",
       "name": "Douban Indie Music Studio",
       "priority": 16,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "taihe_music": {
       "id": "taihe_music",
       "name": "Taihe / Qianqian Open Mirror",
       "priority": 17,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "missevan_audio": {
       "id": "missevan_audio",
       "name": "MissEvan Studio OST",
       "priority": 18,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "tlmc": {
       "id": "tlmc",
       "name": "Touhou Lossless Music Collection",
       "priority": 19,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     },
     "hikarinoakari": {
       "id": "hikarinoakari",
       "name": "Hikari J-Music CD Vault",
       "priority": 20,
-      "qualities": ["LOSSLESS", "HIGH"],
-      "audioModes": ["STEREO"],
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "georgeblood": {
+      "id": "georgeblood",
+      "name": "The Great 78 Project",
+      "priority": 21,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "hifidelity": {
+      "id": "hifidelity",
+      "name": "Audiophile Reel-to-Reel & Vinyl Masters",
+      "priority": 22,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "george_blood_lp": {
+      "id": "george_blood_lp",
+      "name": "Vinyl LP Preservation",
+      "priority": 23,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "national_jukebox": {
+      "id": "national_jukebox",
+      "name": "Library of Congress Studio Masters",
+      "priority": 24,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "gallica_bnf": {
+      "id": "gallica_bnf",
+      "name": "Bibliothèque nationale de France Sound Archive",
+      "priority": 25,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "british_library": {
+      "id": "british_library",
+      "name": "British Library Sound Archive",
+      "priority": 26,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "dresden_slub": {
+      "id": "dresden_slub",
+      "name": "SLUB Dresden Sound Archive",
+      "priority": 27,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "bavarian_state_audio": {
+      "id": "bavarian_state_audio",
+      "name": "Bavarian State Library Audio",
+      "priority": 28,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "ucsb_cylinders": {
+      "id": "ucsb_cylinders",
+      "name": "UCSB Cylinders Project",
+      "priority": 29,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
       "timeoutMs": 6000
     }
   },
