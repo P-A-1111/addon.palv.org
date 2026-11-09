@@ -17,11 +17,11 @@ manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
 assert manifest.get("id"), "manifest.json missing 'id'"
 assert manifest.get("name"), "manifest.json missing 'name'"
-assert manifest.get("version"), "manifest.json missing 'version'"
+assert manifest.get("version") == "2.5.0", f"manifest.json version must be 2.5.0, got {manifest.get('version')}"
 assert "resources" in manifest and isinstance(manifest["resources"], list), "manifest.json missing 'resources'"
 assert "search" in manifest["resources"], "manifest.json resources must declare 'search'"
 assert "stream" in manifest["resources"], "manifest.json resources must declare 'stream'"
-assert "category:music" not in manifest, "manifest.json must NOT declare 'category:music' so BitChord detects it as an HTTP Addon"
+assert "category:music" in manifest, "manifest.json must declare 'category:music' for BitChord module recognition"
 assert "settings" in manifest and isinstance(manifest["settings"], list), "manifest.json missing 'settings'"
 quality_setting = next((s for s in manifest["settings"] if s.get("key") == "quality"), None)
 assert quality_setting, "manifest.json missing 'quality' setting"

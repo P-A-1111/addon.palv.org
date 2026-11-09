@@ -24,7 +24,8 @@ contact_html = (ROOT / "public" / "contact.html").read_text(encoding="utf-8")
 status_html = (ROOT / "public" / "status.html").read_text(encoding="utf-8")
 safelink_html = (ROOT / "public" / "safelink.html").read_text(encoding="utf-8")
 safelink_js = (ROOT / "public" / "js" / "safelink.js").read_text(encoding="utf-8")
-ads_txt = (ROOT / "ads.txt").read_text(encoding="utf-8")
+ads_path = ROOT / "public" / "ads.txt" if (ROOT / "public" / "ads.txt").exists() else ROOT / "ads.txt"
+ads_txt = ads_path.read_text(encoding="utf-8") if ads_path.exists() else ""
 
 def minify_js(source: str) -> str:
     # 1. Remove multi-line comments /* ... */

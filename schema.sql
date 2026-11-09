@@ -56,3 +56,9 @@ CREATE TABLE IF NOT EXISTS trending_tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_trending_expires_at ON trending_tracks(expires_at);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
