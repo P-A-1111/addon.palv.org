@@ -31,7 +31,13 @@
     "british_library",
     "dresden_slub",
     "bavarian_state_audio",
-    "ucsb_cylinders"
+    "ucsb_cylinders",
+    "musopen_masters",
+    "opengoldberg",
+    "pianosociety",
+    "imslp_audio",
+    "choral_public_domain",
+    "gardner_museum"
   ],
   "providers": {
     "netease": {
@@ -438,6 +444,87 @@
       "name": "UCSB Cylinders Project",
       "priority": 29,
       "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "musopen_masters": {
+      "id": "musopen_masters",
+      "name": "Musopen Studio Archive",
+      "priority": 30,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "opengoldberg": {
+      "id": "opengoldberg",
+      "name": "Open Goldberg Variations Studio Project",
+      "priority": 31,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "pianosociety": {
+      "id": "pianosociety",
+      "name": "Piano Society Lossless Masters",
+      "priority": 32,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "imslp_audio": {
+      "id": "imslp_audio",
+      "name": "IMSLP Petrucci Music Library",
+      "priority": 33,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "choral_public_domain": {
+      "id": "choral_public_domain",
+      "name": "CPDL Vocal & Choral Masters",
+      "priority": 34,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "gardner_museum": {
+      "id": "gardner_museum",
+      "name": "Calderwood Hall Studio Sessions",
+      "priority": 35,
+      "qualities": [
+        "HI_RES_LOSSLESS",
         "LOSSLESS",
         "HIGH"
       ],
