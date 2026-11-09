@@ -751,6 +751,206 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "netlabels",
+      "name": "Independent Netlabels Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Over 60,000 studio releases of IDM, Ambient, and Techno in 16-bit FLAC.",
+      "tags": [
+        "NETLABELS",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/netlabels.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "vaporwave",
+      "name": "Vaporwave & Synthwave Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Future Funk, Chillwave, and Synthwave studio albums in authentic FLAC.",
+      "tags": [
+        "VAPORWAVE",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/vaporwave.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "blocsonic",
+      "name": "BlocSonic CC Master Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
+      "tags": [
+        "BLOCSONIC",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/blocsonic.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "kahvi",
+      "name": "Kahvi Collective Ambient & IDM",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
+      "tags": [
+        "KAHVI",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/kahvi.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ektoplazm",
+      "name": "Ektoplazm Psytrance & Ambient",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "16-bit and 24-bit native studio FLAC for 100% of psychedelic electronic releases.",
+      "tags": [
+        "EKTOPLAZM",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ektoplazm.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ccmixter_REDACTED",
+      "name": "ccMixter Studio Stems & Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
+      "tags": [
+        "CCMIXTER_FLAC",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ccmixter_REDACTED.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "thinner_netlabel",
+      "name": "Thinner Dub Techno Vault",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Minimal electronic and Dub Techno classics in studio FLAC quality.",
+      "tags": [
+        "THINNER_NETLABEL",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/thinner_netlabel.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "bumpfoot",
+      "name": "Bump Foot Netlabel Japan",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Japanese House, Techno, and Ambient studio releases in stereo FLAC.",
+      "tags": [
+        "BUMPFOOT",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/bumpfoot.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "disquiet_junto",
+      "name": "Disquiet Junto Modular Studio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit FLAC modular and analog synthesizer uncompressed studio compositions.",
+      "tags": [
+        "DISQUIET_JUNTO",
+        "NETLABEL",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/disquiet_junto.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "bandcamp_free",
+      "name": "Bandcamp Free Studio Releases",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Independent artist studio albums released for free distribution in FLAC.",
+      "tags": [
+        "BANDCAMP_FREE",
+        "NETLABEL",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/bandcamp_free.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
     }
   ]
 }
