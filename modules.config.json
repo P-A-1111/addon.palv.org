@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "version": "2.0.0",
   "updatedAt": "2026-11-08",
-  "activeModules": ["netease", "joox", "classical", "archive"],
+  "activeModules": ["netease", "joox", "classical", "archive", "5sing", "gequbao", "myfreemp3", "jbsou", "lx_source"],
   "providers": {
     "netease": {
       "id": "netease",
@@ -61,6 +61,46 @@
       "name": "Internet Archive Studio FLAC",
       "priority": 4,
       "qualities": ["LOSSLESS"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "5sing": {
+      "id": "5sing",
+      "name": "5sing Original Studio Masters",
+      "priority": 5,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "gequbao": {
+      "id": "gequbao",
+      "name": "Gequbao Commercial Gateway",
+      "priority": 6,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "myfreemp3": {
+      "id": "myfreemp3",
+      "name": "MyFreeMP3 Studio Lossless",
+      "priority": 7,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "jbsou": {
+      "id": "jbsou",
+      "name": "JBSou Open Gateway",
+      "priority": 8,
+      "qualities": ["LOSSLESS", "HIGH"],
+      "audioModes": ["STEREO"],
+      "timeoutMs": 6000
+    },
+    "lx_source": {
+      "id": "lx_source",
+      "name": "LX Music Custom Bridge",
+      "priority": 9,
+      "qualities": ["HI_RES_LOSSLESS", "LOSSLESS", "HIGH"],
       "audioModes": ["STEREO"],
       "timeoutMs": 6000
     }
