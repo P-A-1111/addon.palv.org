@@ -17,9 +17,18 @@
       "label": "Audio quality",
       "default": "hires",
       "options": [
-        { "value": "hires", "label": "Hi-Res (up to 24-bit / 192 kHz FLAC)" },
-        { "value": "lossless", "label": "CD Lossless (16-bit / 44.1 kHz FLAC)" },
-        { "value": "high", "label": "High (320 kbps)" }
+        {
+          "value": "hires",
+          "label": "Hi-Res (up to 24-bit / 192 kHz FLAC)"
+        },
+        {
+          "value": "lossless",
+          "label": "CD Lossless (16-bit / 44.1 kHz FLAC)"
+        },
+        {
+          "value": "high",
+          "label": "High (320 kbps)"
+        }
       ]
     }
   ],
@@ -439,6 +448,186 @@
         "NO LOGIN"
       ],
       "download": "modules/hikarinoakari.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "georgeblood",
+      "name": "The Great 78 Project",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
+      "tags": [
+        "GEORGEBLOOD",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/georgeblood.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "hifidelity",
+      "name": "Audiophile Reel-to-Reel & Vinyl Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
+      "tags": [
+        "HIFIDELITY",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/hifidelity.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "george_blood_lp",
+      "name": "Vinyl LP Preservation",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Classic pre-1970 vinyl LPs digitized in 24-bit uncompressed FLAC.",
+      "tags": [
+        "GEORGE_BLOOD_LP",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/george_blood_lp.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "national_jukebox",
+      "name": "Library of Congress Studio Masters",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
+      "tags": [
+        "NATIONAL_JUKEBOX",
+        "PRESERVATION",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/national_jukebox.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "gallica_bnf",
+      "name": "Bibliothèque nationale de France Sound Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "Hi-Res FLAC studio discs and operas from the National Library of France.",
+      "tags": [
+        "GALLICA_BNF",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/gallica_bnf.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "british_library",
+      "name": "British Library Sound Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Master studio recordings preserved by the UK Sound Archive in FLAC.",
+      "tags": [
+        "BRITISH_LIBRARY",
+        "PRESERVATION",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/british_library.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "dresden_slub",
+      "name": "SLUB Dresden Sound Archive",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 5,
+      "type": "MODULE",
+      "description": "24-bit studio FLAC and WAV audio from the Saxony State Library historical collection.",
+      "tags": [
+        "DRESDEN_SLUB",
+        "PRESERVATION",
+        "HI-RES",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/dresden_slub.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "bavarian_state_audio",
+      "name": "Bavarian State Library Audio",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Studio masters of baroque and renaissance music in pure FLAC.",
+      "tags": [
+        "BAVARIAN_STATE_AUDIO",
+        "PRESERVATION",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/bavarian_state_audio.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "ucsb_cylinders",
+      "name": "UCSB Cylinders Project",
+      "author": "community",
+      "version": "1.0.0",
+      "code": 4,
+      "type": "MODULE",
+      "description": "Bit-perfect acoustic cylinder masters from University of California Santa Barbara.",
+      "tags": [
+        "UCSB_CYLINDERS",
+        "PRESERVATION",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/ucsb_cylinders.js",
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
