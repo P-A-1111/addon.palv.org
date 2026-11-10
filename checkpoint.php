@@ -51,6 +51,8 @@ $discordId = verifyCheckpointToken($ticket, $secret);
 
 if (!$discordId) {
     http_response_code(403);
+    @setcookie('palv_cp', '', time() - 3600, '/', 'mrtech.cc');
+    @setcookie('palv_cp', '', time() - 3600, '/');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -134,7 +136,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($verified) {
     $userToken = generateDiscordToken($discordId, $secret);
     $manifestUrl = "https://addon.palv.org/" . $userToken . "/manifest.json";
-    $manifestQueryUrl = "https://addon.palv.org/manifest.json?token=" . $userToken;
     $bitchordDeepLink = "bitchord://addon.palv.org/" . $userToken . "/manifest.json";
     $webDashboardUrl = "https://addon.palv.org/?token=" . $userToken;
 
