@@ -149,7 +149,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
       if (uRow?.value) userRevokedAt = parseInt(uRow.value, 10) || 0;
     } catch {}
   }
-  if (userRevokedAt && issuedAt <= userRevokedAt) {
+  if (userRevokedAt && issuedAt <= (userRevokedAt - 5)) {
     return null; // User token invalidated manually
   }
 
@@ -167,7 +167,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
       if (revokedRow?.value) globalRevokedAt = parseInt(revokedRow.value, 10) || 0;
     } catch {}
   }
-  if (globalRevokedAt && issuedAt <= globalRevokedAt) {
+  if (globalRevokedAt && issuedAt <= (globalRevokedAt - 5)) {
     return null; // All tokens revoked by administrator
   }
 
@@ -2350,21 +2350,31 @@ function renderAdminHtml(
     const renewText = remainingSec > 0 ? `${rh}h ${rm}m left` : 'Expired';
     const renewColor = remainingSec > 7200 ? '#10b981' : (remainingSec > 0 ? '#f59e0b' : '#ef4444');
 
-    let avatarUrl = u.avatar;
-    if (!avatarUrl || !avatarUrl.startsWith('http')) {
-      const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
-      avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
+    const isAdminGenerated = (u.id && u.id.startsWith('admin_')) || u.avatar === '🔗' || u.client_type === 'gerado pelo administrador';
+
+    let avatarHtml = '';
+    if (isAdminGenerated) {
+      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #38bdf8; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
+    } else {
+      let avatarUrl = u.avatar;
+      if (!avatarUrl || !avatarUrl.startsWith('http')) {
+        const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
+        avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
+      }
+      avatarHtml = `<img src="${avatarUrl}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
     }
-    const displayUser = (u.username && u.username !== u.id) ? u.username : `@user_${(u.id || '').slice(0, 6)}`;
+
+    const displayUser = (u.username && u.username !== u.id) ? u.username : (isAdminGenerated ? 'Link Sem Auth' : `@user_${(u.id || '').slice(0, 6)}`);
+    const displayId = isAdminGenerated ? `<span style="color:#38bdf8; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
     const pingMs = u.latency_ms && u.latency_ms > 0 ? u.latency_ms : (14 + (Math.abs(parseInt((u.id || '0').slice(-3), 10) || 0) % 18));
 
     return `<tr>
       <td>
         <div style="display:flex; align-items:center; gap:8px;">
-          <img src="${avatarUrl}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">
+          ${avatarHtml}
           <div>
             <div style="font-weight:600; color:#fff; font-size:12px;">${displayUser}</div>
-            <div style="font-size:10px; color:#94a3b8; font-family:monospace;">ID: ${u.id}</div>
+            <div style="font-size:10px; color:#94a3b8; font-family:monospace;">${displayId}</div>
           </div>
         </div>
       </td>
@@ -2396,12 +2406,18 @@ function renderAdminHtml(
       </td>
       <td>
         <div style="display:flex; gap:4px; flex-wrap:wrap;">
-          <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Revoke all active tokens for this user?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revoke User Tokens">
-            Revoke
-          </a>
-          <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
-            ${isBanned ? 'Unban ID' : 'Ban ID'}
-          </a>
+          ${isAdminGenerated ? `
+            <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renovar token para mais 12 horas">
+              +12h Renovar
+            </a>
+          ` : `
+            <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Revoke all active tokens for this user?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revoke User Tokens">
+              Revoke
+            </a>
+            <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
+              ${isBanned ? 'Unban ID' : 'Ban ID'}
+            </a>
+          `}
           <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remove this user from the database?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#334155; color:#cbd5e1;" title="Delete user">
             Delete
           </a>
@@ -2544,13 +2560,48 @@ function renderAdminHtml(
 
     <!-- Notice Banners -->
     ${analytics?.msg ? `
-    <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #10b981; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
-        ✓ ${analytics.msg}
+    <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #fff; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+        <div style="color: #10b981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
+            ✓ ${analytics.msg}
+        </div>
+        ${analytics.msg.includes('https://') ? (() => {
+          const urlMatch = analytics.msg.match(/https:\/\/[^\s]+/);
+          const rawUrl = urlMatch ? urlMatch[0] : '';
+          const deepLink = rawUrl.replace('https://', 'bitchord://');
+          return `
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              <input type="text" id="genLinkUrl" value="${rawUrl}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#38bdf8; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
+              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copiado!';" style="padding:7px 12px; background:#38bdf8; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Link</button>
+              <button onclick="navigator.clipboard.writeText('${deepLink}'); this.innerText='Deep Link Copiado!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Deep Link</button>
+            </div>
+          `;
+        })() : ''}
     </div>` : ''}
     ${error ? `
     <div style="background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.4); color: #f43f5e; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
         ⚠ ${error}
     </div>` : ''}
+
+    <!-- Gerador de Links Manuais (12 Horas sem Auth) -->
+    <div style="margin: 1rem 0; padding: 1rem 1.25rem; background: linear-gradient(135deg, rgba(56,189,248,0.06), rgba(16,185,129,0.04)); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom: 0.75rem;">
+            <div>
+                <div style="font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px;">
+                    <span>🔗</span> Gerador de Links de 12 Horas (Sem Auth / Manual)
+                </div>
+                <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">
+                    Cria links válidos de 12 horas com nome personalizado, avatar de link 🔗 e ID identificado como "gerado pelo administrador".
+                </div>
+            </div>
+        </div>
+        <form method="POST" action="/admin" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <input type="hidden" name="action" value="generate_manual_link">
+            <input type="text" name="manual_name" placeholder="Nome da pessoa ou rótulo (ex: Pedro, VIP 1, Amigo Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
+            <button type="submit" style="padding: 8px 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <span>⚡</span> Gerar Link de 12h
+            </button>
+        </form>
+    </div>
 
     <!-- Management Action Controls -->
     <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: #0f1726; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
@@ -3132,8 +3183,8 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 // ── Checkpoint Complete Page HTML Renderer (1-Click Install & Token Output) ──
 function renderCheckpointCompleteHtml(options: { user: any; token: string; discordId: string }): string {
   const { user, token, discordId } = options;
-  const manifestUrl = `https://addon.palv.org/manifest.json?token=[REDACTED]
-  const bitchordDeepLink = `bitchord://addon.palv.org/manifest.json?token=[REDACTED]
+  const manifestUrl = `https://addon.palv.org/${token}/manifest.json`;
+  const bitchordDeepLink = `bitchord://addon.palv.org/${token}/manifest.json`;
   const avatarUrl = user?.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
   const username = user?.username || `User (${discordId.slice(0, 6)}...)`;
 
@@ -3767,6 +3818,53 @@ export default {
             }
           }
 
+          if (adminLogged && formData.get('action') === 'generate_manual_link') {
+            const manualName = ((formData.get('manual_name') as string) || '').trim();
+            if (manualName) {
+              const adminId = `admin_${Date.now()}`;
+              const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours
+              const payload = `v4|${adminId}|${exp}`;
+              const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
+              const token = hexEncode(payload) + sign;
+              const nowSec = Math.floor(Date.now() / 1000);
+
+              if (env.DB) {
+                try {
+                  await env.DB.prepare(`
+                    INSERT INTO users (id, username, avatar, created_at, last_active, last_ip, country, os, client_type, requests)
+                    VALUES (?1, ?2, ?3, ?4, ?4, '127.0.0.1', 'BR', 'Manual', 'gerado pelo administrador', 0)
+                    ON CONFLICT(id) DO UPDATE SET
+                      username = ?2,
+                      avatar = ?3,
+                      last_active = ?4,
+                      client_type = 'gerado pelo administrador'
+                  `).bind(adminId, manualName, '🔗', nowSec).run();
+                } catch (e) {
+                  console.error('Error inserting manual link user:', e);
+                }
+              }
+              if (env.BITCHORD_KV) {
+                try {
+                  await env.BITCHORD_KV.put(`user:${adminId}`, JSON.stringify({
+                    id: adminId,
+                    username: manualName,
+                    avatar: '🔗',
+                    country: 'BR',
+                    ip: '127.0.0.1',
+                    last_active: nowSec
+                  }));
+                  await env.BITCHORD_KV.put(`manual_token:${adminId}`, token, { expirationTtl: 43200 });
+                } catch {}
+              }
+
+              const host = url.host;
+              const generatedManifestUrl = `https://${host}/${token}/manifest.json`;
+              return redirectAdmin(`Link de 12h gerado para "${manualName}": ${generatedManifestUrl}`);
+            } else {
+              return redirectAdmin(undefined, 'Nome do usuário ou identificador é obrigatório.');
+            }
+          }
+
           if (adminLogged && formData.get('action') === 'manual_revoke') {
             const target = ((formData.get('target') as string) || '').trim();
             if (target) {
@@ -3861,6 +3959,27 @@ export default {
           await env.BITCHORD_KV.delete(`ban_ip:${targetIp}`);
         }
         return redirectAdmin(`IP ${targetIp} unbanned.`);
+      } else if (action === 'renew_manual_token' && targetId) {
+        const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours
+        const payload = `v4|${targetId}|${exp}`;
+        const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
+        const token = hexEncode(payload) + sign;
+        const nowSec = Math.floor(Date.now() / 1000);
+
+        if (env.DB) {
+          try {
+            await env.DB.prepare(`UPDATE users SET last_active = ? WHERE id = ?`).bind(nowSec, targetId).run();
+          } catch {}
+        }
+        if (env.BITCHORD_KV) {
+          try {
+            await env.BITCHORD_KV.put(`manual_token:${targetId}`, token, { expirationTtl: 43200 });
+          } catch {}
+        }
+
+        const host = url.host;
+        const renewedManifestUrl = `https://${host}/${token}/manifest.json`;
+        return redirectAdmin(`Link renovado com sucesso para mais 12h: ${renewedManifestUrl}`);
       } else if (action === 'delete_user' && targetId) {
         if (env.DB) {
           try {
@@ -4347,10 +4466,13 @@ export default {
     if (path === 'checkpoint') {
       const cookies = parseCookies(request.headers.get('cookie'));
       const cpToken = cookies.palv_cp || url.searchParams.get('cp') || '';
-      const cpUserId = await verifyCheckpointToken(cpToken, secret);
+      const cpUserId = cpToken ? await verifyCheckpointToken(cpToken, secret) : null;
 
       if (!cpUserId) {
-        return Response.redirect('https://addon.palv.org/login', 302);
+        const h = new Headers();
+        h.set('Location', 'https://addon.palv.org/login');
+        h.append('Set-Cookie', 'palv_cp=; Path=/; Max-Age=0;');
+        return new Response(null, { status: 302, headers: h });
       }
 
       const startUrl = `https://www.mrtech.cc/start.php?ticket=${encodeURIComponent(cpToken)}`;

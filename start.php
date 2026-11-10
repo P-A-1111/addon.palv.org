@@ -36,6 +36,8 @@ $discordId = verifyCheckpointToken($ticket, $secret);
 
 if (!$discordId) {
     http_response_code(403);
+    @setcookie('palv_cp', '', time() - 3600, '/', 'mrtech.cc');
+    @setcookie('palv_cp', '', time() - 3600, '/');
 ?>
 <!DOCTYPE html>
 <html lang="en">
