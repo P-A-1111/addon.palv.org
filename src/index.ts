@@ -3697,8 +3697,8 @@ export default {
           manifestObj.name = `palv addon [${timeStr}]`;
           manifestObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
         } else {
-          manifestObj.name = 'palv addon [Token Required]';
-          manifestObj.description = '12-Hour session token required. Generate link at https://addon.palv.org';
+          manifestObj.name = 'palv addon';
+          manifestObj.description = 'high-fidelity BitChord streaming gateway';
         }
 
         return new Response(JSON.stringify(manifestObj, null, 2), {
@@ -3717,8 +3717,18 @@ export default {
           indexObj.name = `palv addon [${timeStr}]`;
           indexObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
         } else {
-          indexObj.name = 'palv addon [Token Required]';
-          indexObj.description = '12-Hour session token required. Generate link at https://addon.palv.org';
+          indexObj.name = 'palv addon';
+          indexObj.description = 'high-fidelity BitChord streaming gateway';
+        }
+
+        // Contextual rewrite of module URLs when token is present
+        if (candToken && Array.isArray(indexObj["category:music"])) {
+          indexObj["category:music"] = indexObj["category:music"].map((mod: any) => {
+            if (mod && mod.download && !mod.download.startsWith('http') && !mod.download.includes(candToken)) {
+              return { ...mod, download: `${candToken}/${mod.download}` };
+            }
+            return mod;
+          });
         }
 
         return new Response(JSON.stringify(indexObj, null, 2), {
@@ -3739,36 +3749,16 @@ export default {
       });
     }
 
-    // ── Protected Modules Route (/modules/:name or /:token/modules/:name) ───
+    // ── Universal Modules Route (/modules/:name or /:token/modules/:name) ───
     if (path.startsWith('modules/') || path.includes('/modules/')) {
-      const modName = path.split('modules/')[1];
-      const parts = path.split('/');
-      const pathToken = parts.length > 2 && parts[1] === 'modules' ? parts[0] : '';
-      const queryToken = url.searchParams.get('token') || '';
-      const headerToken = request.headers.get('x-bitchord-token') || '';
-      const masterKey = env.TOKEN_SECRET || secret || DEFAULT_SECRET;
-
-      let moduleAuthorized = false;
-      const candToken = pathToken || queryToken || headerToken;
-      if (candToken === masterKey) {
-        moduleAuthorized = true;
-      } else if (candToken) {
-        const dId = await verifyDiscordToken(candToken, secret, env);
-        if (dId) moduleAuthorized = true;
-      }
-
-      if (!moduleAuthorized) {
-        return new Response('Access Denied: Protected module script. Valid 12-hour session token required.', {
-          status: 403,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8', ...corsHeaders }
-        });
-      }
-
-      if (modName && MODULES[modName]) {
-        return new Response(MODULES[modName], {
+      const rawModName = path.split('modules/')[1] || '';
+      const modName = rawModName.replace(/^\/+/, '');
+      const code = MODULES[modName] || MODULES[`${modName}.js`];
+      if (code) {
+        return new Response(code, {
           headers: {
             'Content-Type': 'application/javascript; charset=utf-8',
-            'Cache-Control': 'private, no-cache, no-store',
+            'Cache-Control': 'public, max-age=86400, s-maxage=86400',
             ...corsHeaders
           }
         });
