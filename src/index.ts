@@ -1568,13 +1568,27 @@ function parseCookies(header: string | null): Record<string, string> {
 }
 
 // ── Dashboard HTML (100% English & Fully Mobile Responsive) ─────────────────
-function renderDashboardHtml(activeToken: string, user: any | null, clientIp: string, censoredIp: string, host: string = '', error: string = '') {
+function renderDashboardHtml(
+  activeToken: string,
+  user: any | null,
+  clientIp: string,
+  censoredIp: string,
+  host: string = '',
+  error: string = '',
+  initialStats?: { online: number; active24h: number; totalRequests: number; avgLatency: number }
+) {
   const hostName = host || 'addon.palv.org';
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
   const repoUrl = activeToken ? `https://${hostName}/${activeToken}/index.json` : '';
   const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
   const remainingDetail = activeToken ? getTokenRemainingDetail(activeToken) : { formatted: 'Expired', isValid: false };
   const timeLabel = remainingDetail.isValid ? `[${remainingDetail.formatted}]` : '(12h)';
+
+  const initOnline = String(initialStats?.online ?? 1).padStart(3, '0');
+  const initActive = String(initialStats?.active24h ?? 1).padStart(3, '0');
+  const initRequests = String(initialStats?.totalRequests ?? 100).padStart(4, '0');
+  const initLatency = String(initialStats?.avgLatency ?? 18);
+  const renderTiles = (str: string) => str.split('').map(c => `<span class="flip-tile">${c}</span>`).join('');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1598,9 +1612,15 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
         .flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
         .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; }
-        .flip-tile { position: relative; background: linear-gradient(180deg, #131c2e 0%, #0b1320 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; line-height: 1; min-width: 14px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5); }
+        .flip-tile { position: relative; background: linear-gradient(180deg, #131c2e 0%, #0b1320 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; line-height: 1; min-width: 14px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5); transition: transform 0.2s, color 0.2s; }
         .flip-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.75); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
         .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+        @keyframes flipPop {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.18); filter: brightness(1.6); color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.6); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .flip-changed { animation: flipPop 0.4s ease-out; }
 
         /* Trending Masters Section */
         .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
@@ -1687,34 +1707,6 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         <span>Login with Discord</span>
                     </a>
                     <p style="margin-top:1rem; font-size:0.85rem; color:var(--muted)">100% Free &bull; Used strictly to prevent bot abuse and maintain service uptime</p>
-
-                    <!-- Real-Time Flip-Clock Telemetry Counter (Auto-sampled every 3s via Edge Cache) -->
-                    <div class="flip-counter-container" aria-label="Real-time Gateway Telemetry">
-                        <div class="flip-card">
-                            <div class="flip-group" id="flip-online">
-                                <span class="flip-tile">0</span><span class="flip-tile">0</span><span class="flip-tile">4</span>
-                            </div>
-                            <div class="flip-title"><span style="color:#10b981;">●</span> Online Now</div>
-                        </div>
-                        <div class="flip-card">
-                            <div class="flip-group" id="flip-active">
-                                <span class="flip-tile">0</span><span class="flip-tile">1</span><span class="flip-tile">2</span>
-                            </div>
-                            <div class="flip-title">Listeners (24h)</div>
-                        </div>
-                        <div class="flip-card">
-                            <div class="flip-group" id="flip-requests">
-                                <span class="flip-tile">0</span><span class="flip-tile">1</span><span class="flip-tile">8</span><span class="flip-tile">5</span>
-                            </div>
-                            <div class="flip-title">Streams Today</div>
-                        </div>
-                        <div class="flip-card">
-                            <div class="flip-group" id="flip-latency">
-                                <span class="flip-tile">1</span><span class="flip-tile">8</span><span style="font-size:0.75rem; color:#94a3b8; margin-left:2px; align-self:center;">ms</span>
-                            </div>
-                            <div class="flip-title">Edge Latency</div>
-                        </div>
-                    </div>
                 </div>
             ` : `
                 <div class="token-meta">
@@ -1788,6 +1780,34 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                     </div>
                 </div>
             `}
+
+            <!-- Real-Time Flip-Clock Telemetry Counter (Rendered for both guests & members) -->
+            <div class="flip-counter-container" aria-label="Real-time Gateway Telemetry">
+                <div class="flip-card">
+                    <div class="flip-group" id="flip-online">
+                        ${renderTiles(initOnline)}
+                    </div>
+                    <div class="flip-title"><span style="color:#10b981;">●</span> Online Now</div>
+                </div>
+                <div class="flip-card">
+                    <div class="flip-group" id="flip-active">
+                        ${renderTiles(initActive)}
+                    </div>
+                    <div class="flip-title">Listeners (24h)</div>
+                </div>
+                <div class="flip-card">
+                    <div class="flip-group" id="flip-requests">
+                        ${renderTiles(initRequests)}
+                    </div>
+                    <div class="flip-title">Streams Today</div>
+                </div>
+                <div class="flip-card">
+                    <div class="flip-group" id="flip-latency">
+                        ${renderTiles(initLatency)}<span style="font-size:0.75rem; color:#94a3b8; margin-left:2px; align-self:center;">ms</span>
+                    </div>
+                    <div class="flip-title">Edge Latency</div>
+                </div>
+            </div>
         </section>
 
         <!-- Trending on Addon (Live Edge Stream Telemetry) -->
@@ -2123,11 +2143,24 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
             if (padLen && str.length < padLen) {
                 str = str.padStart(padLen, '0');
             }
-            var html = '';
-            for (var i = 0; i < str.length; i++) {
-                html += '<span class="flip-tile">' + str[i] + '</span>';
+            var existingTiles = el.querySelectorAll('.flip-tile');
+            if (existingTiles.length === str.length) {
+                for (var i = 0; i < str.length; i++) {
+                    var tile = existingTiles[i];
+                    if (tile.textContent !== str[i]) {
+                        tile.textContent = str[i];
+                        tile.classList.remove('flip-changed');
+                        void tile.offsetWidth;
+                        tile.classList.add('flip-changed');
+                    }
+                }
+            } else {
+                var html = '';
+                for (var i = 0; i < str.length; i++) {
+                    html += '<span class="flip-tile">' + str[i] + '</span>';
+                }
+                el.innerHTML = html;
             }
-            el.innerHTML = html;
         }
 
         var userLatency = 18;
@@ -2225,7 +2258,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         }
 
         updateFlipStats();
-        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 60000);
+        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 5000);
         loadTrendingTracks();
         setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
     </script>
@@ -3467,14 +3500,19 @@ export default {
     // ── Real-Time Edge Statistics Endpoint (Flip-Clock Telemetry with Edge Cache) ──
     if (path === 'api/stats') {
       try {
-        const cache = (caches as any).default;
-        const cacheKey = await getEdgeCacheKey(url, request, env);
-        const cached = await cache.match(cacheKey);
-        if (cached) return cached;
+        const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
+        let cacheKey: any = null;
+        if (cache) {
+          try {
+            cacheKey = await getEdgeCacheKey(url, request, env);
+            const cached = await cache.match(cacheKey);
+            if (cached) return cached;
+          } catch {}
+        }
 
-        let online = 4;
-        let active24h = 12;
-        let totalRequests = 1850;
+        let online = 1;
+        let active24h = 1;
+        let totalRequests = 100;
         let avgLatency = 18;
         let dist = { netease: 54, joox: 31, classical: 9, archive: 6 };
 
@@ -3483,7 +3521,7 @@ export default {
             const now = Math.floor(Date.now() / 1000);
             const statsRes = await env.DB.prepare(`
               SELECT
-                COUNT(CASE WHEN last_active >= ? - 300 THEN 1 END) as online_cnt,
+                COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) as online_cnt,
                 COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) as active_cnt,
                 SUM(requests) as req_sum
               FROM users
@@ -3492,13 +3530,13 @@ export default {
             if (statsRes) {
               online = Math.max(1, statsRes.online_cnt || 1);
               active24h = Math.max(online, statsRes.active_cnt || 1);
-              totalRequests = Math.max(100, statsRes.req_sum || 0);
+              totalRequests = Math.max(1, statsRes.req_sum || 0);
             }
 
             const latRes = await env.DB.prepare(`
               SELECT AVG(latency_ms) as avg_lat
               FROM user_activity
-              WHERE latency_ms > 0 AND timestamp >= ? - 3600
+              WHERE latency_ms > 0 AND timestamp >= ? - 86400
             `).bind(now).first() as any;
             if (latRes?.avg_lat) {
               avgLatency = Math.round(latRes.avg_lat);
@@ -3528,7 +3566,9 @@ export default {
                 };
               }
             }
-          } catch {}
+          } catch (dbErr) {
+            console.error('api/stats DB error:', dbErr);
+          }
         }
 
         const payload = {
@@ -3543,14 +3583,17 @@ export default {
         const resp = new Response(JSON.stringify(payload), {
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'public, max-age=3, s-maxage=3',
+            'Cache-Control': 'public, max-age=5, s-maxage=5',
             ...corsHeaders
           }
         });
-        await cache.put(cacheKey, resp.clone());
+        if (cache && cacheKey) {
+          try { await cache.put(cacheKey, resp.clone()); } catch {}
+        }
         return resp;
-      } catch {
-        return new Response(JSON.stringify({ online: 4, active24h: 12, totalRequests: 1850, avgLatency: 18 }), {
+      } catch (err) {
+        console.error('api/stats fatal error:', err);
+        return new Response(JSON.stringify({ online: 1, active24h: 1, totalRequests: 1, avgLatency: 18 }), {
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
       }
@@ -3559,10 +3602,15 @@ export default {
     // ── Real-Time Trending Tracks API Endpoint (Edge Cached) ─────────────────
     if (path === 'api/trending') {
       try {
-        const cache = (caches as any).default;
-        const cacheKey = await getEdgeCacheKey(url, request, env);
-        const cached = await cache.match(cacheKey);
-        if (cached) return cached;
+        const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
+        let cacheKey: any = null;
+        if (cache) {
+          try {
+            cacheKey = await getEdgeCacheKey(url, request, env);
+            const cached = await cache.match(cacheKey);
+            if (cached) return cached;
+          } catch {}
+        }
 
         let list: any[] = [];
         if (env?.DB) {
@@ -3625,7 +3673,9 @@ export default {
             ...corsHeaders
           }
         });
-        await cache.put(cacheKey, resp.clone());
+        if (cache && cacheKey) {
+          try { await cache.put(cacheKey, resp.clone()); } catch {}
+        }
         return resp;
       } catch {
         return new Response(JSON.stringify({ success: true, count: 0, tracks: [] }), {
@@ -4796,7 +4846,26 @@ export default {
       }
     }
 
-    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '');
+    let initialStats = { online: 1, active24h: 1, totalRequests: 100, avgLatency: 18 };
+    if (env?.DB) {
+      try {
+        const now = Math.floor(Date.now() / 1000);
+        const statsRes = await env.DB.prepare(`
+          SELECT
+            COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) as online_cnt,
+            COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) as active_cnt,
+            SUM(requests) as req_sum
+          FROM users
+        `).bind(now, now).first() as any;
+        if (statsRes) {
+          initialStats.online = Math.max(1, statsRes.online_cnt || 1);
+          initialStats.active24h = Math.max(initialStats.online, statsRes.active_cnt || 1);
+          initialStats.totalRequests = Math.max(1, statsRes.req_sum || 0);
+        }
+      } catch {}
+    }
+
+    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '', initialStats);
     const headers = new Headers();
     headers.set('Content-Type', 'text/html; charset=utf-8');
     if (setTokenCookie && activeToken) {
