@@ -1,0 +1,81 @@
+const { DatabaseSync } = require('node:sqlite');
+
+function createSqliteD1(dbPath) {
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA synchronous = NORMAL;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+
+  class PreparedStatement {
+    constructor(sql, params = []) {
+      this.sql = sql;
+      this.params = params;
+    }
+    bind(...args) {
+      return new PreparedStatement(this.sql, args);
+    }
+    async first(col) {
+      try {
+        const stmt = db.prepare(this.sql);
+        const row = stmt.get(...this.params);
+        if (!row) return null;
+        if (col && typeof col === 'string') return row[col] ?? null;
+        return row;
+      } catch (err) {
+        console.error('D1 first error on SQL:', this.sql, err.message);
+        return null;
+      }
+    }
+    async all() {
+      try {
+        const stmt = db.prepare(this.sql);
+        const rows = stmt.all(...this.params);
+        return { results: rows || [], success: true };
+      } catch (err) {
+        console.error('D1 all error on SQL:', this.sql, err.message);
+        return { results: [], success: false };
+      }
+    }
+    async run() {
+      try {
+        const stmt = db.prepare(this.sql);
+        const res = stmt.run(...this.params);
+        return { success: true, meta: { changes: res.changes, last_row_id: res.lastInsertRowid } };
+      } catch (err) {
+        console.error('D1 run error on SQL:', this.sql, err.message);
+        return { success: false, meta: { changes: 0 } };
+      }
+    }
+  }
+
+  return {
+    prepare(sql) {
+      // Normalize ?1, ?2 to ? for sqlite if needed, or leave as is
+      return new PreparedStatement(sql);
+    },
+    async exec(sql) {
+      return db.exec(sql);
+    }
+  };
+}
+
+function createKvAdapter(d1) {
+  return {
+    async get(key) {
+      const row = await d1.prepare('SELECT value FROM system_settings WHERE key = ?').bind(key).first();
+      return row ? row.value : null;
+    },
+    async put(key, value) {
+      await d1.prepare(`
+        INSERT INTO system_settings (key, value, updated_at)
+        VALUES (?, ?, unixepoch())
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = unixepoch()
+      `).bind(key, String(value)).run();
+    },
+    async delete(key) {
+      await d1.prepare('DELETE FROM system_settings WHERE key = ?').bind(key).run();
+    }
+  };
+}
+
+module.exports = { createSqliteD1, createKvAdapter };

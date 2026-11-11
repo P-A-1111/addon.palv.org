@@ -1,0 +1,12 @@
+{
+  "name": "addon-palv",
+  "version": "2.5.0",
+  "private": true,
+  "description": "palv BitChord Addon Gateway",
+  "main": "server.js",
+  "scripts": {
+    "build": "npx esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/worker_bundle.js",
+    "start": "node server.js",
+    "test": "node scripts/test_engine.js"
+  }
+}
