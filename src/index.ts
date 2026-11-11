@@ -2244,6 +2244,10 @@ function renderDashboardHtml(
                 .catch(function() {});
         }
 
+        function esc(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
         function loadTrendingTracks() {
             fetch('/api/trending')
                 .then(function(r) { return r.json(); })
@@ -2259,18 +2263,18 @@ function renderDashboardHtml(
                         var t = d.tracks[i];
                         var listeners = t.live_listeners || 1;
                         var coverImg = t.artwork_url 
-                            ? '<img class="trending-cover" src="' + t.artwork_url + '" alt="cover" loading="lazy" onerror="this.style.display=\'none\'">'
+                            ? '<img class="trending-cover" src="' + esc(t.artwork_url) + '" alt="cover" loading="lazy" onerror="this.remove()">'
                             : '<div class="trending-cover" style="display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#64748b;">&#9835;</div>';
                         html += '<div class="trending-item">' +
                             '<div class="trending-rank">#' + (i + 1) + '</div>' +
                             coverImg +
                             '<div class="trending-meta">' +
-                                '<div class="trending-name">' + (t.title || 'Studio Master Track') + '</div>' +
-                                '<div class="trending-sub">' + (t.artist || 'BitChord Lossless') + ' &bull; <span style="font-family:monospace; color:#64748b;">' + t.track_id + '</span></div>' +
+                                '<div class="trending-name">' + esc(t.title || 'Studio Master Track') + '</div>' +
+                                '<div class="trending-sub">' + esc(t.artist || 'BitChord Lossless') + ' &bull; <span style="font-family:monospace; color:#64748b;">' + esc(t.track_id) + '</span></div>' +
                             '</div>' +
                             '<div class="trending-badges">' +
                                 '<span class="pill pill-emerald" style="font-size:0.65rem;">' + (t.is_REDACTED ? '24-bit FLAC' : '320k') + '</span>' +
-                                '<span class="pill pill-accent" style="font-size:0.65rem;">' + (t.host_provider || 'CDN') + '</span>' +
+                                '<span class="pill pill-accent" style="font-size:0.65rem;">' + esc(t.host_provider || 'CDN') + '</span>' +
                                 '<span class="pill" style="font-size:0.65rem; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3); font-weight:700;">&#128308; ' + listeners + ' listening</span>' +
                                 '<span style="font-size:0.75rem; font-weight:700; color:#10b981; font-family:monospace;">' + t.hits + ' hits</span>' +
                             '</div>' +
