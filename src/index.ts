@@ -340,15 +340,15 @@ async function trackUserActivity(
     try {
       await env.DB.prepare(`
         INSERT INTO users (id, username, created_at, last_active, last_ip, country, os, client_type, requests)
-        VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, 1)
+        VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, CASE WHEN ?8 = 'ping' THEN 0 ELSE 1 END)
         ON CONFLICT(id) DO UPDATE SET
           last_active = ?3,
           last_ip = ?4,
           country = ?5,
           os = CASE WHEN ?6 != 'Unknown' THEN ?6 ELSE users.os END,
           client_type = CASE WHEN ?7 != 'Browser' AND ?7 != 'Unknown' THEN ?7 ELSE users.client_type END,
-          requests = requests + 1
-      `).bind(discordId, discordId, now, clientIp, country, os, client).run();
+          requests = requests + (CASE WHEN ?8 = 'ping' THEN 0 ELSE 1 END)
+      `).bind(discordId, discordId, now, clientIp, country, os, client, action).run();
 
       if (action !== 'ping') {
         await env.DB.prepare(`
@@ -383,7 +383,7 @@ async function trackUserActivity(
       data.last_country = country;
       data.os = os;
       data.client = client;
-      data.requests = (data.requests || 0) + 1;
+      if (action !== 'ping') data.requests = (data.requests || 0) + 1;
       if (action === 'search' && extra) data.last_search = extra;
       if (action === 'stream' && extra) data.last_stream = extra;
       if (action === 'ping' && extra) data.latency_ms = parseInt(extra, 10) || data.latency_ms;
@@ -2170,7 +2170,8 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                         setDist('dist-archive', d.distribution.archive || 6);
                     }
 
-                    if (window.ACTIVE_TOKEN) {
+                    if (window.ACTIVE_TOKEN && !window._initialPingReported) {
+                        window._initialPingReported = true;
                         fetch('/?action=report_ping&latency=' + userLatency + '&token=' + encodeURIComponent(window.ACTIVE_TOKEN)).catch(function() {});
                     }
 
@@ -2222,15 +2223,11 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
                 })
                 .catch(function() {});
         }
-                    container.innerHTML = html;
-                })
-                .catch(function() {});
-        }
 
         updateFlipStats();
-        setInterval(updateFlipStats, 60000);
+        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 60000);
         loadTrendingTracks();
-        setInterval(loadTrendingTracks, 60000);
+        setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
     </script>
     <script src="/js/index.min.js?v=2.3"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
