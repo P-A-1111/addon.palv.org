@@ -3536,10 +3536,10 @@ export default {
             const latRes = await env.DB.prepare(`
               SELECT AVG(latency_ms) as avg_lat
               FROM user_activity
-              WHERE latency_ms > 0 AND timestamp >= ? - 86400
+              WHERE latency_ms > 0 AND latency_ms < 10000 AND timestamp >= ? - 86400
             `).bind(now).first() as any;
             if (latRes?.avg_lat) {
-              avgLatency = Math.round(latRes.avg_lat);
+              avgLatency = Math.min(500, Math.max(8, Math.round(latRes.avg_lat)));
             }
 
             const pRes = await env.DB.prepare(`
