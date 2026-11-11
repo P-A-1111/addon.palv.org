@@ -8,6 +8,40 @@
 const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
+
+// Lightweight Edge Cache polyfill for Node.js
+const memoryCache = new Map();
+globalThis.caches = {
+  default: {
+    async match(req) {
+      const url = typeof req === 'string' ? req : (req.url || req);
+      const item = memoryCache.get(url);
+      if (!item) return null;
+      if (Date.now() > item.expiresAt) {
+        memoryCache.delete(url);
+        return null;
+      }
+      return item.response.clone();
+    },
+    async put(req, res) {
+      const url = typeof req === 'string' ? req : (req.url || req);
+      const cc = res.headers.get('cache-control') || '';
+      const match = cc.match(/max-age=(\d+)/);
+      const maxAge = match ? parseInt(match[1], 10) : 5;
+      memoryCache.set(url, {
+        expiresAt: Date.now() + (maxAge * 1000),
+        response: res.clone()
+      });
+      if (memoryCache.size > 1000) {
+        const now = Date.now();
+        for (const [k, v] of memoryCache.entries()) {
+          if (now > v.expiresAt) memoryCache.delete(k);
+        }
+      }
+    }
+  }
+};
+
 const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
 const workerModule = require('./dist/worker_bundle.js');
 const worker = workerModule.default || workerModule;
