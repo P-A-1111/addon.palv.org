@@ -43,8 +43,15 @@ const env = {
 
 const server = http.createServer(async (req, res) => {
   try {
-    const protocol = req.headers['x-forwarded-proto'] || 'http';
-    const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
+    let protocol = req.headers['x-forwarded-proto'] || 'http';
+    if (Array.isArray(protocol)) protocol = protocol[0];
+    if (typeof protocol === 'string' && protocol.includes(',')) protocol = protocol.split(',')[0].trim();
+    protocol = (protocol || 'http').replace(/[^a-z]/gi, '');
+
+    let host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
+    if (Array.isArray(host)) host = host[0];
+    if (typeof host === 'string' && host.includes(',')) host = host.split(',')[0].trim();
+
     const fullUrl = `${protocol}://${host}${req.url}`;
 
     const headers = new Headers();
