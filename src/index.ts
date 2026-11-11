@@ -149,7 +149,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
       if (uRow?.value) userRevokedAt = parseInt(uRow.value, 10) || 0;
     } catch {}
   }
-  if (userRevokedAt && issuedAt <= (userRevokedAt - 5)) {
+  if (userRevokedAt && issuedAt <= (userRevokedAt + 2)) {
     return null; // User token invalidated manually
   }
 
@@ -167,7 +167,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
       if (revokedRow?.value) globalRevokedAt = parseInt(revokedRow.value, 10) || 0;
     } catch {}
   }
-  if (globalRevokedAt && issuedAt <= (globalRevokedAt - 5)) {
+  if (globalRevokedAt && issuedAt <= (globalRevokedAt + 2)) {
     return null; // All tokens revoked by administrator
   }
 
@@ -1623,16 +1623,17 @@ function renderDashboardHtml(
         /* Real-Time Flip-Clock Counter */
         .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
         .flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
-        .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; }
-        .flip-tile { position: relative; background: linear-gradient(180deg, #131c2e 0%, #0b1320 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; line-height: 1; min-width: 14px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5); transition: transform 0.2s, color 0.2s; }
-        .flip-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.75); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; perspective: 350px; }
+        .flip-tile { position: relative; background: linear-gradient(180deg, #131c2e 0%, #0b1320 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; line-height: 1; min-width: 14px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5); transform-style: preserve-3d; transform-origin: 50% 50%; backface-visibility: hidden; will-change: transform; }
+        .flip-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.85); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 2; }
         .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
-        @keyframes flipPop {
-            0% { transform: scale(1); filter: brightness(1); }
-            50% { transform: scale(1.18); filter: brightness(1.6); color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.6); }
-            100% { transform: scale(1); filter: brightness(1); }
+        @keyframes flipPlate {
+            0% { transform: rotateX(0deg); filter: brightness(1); }
+            49.9% { transform: rotateX(-90deg); filter: brightness(0.65); box-shadow: inset 0 -3px 6px rgba(0,0,0,0.8), 0 4px 8px rgba(0,0,0,0.5); }
+            50% { transform: rotateX(90deg); filter: brightness(1.2); box-shadow: inset 0 3px 6px rgba(255,255,255,0.2), 0 1px 2px rgba(0,0,0,0.3); }
+            100% { transform: rotateX(0deg); filter: brightness(1); }
         }
-        .flip-changed { animation: flipPop 0.4s ease-out; }
+        .flip-changed { animation: flipPlate 0.35s cubic-bezier(0.45, 0.05, 0.55, 0.95); }
 
         /* Trending Masters Section */
         .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
@@ -1821,8 +1822,11 @@ function renderDashboardHtml(
                     <div class="flip-title">Total Requests</div>
                 </div>
                 <div class="flip-card">
-                    <div class="flip-group" id="flip-latency">
-                        ${renderTiles(initLatency)}<span style="font-size:0.75rem; color:#94a3b8; margin-left:2px; align-self:center;">ms</span>
+                    <div style="display:inline-flex; align-items:center; justify-content:center; gap:2px; margin-bottom:0.25rem;">
+                        <div class="flip-group" id="flip-latency">
+                            ${renderTiles(initLatency)}
+                        </div>
+                        <span style="font-size:0.75rem; color:#94a3b8; font-family:'JetBrains Mono', monospace; font-weight:700;">ms</span>
                     </div>
                     <div class="flip-title">Edge Latency</div>
                 </div>
@@ -2167,10 +2171,14 @@ function renderDashboardHtml(
                 for (var i = 0; i < str.length; i++) {
                     var tile = existingTiles[i];
                     if (tile.textContent !== str[i]) {
-                        tile.textContent = str[i];
-                        tile.classList.remove('flip-changed');
-                        void tile.offsetWidth;
-                        tile.classList.add('flip-changed');
+                        (function(t, newChar) {
+                            t.classList.remove('flip-changed');
+                            void t.offsetWidth;
+                            t.classList.add('flip-changed');
+                            setTimeout(function() {
+                                t.textContent = newChar;
+                            }, 175);
+                        })(tile, str[i]);
                     }
                 }
             } else {
@@ -2232,14 +2240,7 @@ function renderDashboardHtml(
                     renderFlip('flip-active', d.active24h, 3);
                     renderFlip('flip-streams', d.streamsToday !== undefined ? d.streamsToday : 0, 3);
                     renderFlip('flip-requests', d.totalRequests, 4);
-                    var latEl = document.getElementById('flip-latency');
-                    if (latEl) {
-                        var s = String(userLatency);
-                        var h = '';
-                        for (var i = 0; i < s.length; i++) h += '<span class="flip-tile">' + s[i] + '</span>';
-                        h += '<span style="font-size:0.75rem; color:#94a3b8; margin-left:2px; align-self:center;">ms</span>';
-                        latEl.innerHTML = h;
-                    }
+                    renderFlip('flip-latency', userLatency, 2);
                 })
                 .catch(function() {});
         }
@@ -3468,57 +3469,57 @@ export default {
     }
     if (path === 'status' || path === 'status.html') {
       return new Response(STATUS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=30', ...corsHeaders }
       });
     }
     if (path === 'ads.txt') {
       return new Response(ADS_TXT, {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400', ...corsHeaders }
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400', ...corsHeaders }
       });
     }
     if (path === 'docs') {
       return new Response(DOCS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'help') {
       return new Response(HELP_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'about') {
       return new Response(ABOUT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'contact') {
       return new Response(CONTACT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'privacy') {
       return new Response(PRIVACY_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
       });
     }
     if (path === 'safelink' || path === 'safelink.html') {
       return new Response(SAFELINK_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400', ...corsHeaders }
       });
     }
     if (path === 'js/safelink.js') {
       return new Response(SAFELINK_JS, {
-        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600', ...corsHeaders }
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
       });
     }
 
@@ -3785,8 +3786,12 @@ export default {
           manifestObj.description = 'high-fidelity BitChord streaming gateway';
         }
 
+        const manifestCacheControl = candToken
+          ? 'public, max-age=60, s-maxage=60, stale-while-revalidate=30'
+          : 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
+
         return new Response(JSON.stringify(manifestObj, null, 2), {
-          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': manifestCacheControl, ...corsHeaders }
         });
       }
 
@@ -3815,21 +3820,25 @@ export default {
           });
         }
 
+        const indexCacheControl = candToken
+          ? 'public, max-age=60, s-maxage=60, stale-while-revalidate=30'
+          : 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
+
         return new Response(JSON.stringify(indexObj, null, 2), {
-          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', ...corsHeaders }
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': indexCacheControl, ...corsHeaders }
         });
       }
     }
 
     if (path === 'css/index.min.css') {
       return new Response(CSS_INDEX, {
-        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
+        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
       });
     }
 
     if (path === 'js/index.min.js') {
       return new Response(JS_INDEX, {
-        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ...corsHeaders }
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
       });
     }
 
@@ -4922,6 +4931,11 @@ export default {
     const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '', initialStats);
     const headers = new Headers();
     headers.set('Content-Type', 'text/html; charset=utf-8');
+    if (activeToken || discordUser || setTokenCookie || setDiscordCookie) {
+      headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+    } else {
+      headers.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60');
+    }
     if (setTokenCookie && activeToken) {
       headers.append('Set-Cookie', `palv_token=${encodeURIComponent(activeToken)}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
     } else if (clearTokenCookie) {
