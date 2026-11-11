@@ -13,6 +13,14 @@ const fs = require('node:fs');
 const memoryCache = new Map();
 globalThis.caches = {
   default: {
+    async delete(req) {
+      if (!req) {
+        memoryCache.clear();
+        return true;
+      }
+      const url = typeof req === 'string' ? req : (req.url || req);
+      return memoryCache.delete(url);
+    },
     async match(req) {
       const url = typeof req === 'string' ? req : (req.url || req);
       const item = memoryCache.get(url);
