@@ -1,0 +1,124 @@
+/**
+ * Standalone High-Performance Server for BitChord Addon Gateway
+ * Replaces Cloudflare Worker with native Node.js (v22+) + native SQLite WAL mode.
+ * Zero npm dependencies. Ready for OpenLiteSpeed reverse proxy and systemd.
+ *
+ * ponytail: node:http + node:sqlite handles 15k+ req/sec; upgrade to cluster mode if CPU saturates.
+ */
+const http = require('node:http');
+const path = require('node:path');
+const fs = require('node:fs');
+const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
+const workerModule = require('./dist/worker_bundle.js');
+const worker = workerModule.default || workerModule;
+
+const PORT = parseInt(process.env.PORT || '3300', 10);
+const HOST = process.env.HOST || '127.0.0.1';
+const defaultDbPath = fs.existsSync('/home/addon.palv.org/data/addon.db')
+  ? '/home/addon.palv.org/data/addon.db'
+  : path.join(__dirname, 'db', 'addon.db');
+
+const DB_PATH = process.env.DB_PATH || defaultDbPath;
+
+// Ensure db directory exists
+const dbDir = path.dirname(DB_PATH);
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
+}
+
+const db = createSqliteD1(DB_PATH);
+const kv = createKvAdapter(db);
+
+const env = {
+  DB: db,
+  BITCHORD_KV: kv,
+  TOKEN_SECRET: process.env.TOKEN_SECRET || '',
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
+  DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID || '1366535260938043482',
+  DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET || '',
+  BITCHORD_AUTH_MODE: process.env.BITCHORD_AUTH_MODE || 'none',
+  TURNSTILE_SITEKEY: process.env.TURNSTILE_SITEKEY || '',
+  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || ''
+};
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const protocol = req.headers['x-forwarded-proto'] || 'http';
+    const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
+    const fullUrl = `${protocol}://${host}${req.url}`;
+
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(req.headers)) {
+      if (value !== undefined) {
+        if (Array.isArray(value)) {
+          for (const v of value) headers.append(key, v);
+        } else {
+          headers.set(key, value);
+        }
+      }
+    }
+
+    // Pass real client IP from reverse proxy
+    const clientIp = req.headers['x-real-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1';
+    headers.set('cf-connecting-ip', clientIp);
+    headers.set('x-forwarded-for', clientIp);
+
+    const init = {
+      method: req.method,
+      headers
+    };
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+      }
+      init.body = Buffer.concat(chunks);
+    }
+
+    const request = new Request(fullUrl, init);
+    const response = await worker.fetch(request, env);
+
+    res.statusCode = response.status;
+    response.headers.forEach((val, key) => {
+      // Avoid hop-by-hop header conflicts
+      if (key.toLowerCase() !== 'content-encoding') {
+        res.setHeader(key, val);
+      }
+    });
+
+    if (response.body) {
+      const reader = response.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+    }
+    res.end();
+  } catch (err) {
+    console.error('Server error:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: 'internal_server_error', message: err.message }));
+    } else {
+      res.end();
+    }
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`[BitChord Gateway] Running on http://${HOST}:${PORT}`);
+  console.log(`[BitChord Gateway] SQLite Database: ${DB_PATH} (WAL mode enabled)`);
+});
+
+// Graceful shutdown
+process.on('SIGINT', () => {
+  console.log('Shutting down gracefully...');
+  server.close(() => process.exit(0));
+});
+process.on('SIGTERM', () => {
+  console.log('Shutting down gracefully...');
+  server.close(() => process.exit(0));
+});

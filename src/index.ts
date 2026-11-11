@@ -2228,7 +2228,7 @@ function renderDashboardHtml(activeToken: string, user: any | null, clientIp: st
         }
 
         updateFlipStats();
-        setInterval(updateFlipStats, 3000);
+        setInterval(updateFlipStats, 60000);
         loadTrendingTracks();
         setInterval(loadTrendingTracks, 60000);
     </script>
