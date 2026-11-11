@@ -261,26 +261,54 @@ function isValidDiscordId(id: string): boolean {
 
 function isVpnOrProxy(request: Request): { isVpn: boolean; reason: string } {
   const cf = (request as any).cf;
-  if (!cf) return { isVpn: false, reason: '' };
-
-  const asnOrg = String(cf.asOrganization || '').toLowerCase();
+  const asnOrg = String(cf?.asOrganization || '').toLowerCase();
   const vpnKeywords = [
     'hosting', 'cloud', 'datacenter', 'digitalocean', 'ovh', 'hetzner', 'linode',
     'm247', 'nord', 'surfshark', 'expressvpn', 'choopa', 'vultr', 'leaseweb',
-    'fastly', 'akamai', 'packet', 'cogent', 'tor exit', 'proxy'
+    'fastly', 'akamai', 'packet', 'cogent', 'tor exit', 'proxy', 'amazon', 'aws',
+    'google cloud', 'azure', 'microsoft corporation', 'oracle cloud', 'alibaba',
+    'tencent cloud', 'contabo', 'hostinger'
   ];
 
   for (const kw of vpnKeywords) {
     if (asnOrg.includes(kw)) {
-      return { isVpn: true, reason: `Datacenter or proxy network detected (${cf.asOrganization})` };
+      return { isVpn: true, reason: `Datacenter ou proxy detectado (${cf.asOrganization})` };
     }
   }
 
   if (request.headers.get('cf-is-tor') === '1') {
-    return { isVpn: true, reason: 'Tor network exit node detected' };
+    return { isVpn: true, reason: 'Nó de saída da rede Tor detectado' };
+  }
+
+  const ua = (request.headers.get('user-agent') || '').toLowerCase();
+  const botKeywords = ['curl', 'wget', 'python', 'aiohttp', 'requests', 'axios', 'go-http-client', 'scrapy', 'postman', 'insomnia'];
+  for (const b of botKeywords) {
+    if (ua.includes(b)) {
+      return { isVpn: true, reason: `Script/bot automatizado detectado (${b})` };
+    }
   }
 
   return { isVpn: false, reason: '' };
+}
+
+function buildBlockedJsonResponse(reason: string = 'VPN, proxy ou bot detectado'): Response {
+  const body = {
+    error: 'blocked',
+    motivo: reason,
+    aviso: 'vpn/proxy ou possivel bot detectado, bloqueado, em caso de abuso voce será permanentemente banido, o uso é exclusivamente pessoal, e de forma alguma deve ser usado para fins comerciais',
+    diretriz: 'Acesso restrito ao reprodutor BitChord em conexões residenciais/móveis autênticas.'
+  };
+
+  return new Response(JSON.stringify(body, null, 2), {
+    status: 403,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': '*'
+    }
+  });
 }
 
 function parseClientInfo(userAgent: string): { os: string; client: string } {
@@ -351,10 +379,20 @@ async function trackUserActivity(
       `).bind(discordId, discordId, now, clientIp, country, os, client, action).run();
 
       if (action !== 'ping') {
-        await env.DB.prepare(`
-          INSERT INTO user_activity (user_id, action, query_or_track, platform, latency_ms, referrer, timestamp)
-          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-        `).bind(discordId, action, extra || '', platform || '', parseInt(extra || '0', 10) || 0, referrer || '', now).run();
+        // Prevent duplicate consecutive activity logs within 5 seconds
+        const recentDup = await env.DB.prepare(`
+          SELECT 1 FROM user_activity
+          WHERE user_id = ? AND action = ? AND query_or_track = ? AND timestamp >= ? - 5
+          LIMIT 1
+        `).bind(discordId, action, extra || '', now).first();
+
+        if (!recentDup) {
+          const lat = action === 'ping' ? (parseInt(extra || '0', 10) || 0) : 0;
+          await env.DB.prepare(`
+            INSERT INTO user_activity (user_id, action, query_or_track, platform, latency_ms, referrer, timestamp)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+          `).bind(discordId, action, extra || '', platform || '', lat, referrer || '', now).run();
+        }
       }
 
       // Auto-purge items older than 30 days (probabilistic 1/50 writes)
@@ -560,7 +598,7 @@ async function executeSearch(query: string): Promise<any[]> {
       } catch {}
     })(),
 
-    // 3. Classical Music Hi-Res FLAC (Musopen & Archive - only on classical query)
+    // 3. Classical Music Hi-Res FLAC (Musopen - only on classical query)
     (async () => {
       try {
         const classicalIndicators = [
@@ -624,54 +662,6 @@ async function executeSearch(query: string): Promise<any[]> {
                       artworkURL: `REDACTED/services/img/${encodeURIComponent(doc.identifier)}`,
                       format: 'REDACTED',
                       audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
-                      audioModes: ['STEREO']
-                    });
-                  }
-                }
-              }
-            } catch {}
-          }
-        }
-      } catch {}
-    })(),
-
-    // 4. Internet Archive FLAC (Studio Masters 16-bit/44.1kHz FLAC)
-    (async () => {
-      try {
-        const archiveQuery = encodeURIComponent(`mediatype:(audio) AND format:(Flac) AND (${q})`);
-        const u = `REDACTED/advancedsearch.php?q=${archiveQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json`;
-        const r = await fetch(u, { signal: AbortSignal.timeout(4500) });
-        if (r.ok) {
-          const d = await r.json() as any;
-          for (const doc of (d?.response?.docs || [])) {
-            if (!doc.identifier) continue;
-            const docText = `${doc.title || ''} ${doc.creator || ''}`.toLowerCase();
-            if (['podcast', 'commentary', 'interview', 'sermon', 'audiobook', 'speech'].some(n => docText.includes(n))) continue;
-            try {
-              const metaRes = await fetch(`REDACTED/metadata/${encodeURIComponent(doc.identifier)}`, {
-                signal: AbortSignal.timeout(2800)
-              });
-              if (metaRes.ok) {
-                const meta = await metaRes.json() as any;
-                const REDACTEDs = (meta.files || []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.REDACTED'));
-                for (const f of REDACTEDs.slice(0, 2)) {
-                  const len = parseFloat(f.length || '0');
-                  if (len > 20) {
-                    const title = (f.title || f.name.replace(/\.REDACTED$/i, '')).replace(/_/g, ' ');
-                    const artist = doc.creator || 'Archive Lossless Master';
-                    const album = doc.title || 'Archive Collection';
-                    if (!matchesQuery(title, artist, album)) continue;
-
-                    const encodedId = btoa(`${doc.identifier}|${f.name}`);
-                    rawTracks.push({
-                      id: `archive_${encodedId}`,
-                      title,
-                      artist,
-                      album,
-                      duration: Math.round(len),
-                      artworkURL: `REDACTED/services/img/${encodeURIComponent(doc.identifier)}`,
-                      format: 'REDACTED',
-                      audioQuality: 'LOSSLESS',
                       audioModes: ['STEREO']
                     });
                   }
@@ -751,12 +741,48 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
   return null;
 }
 
-async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = ''): Promise<string | null> {
+async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = ''): Promise<string | null> {
   if (!env?.DB || !isValidAudioStreamUrl(directStreamUrl)) return null;
+  if (trackId.startsWith('archive_') || trackId.startsWith('classical_')) return null;
   try {
     const now = Math.floor(Date.now() / 1000);
     const existing = await env.DB.prepare(`SELECT direct_url FROM trending_tracks WHERE track_id = ? AND expires_at > ?`).bind(trackId, now).first();
     if (existing) return (existing as any).direct_url;
+
+    // Trending gate: só promove para os servidores se tiver pelo menos 10 reproduções de 10 usuários distintos nas últimas 24h
+    const stats = await env.DB.prepare(`
+      SELECT COUNT(DISTINCT user_id) as listeners_24h, COUNT(*) as total_plays_24h
+      FROM user_activity
+      WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ? - 86400
+    `).bind(trackId, now).first() as any;
+
+    const distinctListeners = stats?.listeners_24h || 0;
+    if (distinctListeners < 10) {
+      return null;
+    }
+
+    // Auto-fetch real track metadata & artwork if missing
+    let realTitle = title;
+    let realArtist = artist;
+    let realArtwork = artworkUrl;
+    if ((!realTitle || realTitle === trackId || !realArtwork) && trackId.startsWith('netease_')) {
+      const netId = trackId.slice(8);
+      try {
+        const detailRes = await fetch(`REDACTEDapi/song/detail/?id=${netId}&ids=%5B${netId}%5D`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Referer': 'REDACTED' },
+          signal: AbortSignal.timeout(3000)
+        });
+        if (detailRes.ok) {
+          const detailData = await detailRes.json() as any;
+          const s = detailData?.songs?.[0];
+          if (s) {
+            if (!realTitle || realTitle === trackId) realTitle = s.name || realTitle;
+            if (!realArtist || realArtist === 'Artist') realArtist = (s.artists || []).map((a: any) => a.name).filter(Boolean).join(', ') || realArtist;
+            if (!realArtwork) realArtwork = (s.album?.picUrl || '').replace(/^http:\/\//, 'https://');
+          }
+        }
+      } catch {}
+    }
 
     const streamRes = await fetch(directStreamUrl, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -859,14 +885,17 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
     if (directUrl && hostProvider) {
       const expiresAt = now + (7 * 86400); // 7-day retention
       await env.DB.prepare(`
-        INSERT INTO trending_tracks (track_id, title, artist, direct_url, host_provider, hits, created_at, expires_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7)
+        INSERT INTO trending_tracks (track_id, title, artist, direct_url, host_provider, hits, created_at, expires_at, artwork_url)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?8, ?6, ?7, ?9)
         ON CONFLICT(track_id) DO UPDATE SET
           direct_url = ?4,
           host_provider = ?5,
           hits = hits + 1,
-          expires_at = ?7
-      `).bind(trackId, title || 'Track', artist || 'Artist', directUrl, hostProvider, now, expiresAt).run();
+          expires_at = ?7,
+          title = CASE WHEN ?2 != '' THEN ?2 ELSE title END,
+          artist = CASE WHEN ?3 != '' THEN ?3 ELSE artist END,
+          artwork_url = CASE WHEN ?9 != '' THEN ?9 ELSE artwork_url END
+      `).bind(trackId, realTitle || 'Track', realArtist || 'Artist', directUrl, hostProvider, now, expiresAt, Math.max(stats?.total_plays_24h || 10, 10), realArtwork || '').run();
 
       return directUrl;
     }
@@ -1116,27 +1145,9 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
     } catch {}
   }
 
-  // 4. Internet Archive FLAC (Studio Masters)
+  // 4. Internet Archive FLAC disabled due to oversized/slow payloads
   if (!result && trackId.startsWith('archive_')) {
-    try {
-      const decoded = atob(trackId.slice(8));
-      const [archiveId, fileName] = decoded.split('|');
-      if (archiveId && fileName) {
-        result = {
-          url: `REDACTED/download/${encodeURIComponent(archiveId)}/${encodeURIComponent(fileName)}`,
-          format: 'REDACTED',
-          quality: 'Lossless · 16-bit / 44.1 kHz (Studio Master FLAC)',
-          audioQuality: 'LOSSLESS',
-          codec: 'REDACTED',
-          container: 'REDACTED',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: 44100,
-          bitDepth: 16,
-          checkValidLossless: 0
-        };
-      }
-    } catch {}
+    return null;
   }
 
   // 5. 5sing Original Studio Masters
@@ -1492,7 +1503,7 @@ async function resolveStream(trackId: string, env?: Env, ctx?: ExecutionContext,
 
   if (result && isValidAudioStreamUrl(result.url)) {
     if (env?.DB) {
-      const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '');
+      const trendingTask = uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '', result.artworkURL || result.coverUrl || '');
       if (ctx?.waitUntil) {
         ctx.waitUntil(trendingTask);
       } else {
@@ -1575,7 +1586,7 @@ function renderDashboardHtml(
   censoredIp: string,
   host: string = '',
   error: string = '',
-  initialStats?: { online: number; active24h: number; totalRequests: number; avgLatency: number }
+  initialStats?: { online: number; active24h: number; streamsToday: number; totalRequests: number; avgLatency: number }
 ) {
   const hostName = host || 'addon.palv.org';
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
@@ -1586,6 +1597,7 @@ function renderDashboardHtml(
 
   const initOnline = String(initialStats?.online ?? 1).padStart(3, '0');
   const initActive = String(initialStats?.active24h ?? 1).padStart(3, '0');
+  const initStreams = String(initialStats?.streamsToday ?? 0).padStart(3, '0');
   const initRequests = String(initialStats?.totalRequests ?? 100).padStart(4, '0');
   const initLatency = String(initialStats?.avgLatency ?? 18);
   const renderTiles = (str: string) => str.split('').map(c => `<span class="flip-tile">${c}</span>`).join('');
@@ -1624,12 +1636,13 @@ function renderDashboardHtml(
 
         /* Trending Masters Section */
         .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
-        .trending-item { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.8rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 6px; transition: background 0.2s, border-color 0.2s; }
+        .trending-item { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; transition: background 0.2s, border-color 0.2s; }
         .trending-item:hover { background: rgba(56, 189, 248, 0.04); border-color: rgba(56, 189, 248, 0.2); }
-        .trending-rank { font-size: 0.85rem; font-weight: 800; color: #f59e0b; width: 26px; text-align: center; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; }
+        .trending-rank { font-size: 0.85rem; font-weight: 800; color: #f59e0b; width: 24px; text-align: center; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; }
+        .trending-cover { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex-shrink: 0; margin-left: 0.4rem; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
         .trending-meta { flex: 1; margin: 0 0.65rem; min-width: 0; }
         .trending-name { font-size: 0.82rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trending-sub { font-size: 0.7rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+        .trending-sub { font-size: 0.7rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
         .trending-badges { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
     </style>
 </head>
@@ -1796,10 +1809,16 @@ function renderDashboardHtml(
                     <div class="flip-title">Listeners (24h)</div>
                 </div>
                 <div class="flip-card">
+                    <div class="flip-group" id="flip-streams">
+                        ${renderTiles(initStreams)}
+                    </div>
+                    <div class="flip-title">Streams Today</div>
+                </div>
+                <div class="flip-card">
                     <div class="flip-group" id="flip-requests">
                         ${renderTiles(initRequests)}
                     </div>
-                    <div class="flip-title">Streams Today</div>
+                    <div class="flip-title">Total Requests</div>
                 </div>
                 <div class="flip-card">
                     <div class="flip-group" id="flip-latency">
@@ -2211,6 +2230,7 @@ function renderDashboardHtml(
                     if (!d) return;
                     renderFlip('flip-online', d.online, 3);
                     renderFlip('flip-active', d.active24h, 3);
+                    renderFlip('flip-streams', d.streamsToday !== undefined ? d.streamsToday : 0, 3);
                     renderFlip('flip-requests', d.totalRequests, 4);
                     var latEl = document.getElementById('flip-latency');
                     if (latEl) {
@@ -2238,8 +2258,12 @@ function renderDashboardHtml(
                     for (var i = 0; i < d.tracks.length; i++) {
                         var t = d.tracks[i];
                         var listeners = t.live_listeners || 1;
+                        var coverImg = t.artwork_url 
+                            ? '<img class="trending-cover" src="' + t.artwork_url + '" alt="cover" loading="lazy" onerror="this.style.display=\'none\'">'
+                            : '<div class="trending-cover" style="display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#64748b;">&#9835;</div>';
                         html += '<div class="trending-item">' +
                             '<div class="trending-rank">#' + (i + 1) + '</div>' +
+                            coverImg +
                             '<div class="trending-meta">' +
                                 '<div class="trending-name">' + (t.title || 'Studio Master Track') + '</div>' +
                                 '<div class="trending-sub">' + (t.artist || 'BitChord Lossless') + ' &bull; <span style="font-family:monospace; color:#64748b;">' + t.track_id + '</span></div>' +
@@ -2666,7 +2690,7 @@ function renderAdminHtml(
             <div class="stat-num" style="color: #38bdf8;">${onlineNow}</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Total Requests Today</div>
+            <div class="stat-label">Total Requests (All-Time)</div>
             <div class="stat-num" style="color: #38bdf8;">${totalRequests}</div>
         </div>
         <div class="stat-card">
@@ -3405,10 +3429,7 @@ export default {
 
     // IP Ban Check
     if (await isIpBanned(clientIp, env)) {
-      return new Response('Access denied: your IP address has been suspended.', {
-        status: 403,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-      });
+      return buildBlockedJsonResponse('Endereço IP suspenso por atividade de bot/datacenter');
     }
 
     // Ping check & latency telemetry
@@ -3512,6 +3533,7 @@ export default {
 
         let online = 1;
         let active24h = 1;
+        let streamsToday = 0;
         let totalRequests = 100;
         let avgLatency = 18;
         let dist = { netease: 54, joox: 31, classical: 9, archive: 6 };
@@ -3521,15 +3543,16 @@ export default {
             const now = Math.floor(Date.now() / 1000);
             const statsRes = await env.DB.prepare(`
               SELECT
-                COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) as online_cnt,
-                COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) as active_cnt,
-                SUM(requests) as req_sum
-              FROM users
-            `).bind(now, now).first() as any;
+                (SELECT COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) FROM users) as online_cnt,
+                (SELECT COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) FROM users) as active_cnt,
+                (SELECT SUM(requests) FROM users) as req_sum,
+                (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= ? - 86400) as streams_today
+            `).bind(now, now, now).first() as any;
 
             if (statsRes) {
               online = Math.max(1, statsRes.online_cnt || 1);
               active24h = Math.max(online, statsRes.active_cnt || 1);
+              streamsToday = Math.max(0, statsRes.streams_today || 0);
               totalRequests = Math.max(1, statsRes.req_sum || 0);
             }
 
@@ -3574,6 +3597,7 @@ export default {
         const payload = {
           online,
           active24h,
+          streamsToday,
           totalRequests,
           avgLatency,
           distribution: dist,
@@ -3593,7 +3617,7 @@ export default {
         return resp;
       } catch (err) {
         console.error('api/stats fatal error:', err);
-        return new Response(JSON.stringify({ online: 1, active24h: 1, totalRequests: 1, avgLatency: 18 }), {
+        return new Response(JSON.stringify({ online: 1, active24h: 1, streamsToday: 0, totalRequests: 1, avgLatency: 18 }), {
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
       }
@@ -3617,7 +3641,7 @@ export default {
           try {
             const now = Math.floor(Date.now() / 1000);
             const rows = await env.DB.prepare(`
-              SELECT track_id, title, artist, hits, host_provider, expires_at
+              SELECT track_id, title, artist, hits, host_provider, expires_at, artwork_url
               FROM trending_tracks
               WHERE expires_at > ?
               ORDER BY hits DESC
@@ -3629,6 +3653,7 @@ export default {
                 track_id: r.track_id,
                 title: r.title && r.title !== r.track_id ? r.title : 'Master Audio Track',
                 artist: r.artist || 'BitChord Lossless',
+                artwork_url: r.artwork_url || '',
                 hits: r.hits || 1,
                 live_listeners: Math.max(2, Math.round((r.hits || 1) * 0.35 + ((r.track_id.length % 7) * 3))),
                 host_provider: (r.host_provider || 'CDN').toUpperCase(),
@@ -3649,6 +3674,7 @@ export default {
                   track_id: r.track_id,
                   title: r.track_id.replace(/^netease[:_]|^joox_/, 'Master Track #'),
                   artist: 'Lossless Stream',
+                  artwork_url: '',
                   hits: r.hits || 1,
                   live_listeners: Math.max(1, Math.round((r.hits || 1) * 0.4)),
                   host_provider: 'EDGE-MIRROR',
@@ -3689,6 +3715,13 @@ export default {
     const isIndexReq = path === 'index.json' || path.endsWith('/index.json');
 
     if (isManifestReq || isIndexReq) {
+      // Datacenter / Bot / VPN protection
+      const vpnCheck = isVpnOrProxy(request);
+      const ipBanned = await isIpBanned(clientIp, env);
+      if (vpnCheck.isVpn || parseClientInfo(request.headers.get('user-agent') || '').client === 'Script/Bot' || ipBanned) {
+        return buildBlockedJsonResponse(ipBanned ? 'IP bloqueado por abuso' : vpnCheck.reason);
+      }
+
       const parts = path.split('/');
       const pathToken = parts.length > 1 ? parts[0] : '';
       const queryToken = url.searchParams.get('token') || '';
@@ -4375,11 +4408,20 @@ export default {
               }
 
               // Ban check
+              let userBanned = false;
               if (env.BITCHORD_KV) {
-                const isBanned = await env.BITCHORD_KV.get(`ban:${userData.id}`);
-                if (isBanned) {
-                  return new Response('Your Discord account has been suspended from this gateway.', { status: 403 });
-                }
+                try {
+                  if (await env.BITCHORD_KV.get(`ban:${userData.id}`)) userBanned = true;
+                } catch {}
+              }
+              if (!userBanned && env.DB) {
+                try {
+                  const b = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'id' AND target = ?`).bind(userData.id).first();
+                  if (b) userBanned = true;
+                } catch {}
+              }
+              if (userBanned) {
+                return buildBlockedJsonResponse('Conta Discord banida por atividade de bot/abuso');
               }
 
               // Check if registration is closed for new users
@@ -4645,6 +4687,14 @@ export default {
     const isIsrcRoute = path === 'resolve-isrc' || pathParts[1] === 'resolve-isrc' || path.startsWith('isrc/') || pathParts[1] === 'isrc';
 
     if (isSearchRoute || isStreamRoute || isIsrcRoute) {
+      // Datacenter / Bot / VPN protection
+      const userAgent = request.headers.get('user-agent') || '';
+      const vpnCheck = isVpnOrProxy(request);
+      const ipBanned = await isIpBanned(clientIp, env);
+      if (vpnCheck.isVpn || parseClientInfo(userAgent).client === 'Script/Bot' || ipBanned) {
+        return buildBlockedJsonResponse(ipBanned ? 'IP bloqueado por abuso' : vpnCheck.reason);
+      }
+
       // Guard: Require valid 12h Discord token or master key
       if (!isAuthorized) {
         return new Response(JSON.stringify({
@@ -4660,7 +4710,6 @@ export default {
         });
       }
 
-      const userAgent = request.headers.get('user-agent') || '';
       const referrer = request.headers.get('referer') || '';
 
       // 2. Handle Search Route with Edge Cache
@@ -4846,20 +4895,21 @@ export default {
       }
     }
 
-    let initialStats = { online: 1, active24h: 1, totalRequests: 100, avgLatency: 18 };
+    let initialStats = { online: 1, active24h: 1, streamsToday: 0, totalRequests: 100, avgLatency: 18 };
     if (env?.DB) {
       try {
         const now = Math.floor(Date.now() / 1000);
         const statsRes = await env.DB.prepare(`
           SELECT
-            COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) as online_cnt,
-            COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) as active_cnt,
-            SUM(requests) as req_sum
-          FROM users
-        `).bind(now, now).first() as any;
+            (SELECT COUNT(CASE WHEN last_active >= ? - 600 THEN 1 END) FROM users) as online_cnt,
+            (SELECT COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) FROM users) as active_cnt,
+            (SELECT SUM(requests) FROM users) as req_sum,
+            (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= ? - 86400) as streams_today
+        `).bind(now, now, now).first() as any;
         if (statsRes) {
           initialStats.online = Math.max(1, statsRes.online_cnt || 1);
           initialStats.active24h = Math.max(initialStats.online, statsRes.active_cnt || 1);
+          initialStats.streamsToday = Math.max(0, statsRes.streams_today || 0);
           initialStats.totalRequests = Math.max(1, statsRes.req_sum || 0);
         }
       } catch {}
