@@ -41,8 +41,24 @@ const env = {
   TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || ''
 };
 
+const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
+
 const server = http.createServer(async (req, res) => {
   try {
+    const rawPath = (req.url || '/').split('?')[0].toLowerCase();
+    if (
+      SENSITIVE_REGEX.test(rawPath) ||
+      rawPath.includes('/data/') ||
+      rawPath.includes('/.git') ||
+      rawPath.includes('/.env') ||
+      rawPath.includes('..')
+    ) {
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'forbidden', message: 'Access denied' }));
+      return;
+    }
+
     let protocol = req.headers['x-forwarded-proto'] || 'http';
     if (Array.isArray(protocol)) protocol = protocol[0];
     if (typeof protocol === 'string' && protocol.includes(',')) protocol = protocol.split(',')[0].trim();

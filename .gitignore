@@ -6,11 +6,14 @@ build/
 .retype/
 retype.manifest
 *.db
-*.db-wal
-*.db-shm
-*.db.bak
-d1_backup.sql
-addon_deploy.tar.gz
+*.db-*
+*.sqlite*
+*.sql
+*.log
+*.bak
+*.pyc
+__pycache__/
+*.tar.gz
 data/
 db/
 
