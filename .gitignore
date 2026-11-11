@@ -5,4 +5,12 @@ build/
 .wrangler/
 .retype/
 retype.manifest
+*.db
+*.db-wal
+*.db-shm
+*.db.bak
+d1_backup.sql
+addon_deploy.tar.gz
+data/
+db/
 
