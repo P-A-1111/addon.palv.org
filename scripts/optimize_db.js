@@ -3,7 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const dbPath = process.argv[2] || process.env.DB_PATH || path.join(__dirname, '..', 'data', 'addon.db');
+const defaultDb = fs.existsSync('/home/addon.palv.org/data/addon.db')
+  ? '/home/addon.palv.org/data/addon.db'
+  : (fs.existsSync(path.join(__dirname, '..', 'data', 'addon.db'))
+      ? path.join(__dirname, '..', 'data', 'addon.db')
+      : path.join(__dirname, '..', 'db', 'addon.db'));
+
+const dbPath = process.argv[2] || process.env.DB_PATH || defaultDb;
 
 if (!fs.existsSync(dbPath)) {
   console.error(`Database file not found: ${dbPath}`);
