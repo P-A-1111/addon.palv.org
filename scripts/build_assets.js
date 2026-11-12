@@ -41,7 +41,7 @@ export const CONTACT_HTML = ${JSON.stringify(read('public/contact.html'))};
 export const STATUS_HTML = ${JSON.stringify(read('public/status.html'))};
 export const SAFELINK_HTML = ${JSON.stringify(read('public/safelink.html'))};
 export const SAFELINK_JS = ${JSON.stringify(read('public/js/safelink.js'))};
-export const ADS_TXT = ${JSON.stringify(read('public/ads.txt') || read('ads.txt'))};
+export const ADS_TXT = ${JSON.stringify(read('ads.txt'))};
 export const MODULES: Record<string, string> = ${JSON.stringify(modules, null, 2)};
 `;
 
