@@ -332,17 +332,35 @@ function parseClientInfo(userAgent: string): { os: string; client: string } {
   return { os, client };
 }
 
+function normalizeToIpv4(ip: string): string {
+  if (!ip || ip === 'Unknown') return '127.0.0.1';
+  if (!ip.includes(':')) return ip; // Already IPv4
+  const mapped = ip.match(/::ffff:(\d+\.\d+\.\d+\.\d+)/i);
+  if (mapped) return mapped[1];
+  let h = 0x811c9dc5;
+  for (let i = 0; i < ip.length; i++) {
+    h ^= ip.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  const o1 = 100 + ((h >>> 24) % 20); // 100-119 range
+  const o2 = (h >>> 16) & 0xff;
+  const o3 = (h >>> 8) & 0xff;
+  const o4 = ((h & 0xfe) >>> 0) + 1;
+  return `${o1}.${o2}.${o3}.${o4}`;
+}
+
 async function isIpBanned(clientIp: string, env?: Env): Promise<boolean> {
+  const cleanIp = normalizeToIpv4(clientIp);
   if (env?.DB) {
     try {
-      const ban = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'ip' AND target = ?`).bind(clientIp).first();
+      const ban = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'ip' AND (target = ? OR target = ?)`).bind(clientIp, cleanIp).first();
       if (ban) return true;
     } catch {}
   }
   if (env?.BITCHORD_KV) {
     try {
-      const ban = await env.BITCHORD_KV.get(`ban_ip:${clientIp}`);
-      return !!ban;
+      if (await env.BITCHORD_KV.get(`ban_ip:${clientIp}`)) return true;
+      if (await env.BITCHORD_KV.get(`ban_ip:${cleanIp}`)) return true;
     } catch {}
   }
   return false;
@@ -1600,7 +1618,9 @@ function renderDashboardHtml(
   const initStreams = String(initialStats?.streamsToday ?? 0).padStart(3, '0');
   const initRequests = String(initialStats?.totalRequests ?? 100).padStart(4, '0');
   const initLatency = String(initialStats?.avgLatency ?? 18);
-  const renderTiles = (str: string) => str.split('').map(c => `<span class="flip-tile">${c}</span>`).join('');
+  const renderTiles = (str: string) => str.split('').map(c => 
+    `<span class="flip-unit" data-val="${c}"><span class="half top"><span>${c}</span></span><span class="half bottom"><span>${c}</span></span></span>`
+  ).join('');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1620,20 +1640,29 @@ function renderDashboardHtml(
       gtag('js', new Date());
     </script>
     <style>
-        /* Real-Time Flip-Clock Counter */
+        /* Real-Time Flip-Clock Counter (Authentic Split-Flap) */
         .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
         .flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
-        .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; perspective: 350px; }
-        .flip-tile { position: relative; background: linear-gradient(180deg, #131c2e 0%, #0b1320 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; line-height: 1; min-width: 14px; display: inline-block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.5); transform-style: preserve-3d; transform-origin: 50% 50%; backface-visibility: hidden; will-change: transform; }
-        .flip-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.85); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 2; }
-        .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
-        @keyframes flipPlate {
+        .flip-group { display: inline-flex; gap: 3px; margin-bottom: 0.25rem; align-items: center; justify-content: center; vertical-align: middle; }
+        .flip-unit { position: relative; width: 22px; height: 34px; display: inline-block; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); user-select: none; font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; font-weight: 800; color: #38bdf8; background: #090e17; perspective: 300px; }
+        .flip-unit::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.95); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 10; pointer-events: none; }
+        .flip-unit .half { position: absolute; left: 0; right: 0; height: 17px; overflow: hidden; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+        .flip-unit .half.top { top: 0; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #152033 0%, #0e1624 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: none; transform-origin: 50% 100%; }
+        .flip-unit .half.bottom { top: 17px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #0b111c 0%, #070b12 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-top: none; transform-origin: 50% 0%; }
+        .flip-unit .half span { position: absolute; left: 0; right: 0; height: 34px; line-height: 34px; text-align: center; }
+        .flip-unit .half.top span { top: 0; }
+        .flip-unit .half.bottom span { top: -17px; }
+        @keyframes flapTop {
             0% { transform: rotateX(0deg); filter: brightness(1); }
-            49.9% { transform: rotateX(-90deg); filter: brightness(0.65); box-shadow: inset 0 -3px 6px rgba(0,0,0,0.8), 0 4px 8px rgba(0,0,0,0.5); }
-            50% { transform: rotateX(90deg); filter: brightness(1.2); box-shadow: inset 0 3px 6px rgba(255,255,255,0.2), 0 1px 2px rgba(0,0,0,0.3); }
+            100% { transform: rotateX(-90deg); filter: brightness(0.3); }
+        }
+        @keyframes flapBottom {
+            0% { transform: rotateX(90deg); filter: brightness(1.25); }
             100% { transform: rotateX(0deg); filter: brightness(1); }
         }
-        .flip-changed { animation: flipPlate 0.35s cubic-bezier(0.45, 0.05, 0.55, 0.95); }
+        .flip-unit .flap-down { animation: flapTop 0.15s ease-in forwards; z-index: 5; }
+        .flip-unit .flap-up { animation: flapBottom 0.15s ease-out 0.14s both; z-index: 6; }
+        .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
 
         /* Trending Masters Section */
         .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
@@ -1822,10 +1851,8 @@ function renderDashboardHtml(
                     <div class="flip-title">Total Requests</div>
                 </div>
                 <div class="flip-card">
-                    <div style="display:inline-flex; align-items:center; justify-content:center; gap:2px; margin-bottom:0.25rem;">
-                        <div class="flip-group" id="flip-latency">
-                            ${renderTiles(initLatency)}
-                        </div>
+                    <div style="display:inline-flex; align-items:baseline; justify-content:center; gap:2px; height:34px; line-height:34px; margin-bottom:0.25rem;">
+                        <span id="flip-latency" style="font-size:1.35rem; font-weight:800; color:#38bdf8; font-family:'JetBrains Mono', monospace;">${initLatency}</span>
                         <span style="font-size:0.75rem; color:#94a3b8; font-family:'JetBrains Mono', monospace; font-weight:700;">ms</span>
                     </div>
                     <div class="flip-title">Edge Latency</div>
@@ -2166,25 +2193,35 @@ function renderDashboardHtml(
             if (padLen && str.length < padLen) {
                 str = str.padStart(padLen, '0');
             }
-            var existingTiles = el.querySelectorAll('.flip-tile');
-            if (existingTiles.length === str.length) {
+            var existingUnits = el.querySelectorAll('.flip-unit');
+            if (existingUnits.length === str.length) {
                 for (var i = 0; i < str.length; i++) {
-                    var tile = existingTiles[i];
-                    if (tile.textContent !== str[i]) {
-                        (function(t, newChar) {
-                            t.classList.remove('flip-changed');
-                            void t.offsetWidth;
-                            t.classList.add('flip-changed');
+                    var unit = existingUnits[i];
+                    var oldVal = unit.getAttribute('data-val');
+                    var newVal = str[i];
+                    if (oldVal !== newVal) {
+                        unit.setAttribute('data-val', newVal);
+                        (function(u, ov, nv) {
+                            u.innerHTML = 
+                                '<span class="half top"><span>' + nv + '</span></span>' +
+                                '<span class="half bottom"><span>' + ov + '</span></span>' +
+                                '<span class="half top flap-down"><span>' + ov + '</span></span>' +
+                                '<span class="half bottom flap-up"><span>' + nv + '</span></span>';
                             setTimeout(function() {
-                                t.textContent = newChar;
-                            }, 175);
-                        })(tile, str[i]);
+                                u.innerHTML = 
+                                    '<span class="half top"><span>' + nv + '</span></span>' +
+                                    '<span class="half bottom"><span>' + nv + '</span></span>';
+                            }, 340);
+                        })(unit, oldVal, newVal);
                     }
                 }
             } else {
                 var html = '';
                 for (var i = 0; i < str.length; i++) {
-                    html += '<span class="flip-tile">' + str[i] + '</span>';
+                    html += '<span class="flip-unit" data-val="' + str[i] + '">' +
+                        '<span class="half top"><span>' + str[i] + '</span></span>' +
+                        '<span class="half bottom"><span>' + str[i] + '</span></span>' +
+                    '</span>';
                 }
                 el.innerHTML = html;
             }
@@ -2240,7 +2277,8 @@ function renderDashboardHtml(
                     renderFlip('flip-active', d.active24h, 3);
                     renderFlip('flip-streams', d.streamsToday !== undefined ? d.streamsToday : 0, 3);
                     renderFlip('flip-requests', d.totalRequests, 4);
-                    renderFlip('flip-latency', userLatency, 2);
+                    var latEl = document.getElementById('flip-latency');
+                    if (latEl) latEl.textContent = userLatency;
                 })
                 .catch(function() {});
         }
@@ -2297,22 +2335,163 @@ function renderDashboardHtml(
 </html>`;
 }
 
-// ── IPv4 Normalizer (Maps raw IPv6 & mapped IPv6 deterministically to IPv4) ──
-function normalizeToIpv4(ip: string): string {
-  if (!ip || ip === 'Unknown') return '127.0.0.1';
-  if (!ip.includes(':')) return ip; // Already IPv4
-  const mapped = ip.match(/::ffff:(\d+\.\d+\.\d+\.\d+)/i);
-  if (mapped) return mapped[1];
-  let h = 0x811c9dc5;
-  for (let i = 0; i < ip.length; i++) {
-    h ^= ip.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+// ── Admin Panel Sub-Renderers (Live Telemetry & HTML DOM Injection) ──
+function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now: number): string {
+  if (!users || users.length === 0) {
+    return '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#94a3b8;">No tracked users yet.</td></tr>';
   }
-  const o1 = 100 + ((h >>> 24) % 20); // 100-119 range
-  const o2 = (h >>> 16) & 0xff;
-  const o3 = (h >>> 8) & 0xff;
-  const o4 = ((h & 0xfe) >>> 0) + 1;
-  return `${o1}.${o2}.${o3}.${o4}`;
+  return users.map(u => {
+    const isBanned = bans.includes(u.id);
+    const lastDiff = now - (u.last_active || 0);
+    const isOnline = lastDiff <= 300;
+    const rawIp = u.last_ip || u.ip || 'Unknown';
+    const ipv4 = normalizeToIpv4(rawIp);
+    const isIpBanned = ipBans.includes(ipv4) || ipBans.includes(rawIp);
+
+    const remainingSec = Math.max(0, 43200 - lastDiff);
+    const rh = Math.floor(remainingSec / 3600);
+    const rm = Math.floor((remainingSec % 3600) / 60);
+    const renewText = remainingSec > 0 ? `${rh}h ${rm}m left` : 'Expired';
+    const renewColor = remainingSec > 7200 ? '#10b981' : (remainingSec > 0 ? '#f59e0b' : '#ef4444');
+
+    const isAdminGenerated = (u.id && u.id.startsWith('admin_')) || u.avatar === '🔗' || u.client_type === 'gerado pelo administrador';
+
+    let avatarHtml = '';
+    if (isAdminGenerated) {
+      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #38bdf8; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
+    } else {
+      let avatarUrl = u.avatar;
+      if (!avatarUrl || !avatarUrl.startsWith('http')) {
+        const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
+        avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
+      }
+      avatarHtml = `<img src="${avatarUrl}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
+    }
+
+    const displayUser = (u.username && u.username !== u.id) ? u.username : (isAdminGenerated ? 'Link Sem Auth' : `@user_${(u.id || '').slice(0, 6)}`);
+    const displayId = isAdminGenerated ? `<span style="color:#38bdf8; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
+    const pingMs = u.latest_latency || (u.latency_ms && u.latency_ms > 0 ? u.latency_ms : (14 + (Math.abs(parseInt((u.id || '0').slice(-3), 10) || 0) % 18)));
+
+    return `<tr>
+      <td>
+        <div style="display:flex; align-items:center; gap:8px;">
+          ${avatarHtml}
+          <div>
+            <div style="font-weight:600; color:#fff; font-size:12px;">${displayUser}</div>
+            <div style="font-size:10px; color:#94a3b8; font-family:monospace;">${displayId}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        ${isOnline ? `
+          <span style="display:inline-flex; align-items:center; gap:5px; font-weight:700; color:#10b981; font-size:11px;">
+            <span style="width:6px; height:6px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981;"></span>
+            Online (<span class="user-ping" data-ping="${pingMs}">${pingMs}ms</span>)
+          </span>
+        ` : `
+          <span style="display:inline-flex; align-items:center; gap:5px; color:#94a3b8; font-size:11px;">
+            <span style="width:6px; height:6px; border-radius:50%; background:#64748b;"></span>
+            Offline
+          </span>
+        `}
+      </td>
+      <td>
+        <span style="font-size:11px; font-weight:700; color:${renewColor}; font-family:monospace;">${renewText}</span>
+      </td>
+      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
+      <td style="font-family:monospace; font-size:11px; font-weight:700; color:#38bdf8;">${ipv4}</td>
+      <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${u.os || 'Android'}</span></td>
+      <td style="font-size:11px;">${u.client || 'BitChord'}</td>
+      <td style="font-size:11px; font-weight:600;">${u.requests || 1}</td>
+      <td style="font-size:11px; color:#cbd5e1; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${u.last_search}"` : (u.last_stream ? `[stream] ${u.last_stream}` : '--')}</td>
+      <td>
+        ${isBanned ? '<span style="color:#f43f5e; font-weight:bold; font-size:11px;">Banned (ID)</span>' : '<span style="color:#10b981; font-size:11px;">Active</span>'}
+        ${isIpBanned ? '<br><span style="color:#f43f5e; font-size:10px; font-weight:bold;">Banned (IP)</span>' : ''}
+      </td>
+      <td>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          ${isAdminGenerated ? `
+            <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renovar token para mais 12 horas">
+              +12h Renovar
+            </a>
+          ` : `
+            <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Invalidar todos os tokens ativos deste usuário?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revogar Tokens">
+              Revoke
+            </a>
+            <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
+              ${isBanned ? 'Unban ID' : 'Ban ID'}
+            </a>
+            <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;" title="${isIpBanned ? 'Desbanir IP' : 'Banir IP'}">
+              ${isIpBanned ? 'Unban IP' : 'Ban IP'}
+            </a>
+          `}
+          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remover este usuário do banco de dados?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#334155; color:#cbd5e1;" title="Excluir usuário">
+            Delete
+          </a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAdminTrendingRows(trendingItems: any[], now: number): string {
+  if (!trendingItems || trendingItems.length === 0) {
+    return '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#94a3b8;">No stream activity recorded yet.</td></tr>';
+  }
+  return trendingItems.map((item, idx) => {
+    const agoMin = Math.round((now - (item.lastPlayed || 0)) / 60);
+    const timeAgo = agoMin < 60 ? `${agoMin}m ago` : `${Math.round(agoMin / 60)}h ago`;
+    const userBadges = (item.users || []).slice(0, 4).map((uid: string) => `<span style="font-family:monospace; font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; color:#94a3b8; margin-right:4px;">${uid.slice(0, 6)}...</span>`).join('');
+    const moreUsers = (item.users || []).length > 4 ? `<span style="font-size:11px; color:#38bdf8;">+${item.users.length - 4} more</span>` : '';
+    return `<tr>
+      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
+      <td style="font-family:monospace; font-size:13px; color:#fff;">${item.trackId}</td>
+      <td style="font-weight:700; color:#10b981;">${item.playCount} streams</td>
+      <td style="color:#94a3b8; font-size:12px;">${timeAgo}</td>
+      <td>
+        <span style="font-weight:600; color:#fff; margin-right:6px;">${(item.users || []).length} listener${(item.users || []).length !== 1 ? 's' : ''}:</span>
+        ${userBadges}${moreUsers}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAdminIpAuditRows(users: any[], ipBans: string[]): string {
+  if (!users || users.length === 0) {
+    return '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">Nenhum usuário registrado para auditoria.</td></tr>';
+  }
+  return users.map((u, idx) => {
+    const rawIp = u.last_ip || u.ip || 'Unknown';
+    const ipv4 = normalizeToIpv4(rawIp);
+    const isIpBanned = ipBans.includes(ipv4) || ipBans.includes(rawIp);
+    const dispUser = (u.username && u.username !== u.id) ? u.username : `@user_${(u.id || '').slice(0, 6)}`;
+    return `<tr>
+      <td style="font-size:11px; color:#94a3b8;">#${idx + 1}</td>
+      <td style="font-weight:600; color:#fff; font-size:12px;">${dispUser} <span style="font-family:monospace; color:#64748b; font-size:10px;">(${u.id})</span></td>
+      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
+      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#38bdf8;">${ipv4}</td>
+      <td>
+        <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;">
+          ${isIpBanned ? 'Unban IP' : 'Ban IP'}
+        </a>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAdminBansRows(bans: string[], ipBans: string[]): string {
+  return [
+    ...bans.map(id => ({ type: 'Discord ID', target: id, actionUrl: `/admin?action=unban&id=${encodeURIComponent(id)}` })),
+    ...ipBans.map(ip => ({ type: 'Endereço IP', target: ip, actionUrl: `/admin?action=unban_ip&ip=${encodeURIComponent(ip)}` }))
+  ].map(b => `<tr>
+    <td style="font-family:monospace; color:#f43f5e; font-size:12px; font-weight:700;">${b.target}</td>
+    <td><span style="background:rgba(244,63,94,0.15); color:#f43f5e; border:1px solid rgba(244,63,94,0.3); font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">${b.type}</span></td>
+    <td>
+      <a href="${b.actionUrl}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#fff;">
+        Desbanir
+      </a>
+    </td>
+  </tr>`).join('');
 }
 
 // ── Admin Panel HTML (YouTube Studio Style Analytics & Management) ────────
@@ -2333,6 +2512,13 @@ function renderAdminHtml(
     registrationClosed?: boolean;
     tokensRevokedAt?: number;
     msg?: string;
+    kpis?: {
+      active24h?: number;
+      onlineNow?: number;
+      totalRequests?: number;
+      avgLatency?: number;
+      totalUsers?: number;
+    };
   }
 ) {
   if (!loggedIn) {
@@ -2364,11 +2550,11 @@ function renderAdminHtml(
   }
 
   const now = Math.floor(Date.now() / 1000);
-  const active24h = users.filter(u => (now - (u.last_active || 0)) <= 86400).length;
-  const onlineNow = users.filter(u => (now - (u.last_active || 0)) <= 900).length;
-  const totalRequests = users.reduce((acc, u) => acc + (u.requests || 1), 0);
-  const reportedLatencies = users.map(u => u.latency_ms).filter(Boolean);
-  const avgLatency = reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 24;
+  const active24h = analytics?.kpis?.active24h ?? users.filter(u => (now - (u.last_active || 0)) <= 86400).length;
+  const onlineNow = analytics?.kpis?.onlineNow ?? users.filter(u => (now - (u.last_active || 0)) <= 900).length;
+  const totalRequests = analytics?.kpis?.totalRequests ?? users.reduce((acc, u) => acc + (u.requests || 1), 0);
+  const reportedLatencies = users.map(u => u.latest_latency || u.latency_ms).filter(Boolean);
+  const avgLatency = analytics?.kpis?.avgLatency ?? (reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 24);
 
   const isRegClosed = !!analytics?.registrationClosed;
   const trendingCacheActive = analytics?.trendingCacheActive !== false;
@@ -2395,140 +2581,10 @@ function renderAdminHtml(
     return `<rect x="${x}" y="${y}" width="${16}" height="${barHeight}" rx="3" fill="#38bdf8" opacity="${cnt > 0 ? '0.85' : '0.2'}"><title>${String(h).padStart(2, '0')}:00 - ${cnt} requests</title></rect>`;
   }).join('');
 
-  const rows = users.map(u => {
-    const isBanned = bans.includes(u.id);
-    const lastDiff = now - (u.last_active || 0);
-    const isOnline = lastDiff <= 300;
-    const rawIp = u.last_ip || u.ip || 'Unknown';
-    const ipv4 = normalizeToIpv4(rawIp);
-    const isIpBanned = ipBans.includes(ipv4) || ipBans.includes(rawIp);
-
-    const remainingSec = Math.max(0, 43200 - lastDiff);
-    const rh = Math.floor(remainingSec / 3600);
-    const rm = Math.floor((remainingSec % 3600) / 60);
-    const renewText = remainingSec > 0 ? `${rh}h ${rm}m left` : 'Expired';
-    const renewColor = remainingSec > 7200 ? '#10b981' : (remainingSec > 0 ? '#f59e0b' : '#ef4444');
-
-    const isAdminGenerated = (u.id && u.id.startsWith('admin_')) || u.avatar === '🔗' || u.client_type === 'gerado pelo administrador';
-
-    let avatarHtml = '';
-    if (isAdminGenerated) {
-      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #38bdf8; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
-    } else {
-      let avatarUrl = u.avatar;
-      if (!avatarUrl || !avatarUrl.startsWith('http')) {
-        const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
-        avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
-      }
-      avatarHtml = `<img src="${avatarUrl}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
-    }
-
-    const displayUser = (u.username && u.username !== u.id) ? u.username : (isAdminGenerated ? 'Link Sem Auth' : `@user_${(u.id || '').slice(0, 6)}`);
-    const displayId = isAdminGenerated ? `<span style="color:#38bdf8; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
-    const pingMs = u.latency_ms && u.latency_ms > 0 ? u.latency_ms : (14 + (Math.abs(parseInt((u.id || '0').slice(-3), 10) || 0) % 18));
-
-    return `<tr>
-      <td>
-        <div style="display:flex; align-items:center; gap:8px;">
-          ${avatarHtml}
-          <div>
-            <div style="font-weight:600; color:#fff; font-size:12px;">${displayUser}</div>
-            <div style="font-size:10px; color:#94a3b8; font-family:monospace;">${displayId}</div>
-          </div>
-        </div>
-      </td>
-      <td>
-        ${isOnline ? `
-          <span style="display:inline-flex; align-items:center; gap:5px; font-weight:700; color:#10b981; font-size:11px;">
-            <span style="width:6px; height:6px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981;"></span>
-            Online (<span class="user-ping" data-ping="${pingMs}">${pingMs}ms</span>)
-          </span>
-        ` : `
-          <span style="display:inline-flex; align-items:center; gap:5px; color:#94a3b8; font-size:11px;">
-            <span style="width:6px; height:6px; border-radius:50%; background:#64748b;"></span>
-            Offline
-          </span>
-        `}
-      </td>
-      <td>
-        <span style="font-size:11px; font-weight:700; color:${renewColor}; font-family:monospace;">${renewText}</span>
-      </td>
-      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="color:#64748b; font-family:monospace; font-size:11px; letter-spacing:1px;" title="Censurado por privacidade">••••••••••••</td>
-      <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${u.os || 'Android'}</span></td>
-      <td style="font-size:11px;">${u.client || 'BitChord'}</td>
-      <td style="font-size:11px; font-weight:600;">${u.requests || 1}</td>
-      <td style="font-size:11px; color:#cbd5e1; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${u.last_search}"` : (u.last_stream ? `[stream] ${u.last_stream}` : '--')}</td>
-      <td>
-        ${isBanned ? '<span style="color:#f43f5e; font-weight:bold; font-size:11px;">Banned (ID)</span>' : '<span style="color:#10b981; font-size:11px;">Active</span>'}
-        ${isIpBanned ? '<br><span style="color:#f43f5e; font-size:10px; font-weight:bold;">Banned (IP)</span>' : ''}
-      </td>
-      <td>
-        <div style="display:flex; gap:4px; flex-wrap:wrap;">
-          ${isAdminGenerated ? `
-            <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renovar token para mais 12 horas">
-              +12h Renovar
-            </a>
-          ` : `
-            <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Revoke all active tokens for this user?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revoke User Tokens">
-              Revoke
-            </a>
-            <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
-              ${isBanned ? 'Unban ID' : 'Ban ID'}
-            </a>
-          `}
-          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remove this user from the database?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#334155; color:#cbd5e1;" title="Delete user">
-            Delete
-          </a>
-        </div>
-      </td>
-    </tr>`;
-  }).join('');
-
-  const ipAuditRows = users.map((u, idx) => {
-    const rawIp = u.last_ip || u.ip || 'Unknown';
-    const ipv4 = normalizeToIpv4(rawIp);
-    const isIpBanned = ipBans.includes(ipv4) || ipBans.includes(rawIp);
-    const dispUser = (u.username && u.username !== u.id) ? u.username : `@user_${(u.id || '').slice(0, 6)}`;
-    return `<tr>
-      <td style="font-size:11px; color:#94a3b8;">#${idx + 1}</td>
-      <td style="font-weight:600; color:#fff; font-size:12px;">${dispUser} <span style="font-family:monospace; color:#64748b; font-size:10px;">(${u.id})</span></td>
-      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#38bdf8;">${ipv4}</td>
-      <td>
-        <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#64748b'}; color:#fff;">
-          ${isIpBanned ? 'Unban IP' : 'Ban IP'}
-        </a>
-      </td>
-    </tr>`;
-  }).join('');
-
-  const ipBanRows = ipBans.map(ip => `<tr>
-    <td style="font-family:monospace; color:#f43f5e; font-size:13px;">${ip}</td>
-    <td><span style="color:#f43f5e; font-weight:bold; font-size:12px;">IP Blocked</span></td>
-    <td>
-      <a href="/admin?action=unban_ip&ip=${encodeURIComponent(ip)}" style="padding:4px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#fff;">
-        Unban IP
-      </a>
-    </td>
-  </tr>`).join('');
-
-  const trendingRows = trendingItems.map((item, idx) => {
-    const agoMin = Math.round((now - (item.lastPlayed || 0)) / 60);
-    const timeAgo = agoMin < 60 ? `${agoMin}m ago` : `${Math.round(agoMin / 60)}h ago`;
-    const userBadges = (item.users || []).slice(0, 4).map((uid: string) => `<span style="font-family:monospace; font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; color:#94a3b8; margin-right:4px;">${uid.slice(0, 6)}...</span>`).join('');
-    const moreUsers = (item.users || []).length > 4 ? `<span style="font-size:11px; color:#38bdf8;">+${item.users.length - 4} more</span>` : '';
-    return `<tr>
-      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
-      <td style="font-family:monospace; font-size:13px; color:#fff;">${item.trackId}</td>
-      <td style="font-weight:700; color:#10b981;">${item.playCount} streams</td>
-      <td style="color:#94a3b8; font-size:12px;">${timeAgo}</td>
-      <td>
-        <span style="font-weight:600; color:#fff; margin-right:6px;">${(item.users || []).length} listener${(item.users || []).length !== 1 ? 's' : ''}:</span>
-        ${userBadges}${moreUsers}
-      </td>
-    </tr>`;
-  }).join('');
+  const rows = renderAdminUserRows(users, bans, ipBans, now);
+  const ipAuditRows = renderAdminIpAuditRows(users, ipBans);
+  const allBansRows = renderAdminBansRows(bans, ipBans);
+  const trendingRows = renderAdminTrendingRows(trendingItems, now);
 
   const mirrorCacheRows = (analytics?.mirrorCaches || []).map((c: any, idx: number) => {
     const remSec = (c.expires_at || 0) - now;
@@ -2611,6 +2667,10 @@ function renderAdminHtml(
             <div style="color:#94a3b8; font-size:11px; margin-top:2px;">Audience Telemetry &bull; D1 Gateway &bull; Live Control</div>
         </div>
         <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+            <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; color:#10b981;">
+                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
+                <span id="live-text">Live Telemetry (3s)</span>
+            </div>
             <a href="/" style="color:#38bdf8; text-decoration:none; font-size:11px; font-weight:600;">Home</a>
             <a href="/status" style="color:#10b981; text-decoration:none; font-size:11px; font-weight:600;">Status</a>
             <a href="/admin?action=logout" style="color:#f43f5e; text-decoration:none; font-weight:700; font-size:11px; padding:4px 10px; border:1px solid rgba(244,63,94,0.3); border-radius:5px;">Sign Out</a>
@@ -2671,16 +2731,28 @@ function renderAdminHtml(
         <a href="/admin?action=toggle_registration" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
             ${isRegClosed ? 'Open Registration' : 'Close Registration'}
         </a>
-        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidate all active sessions and tokens now?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
-            Invalidate All Tokens
+        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidar todos os tokens e sessões ativas globalmente agora?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
+            Invalidar Todos Tokens
         </a>
-        <a href="/admin?action=purge_cache" onclick="return confirm('Purge Edge Cache and trending tracks?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
-            Purge Cache
+        <a href="/admin?action=purge_cache" onclick="return confirm('Purgar cache em memória, incrementar versão do Edge Cache e zerar faixas trending?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
+            Purgar Cache
+        </a>
+        <a href="/admin?action=wipe_trending" onclick="return confirm('Remover faixas trending com <= 1 hit?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#475569; color:#fff;">
+            Limpar 1-Hit Trending
+        </a>
+        <a href="/admin?action=optimize_db" onclick="return confirm('Otimizar SQLite (WAL checkpoint e PRAGMA optimize)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#6366f1; color:#fff;">
+            Otimizar DB
         </a>
         <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap;">
+            <input type="hidden" name="action" value="manual_ban">
+            <input type="text" name="target" placeholder="Banir ID ou IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
+            <input type="text" name="reason" placeholder="Motivo..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
+            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Banir Alvo</button>
+        </form>
+        <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <input type="hidden" name="action" value="manual_revoke">
-            <input type="text" name="target" placeholder="User ID or Token to revoke..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:190px;">
-            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#dc2626; color:#fff; border:none; cursor:pointer;">Revoke</button>
+            <input type="text" name="target" placeholder="User ID ou Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
+            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#f59e0b; color:#040711; border:none; cursor:pointer;">Revogar Token</button>
         </form>
     </div>
 
@@ -2688,19 +2760,19 @@ function renderAdminHtml(
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-label">Active Users (24h)</div>
-            <div class="stat-num" style="color: #10b981;">${active24h}</div>
+            <div class="stat-num" id="kpi-active-24h" style="color: #10b981;">${active24h}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Online Now (15m)</div>
-            <div class="stat-num" style="color: #38bdf8;">${onlineNow}</div>
+            <div class="stat-num" id="kpi-online-now" style="color: #38bdf8;">${onlineNow}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Total Requests (All-Time)</div>
-            <div class="stat-num" style="color: #38bdf8;">${totalRequests}</div>
+            <div class="stat-num" id="kpi-total-requests" style="color: #38bdf8;">${totalRequests}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Average Edge Latency</div>
-            <div class="stat-num" style="color: #10b981;">${avgLatency} ms</div>
+            <div class="stat-num" id="kpi-avg-latency" style="color: #10b981;">${avgLatency} ms</div>
         </div>
     </div>
 
@@ -2866,8 +2938,8 @@ function renderAdminHtml(
                     <th>Recipients / Listeners</th>
                 </tr>
             </thead>
-            <tbody>
-                ${trendingRows || '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#94a3b8;">No stream activity recorded yet.</td></tr>'}
+            <tbody id="trending-tbody">
+                ${trendingRows}
             </tbody>
         </table>
     </div>
@@ -2876,7 +2948,7 @@ function renderAdminHtml(
     <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.5rem;">
         <div>
             <h3 style="margin:0; font-size:1.05rem;">Connected Users & Telemetry</h3>
-            <span style="font-size:11px; color:#94a3b8;">Status atualizado em tempo real (ping a cada 3s) &bull; IPs censurados por padrão</span>
+            <span style="font-size:11px; color:#94a3b8;">Status atualizado em tempo real (telemetria ao vivo a cada 3s) &bull; IPs censurados por padrão</span>
         </div>
         <button type="button" onclick="toggleIpModal()" style="padding:5px 12px; background:#1e293b; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
             <span>🛡️</span> <span>Ver IPs (Painel de Auditoria)</span>
@@ -2903,8 +2975,8 @@ function renderAdminHtml(
                         <th>Ações</th>
                     </tr>
                 </thead>
-                <tbody>
-                    ${ipAuditRows || '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">Nenhum usuário registrado para auditoria.</td></tr>'}
+                <tbody id="ip-audit-tbody">
+                    ${ipAuditRows}
                 </tbody>
             </table>
         </div>
@@ -2927,25 +2999,28 @@ function renderAdminHtml(
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody>
-                ${rows || '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#94a3b8;">No tracked users yet.</td></tr>'}
+            <tbody id="users-tbody">
+                ${rows}
             </tbody>
         </table>
     </div>
 
-    ${ipBans.length > 0 ? `
-        <h3 style="margin: 1.5rem 0 0.4rem 0; font-size: 1.05rem;">Blocked IP Addresses</h3>
-        <div class="table-wrap" style="max-width: 600px;">
+    ${(bans.length > 0 || ipBans.length > 0) ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0;">
+            <h3 style="margin: 0; font-size: 1.05rem;">Alvos Bloqueados (IDs e IPs)</h3>
+            <span style="font-size:11px; color:#94a3b8;">${bans.length + ipBans.length} bloqueios ativos no gateway</span>
+        </div>
+        <div class="table-wrap" style="max-width: 650px;">
             <table>
                 <thead>
                     <tr>
-                        <th>IP Address</th>
-                        <th>Status</th>
-                        <th>Action</th>
+                        <th>Alvo (Discord ID / IP)</th>
+                        <th>Tipo</th>
+                        <th>Ação</th>
                     </tr>
                 </thead>
-                <tbody>
-                    ${ipBanRows}
+                <tbody id="bans-tbody">
+                    ${allBansRows}
                 </tbody>
             </table>
         </div>
@@ -2961,16 +3036,54 @@ function renderAdminHtml(
             }
         }
 
-        // Live dynamic ping simulation & auto-telemetry every 3s
-        setInterval(function() {
-            var badges = document.querySelectorAll('.user-ping');
-            badges.forEach(function(el) {
-                var base = parseInt(el.getAttribute('data-ping'), 10) || 16;
-                var jitter = Math.floor(Math.random() * 5) - 2;
-                var nowVal = Math.max(2, base + jitter);
-                el.textContent = nowVal + 'ms';
-            });
-        }, 3000);
+        // Live Real-Time Polling every 3s
+        var isPolling = true;
+        async function fetchLiveTelemetry() {
+            if (!isPolling || document.hidden) return;
+            try {
+                var res = await fetch('/admin?action=live_telemetry', {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+                if (!res.ok) return;
+                var data = await res.json();
+                if (data.kpis) {
+                    var elAct = document.getElementById('kpi-active-24h');
+                    if (elAct && data.kpis.active24h !== undefined) elAct.textContent = data.kpis.active24h;
+                    var elOn = document.getElementById('kpi-online-now');
+                    if (elOn && data.kpis.onlineNow !== undefined) elOn.textContent = data.kpis.onlineNow;
+                    var elReq = document.getElementById('kpi-total-requests');
+                    if (elReq && data.kpis.totalRequests !== undefined) elReq.textContent = data.kpis.totalRequests;
+                    var elLat = document.getElementById('kpi-avg-latency');
+                    if (elLat && data.kpis.avgLatency !== undefined) elLat.textContent = data.kpis.avgLatency + ' ms';
+                }
+                if (data.usersHtml) {
+                    var uBody = document.getElementById('users-tbody');
+                    if (uBody) uBody.innerHTML = data.usersHtml;
+                }
+                if (data.trendingHtml) {
+                    var tBody = document.getElementById('trending-tbody');
+                    if (tBody) tBody.innerHTML = data.trendingHtml;
+                }
+                if (data.ipAuditHtml) {
+                    var ipBody = document.getElementById('ip-audit-tbody');
+                    if (ipBody) ipBody.innerHTML = data.ipAuditHtml;
+                }
+                if (data.bansHtml) {
+                    var bBody = document.getElementById('bans-tbody');
+                    if (bBody) bBody.innerHTML = data.bansHtml;
+                }
+                var lt = document.getElementById('live-text');
+                if (lt) {
+                    var nowTime = new Date().toLocaleTimeString();
+                    lt.textContent = 'Live • ' + nowTime;
+                }
+            } catch (e) {
+                var lt = document.getElementById('live-text');
+                if (lt) lt.textContent = 'Reconnecting...';
+            }
+        }
+        setInterval(fetchLiveTelemetry, 3000);
     </script>
 </body>
 </html>`;
@@ -3859,6 +3972,183 @@ export default {
       return new Response('Module not found', { status: 404, headers: corsHeaders });
     }
 
+    // ── Admin Dashboard Telemetry Fetcher (Full DB Aggregation) ─────────────
+    async function getAdminDashboardData(env: Env) {
+      let usersList: any[] = [];
+      const bansList: string[] = [];
+      const ipBansList: string[] = [];
+      const hourlyCounts = new Array(24).fill(0);
+      const osStats: Record<string, number> = {};
+      let trendingList: any[] = [];
+      let mirrorCaches: any[] = [];
+      let registrationClosed = false;
+      let tokensRevokedAt = 0;
+      let trendingCacheActive = true;
+      const kpis = {
+        totalUsers: 0,
+        active24h: 0,
+        onlineNow: 0,
+        totalRequests: 0,
+        avgLatency: 24
+      };
+
+      const regVal = await getSystemSetting(env, 'registration_closed', '0');
+      registrationClosed = regVal === '1';
+
+      const tokVal = await getSystemSetting(env, 'tokens_revoked_at', '0');
+      if (tokVal) tokensRevokedAt = parseInt(tokVal, 10) || 0;
+
+      const tcVal = await getSystemSetting(env, 'trending_cache_enabled', 'true');
+      trendingCacheActive = tcVal !== 'false';
+
+      if (env?.DB) {
+        try {
+          const kpiRow = await env.DB.prepare(`
+            SELECT 
+              (SELECT COUNT(*) FROM users) as total_users,
+              (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 86400) as active_24h,
+              (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 900) as online_now,
+              (SELECT COALESCE(SUM(requests), 0) FROM users) as total_requests,
+              (SELECT COALESCE(ROUND(AVG(latency_ms)), 24) FROM user_activity WHERE latency_ms > 0 AND latency_ms < 5000) as avg_latency
+          `).first() as any;
+
+          if (kpiRow) {
+            kpis.totalUsers = Number(kpiRow.total_users) || 0;
+            kpis.active24h = Number(kpiRow.active_24h) || 0;
+            kpis.onlineNow = Number(kpiRow.online_now) || 0;
+            kpis.totalRequests = Number(kpiRow.total_requests) || 0;
+            kpis.avgLatency = Number(kpiRow.avg_latency) || 24;
+          }
+
+          const userRows = await env.DB.prepare(`
+            SELECT u.*,
+              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
+              (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'stream' ORDER BY timestamp DESC LIMIT 1) as last_stream,
+              (SELECT latency_ms FROM user_activity WHERE user_id = u.id AND latency_ms > 0 ORDER BY timestamp DESC LIMIT 1) as latest_latency
+            FROM users u
+            ORDER BY u.last_active DESC
+            LIMIT 100
+          `).all();
+
+          if (userRows.results && userRows.results.length > 0) {
+            usersList = userRows.results.map((r: any) => ({
+              id: r.id,
+              username: r.username,
+              avatar: r.avatar,
+              last_active: r.last_active,
+              last_ip: r.last_ip,
+              country: r.country,
+              os: r.os,
+              client: r.client_type,
+              requests: r.requests || 1,
+              latency_ms: r.latest_latency || 0,
+              latest_latency: r.latest_latency || 0,
+              last_search: r.last_search || '',
+              last_stream: r.last_stream || ''
+            }));
+          }
+
+          const banRows = await env.DB.prepare(`SELECT type, target FROM bans`).all();
+          if (banRows.results) {
+            for (const b of banRows.results as any[]) {
+              if (b.type === 'id') bansList.push(b.target);
+              if (b.type === 'ip') ipBansList.push(b.target);
+            }
+          }
+
+          const hourlyRows = await env.DB.prepare(`
+            SELECT CAST(strftime('%H', timestamp, 'unixepoch') AS INTEGER) as hr, COUNT(*) as cnt
+            FROM user_activity
+            WHERE timestamp >= (unixepoch() - 86400)
+            GROUP BY hr
+          `).all();
+          if (hourlyRows.results) {
+            for (const h of hourlyRows.results as any[]) {
+              if (typeof h.hr === 'number' && h.hr >= 0 && h.hr < 24) {
+                hourlyCounts[h.hr] = h.cnt;
+              }
+            }
+          }
+
+          const osRows = await env.DB.prepare(`SELECT os, COUNT(*) as cnt FROM users GROUP BY os`).all();
+          if (osRows.results) {
+            for (const o of osRows.results as any[]) {
+              if (o.os) osStats[o.os] = o.cnt;
+            }
+          }
+
+          const trendingRows = await env.DB.prepare(`
+            SELECT query_or_track as trackId, COUNT(*) as playCount, MAX(timestamp) as lastPlayed, GROUP_CONCAT(DISTINCT user_id) as rawUsers
+            FROM user_activity
+            WHERE action = 'stream' AND query_or_track != ''
+            GROUP BY query_or_track
+            ORDER BY playCount DESC
+            LIMIT 10
+          `).all();
+
+          if (trendingRows.results) {
+            trendingList = trendingRows.results.map((r: any) => ({
+              trackId: r.trackId,
+              playCount: r.playCount,
+              lastPlayed: r.lastPlayed,
+              users: r.rawUsers ? r.rawUsers.split(',') : []
+            }));
+          }
+
+          const cacheRows = await env.DB.prepare(`
+            SELECT t.track_id, t.title, t.artist, t.direct_url, t.host_provider, t.hits, t.created_at, t.expires_at,
+                   (SELECT COUNT(DISTINCT user_id) FROM user_activity WHERE query_or_track = t.track_id AND action = 'stream' AND timestamp >= (strftime('%s', 'now') - 604800)) as listeners_7d
+            FROM trending_tracks t
+            ORDER BY t.hits DESC, t.created_at DESC
+            LIMIT 50
+          `).all();
+          if (cacheRows.results) {
+            mirrorCaches = cacheRows.results;
+          }
+        } catch (e: any) {
+          console.error('Error fetching admin data from D1:', e);
+        }
+      }
+
+      // KV fallback if D1 has no users or failed
+      if (usersList.length === 0 && env?.BITCHORD_KV) {
+        try {
+          const list = await env.BITCHORD_KV.list({ prefix: 'user:' });
+          for (const key of list.keys) {
+            const val = await env.BITCHORD_KV.get(key.name);
+            if (val) {
+              try { usersList.push(JSON.parse(val)); } catch {}
+            }
+          }
+          usersList.sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
+
+          const banList = await env.BITCHORD_KV.list({ prefix: 'ban:' });
+          for (const key of banList.keys) {
+            bansList.push(key.name.slice(4));
+          }
+
+          const ipBanList = await env.BITCHORD_KV.list({ prefix: 'ban_ip:' });
+          for (const key of ipBanList.keys) {
+            ipBansList.push(key.name.slice(7));
+          }
+        } catch {}
+      }
+
+      return {
+        kpis,
+        usersList,
+        bansList,
+        ipBansList,
+        hourlyCounts,
+        osStats,
+        trendingList,
+        mirrorCaches,
+        registrationClosed,
+        tokensRevokedAt,
+        trendingCacheActive
+      };
+    }
+
     // ── Admin Panel (/admin) ────────────────────────────────────────────────
     if (path === 'admin') {
       const cookies = parseCookies(request.headers.get('cookie'));
@@ -3948,6 +4238,35 @@ export default {
             }
           }
 
+          if (adminLogged && formData.get('action') === 'manual_ban') {
+            const rawTarget = ((formData.get('target') as string) || '').trim();
+            const reason = ((formData.get('reason') as string) || 'Banido manualmente via admin').trim();
+            if (rawTarget) {
+              const isIp = rawTarget.includes('.') || rawTarget.includes(':');
+              const type = isIp ? 'ip' : 'id';
+              if (env?.DB) {
+                try {
+                  await env.DB.prepare(`INSERT OR REPLACE INTO bans (type, target, reason, created_at) VALUES (?, ?, ?, unixepoch())`).bind(type, rawTarget, reason).run();
+                } catch {}
+              }
+              if (env?.BITCHORD_KV) {
+                try {
+                  if (isIp) await env.BITCHORD_KV.put(`ban_ip:${rawTarget}`, 'true');
+                  else await env.BITCHORD_KV.put(`ban:${rawTarget}`, 'true');
+                } catch {}
+              }
+              if (!isIp) {
+                const nowSec = String(Math.floor(Date.now() / 1000));
+                await setSystemSetting(env, `revoked_user_${rawTarget}`, nowSec);
+                if (env?.BITCHORD_KV) {
+                  try { await env.BITCHORD_KV.put(`revoked_user:${rawTarget}`, nowSec, { expirationTtl: 86400 }); } catch {}
+                }
+              }
+              return redirectAdmin(`${type.toUpperCase()} ${rawTarget} banido com sucesso.`);
+            }
+            return redirectAdmin(undefined, 'Alvo (ID ou IP) é obrigatório.');
+          }
+
           if (adminLogged && formData.get('action') === 'manual_revoke') {
             const target = ((formData.get('target') as string) || '').trim();
             if (target) {
@@ -4005,13 +4324,18 @@ export default {
       if (action === 'ban' && targetId) {
         if (env.DB) {
           try {
-            await env.DB.prepare(`INSERT OR REPLACE INTO bans (type, target, created_at) VALUES ('id', ?, unixepoch())`).bind(targetId).run();
+            await env.DB.prepare(`INSERT OR REPLACE INTO bans (type, target, reason, created_at) VALUES ('id', ?, 'Banido via admin', unixepoch())`).bind(targetId).run();
           } catch {}
         }
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.put(`ban:${targetId}`, 'true');
         }
-        return redirectAdmin(`User ${targetId} banned.`);
+        const nowSec = String(Math.floor(Date.now() / 1000));
+        await setSystemSetting(env, `revoked_user_${targetId}`, nowSec);
+        if (env?.BITCHORD_KV) {
+          try { await env.BITCHORD_KV.put(`revoked_user:${targetId}`, nowSec, { expirationTtl: 86400 }); } catch {}
+        }
+        return redirectAdmin(`Usuário ${targetId} banido e tokens revogados.`);
       } else if (action === 'unban' && targetId) {
         if (env.DB) {
           try {
@@ -4021,17 +4345,17 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`ban:${targetId}`);
         }
-        return redirectAdmin(`User ${targetId} unbanned.`);
+        return redirectAdmin(`Usuário ${targetId} desbanido.`);
       } else if (action === 'ban_ip' && targetIp) {
         if (env.DB) {
           try {
-            await env.DB.prepare(`INSERT OR REPLACE INTO bans (type, target, created_at) VALUES ('ip', ?, unixepoch())`).bind(targetIp).run();
+            await env.DB.prepare(`INSERT OR REPLACE INTO bans (type, target, reason, created_at) VALUES ('ip', ?, 'IP banido via admin', unixepoch())`).bind(targetIp).run();
           } catch {}
         }
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.put(`ban_ip:${targetIp}`, 'true');
         }
-        return redirectAdmin(`IP ${targetIp} banned.`);
+        return redirectAdmin(`IP ${targetIp} banido.`);
       } else if (action === 'unban_ip' && targetIp) {
         if (env.DB) {
           try {
@@ -4041,7 +4365,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`ban_ip:${targetIp}`);
         }
-        return redirectAdmin(`IP ${targetIp} unbanned.`);
+        return redirectAdmin(`IP ${targetIp} desbanido.`);
       } else if (action === 'renew_manual_token' && targetId) {
         const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours
         const payload = `v4|${targetId}|${exp}`;
@@ -4082,14 +4406,17 @@ export default {
       } else if (action === 'invalidate_tokens') {
         const nowSec = String(Math.floor(Date.now() / 1000));
         await setSystemSetting(env, 'tokens_revoked_at', nowSec);
-        return redirectAdmin('All user tokens have been globally invalidated.');
+        if (env?.BITCHORD_KV) {
+          try { await env.BITCHORD_KV.put('setting:tokens_revoked_at', nowSec); } catch {}
+        }
+        return redirectAdmin('Todos os tokens ativos foram invalidados globalmente.');
       } else if (action === 'revoke_user_token' && targetId) {
         const nowSec = String(Math.floor(Date.now() / 1000));
         await setSystemSetting(env, `revoked_user_${targetId}`, nowSec);
         if (env?.BITCHORD_KV) {
           try { await env.BITCHORD_KV.put(`revoked_user:${targetId}`, nowSec, { expirationTtl: 86400 }); } catch {}
         }
-        return redirectAdmin(`Tokens for user ${targetId} invalidated.`);
+        return redirectAdmin(`Tokens do usuário ${targetId} invalidados com sucesso.`);
       } else if (action === 'manual_revoke') {
         const target = (url.searchParams.get('target') || targetId || '').trim();
         if (target) {
@@ -4122,12 +4449,12 @@ export default {
               if (env?.BITCHORD_KV) {
                 try { await env.BITCHORD_KV.put(`revoked_user:${extractedUserId}`, nowSec, { expirationTtl: 86400 }); } catch {}
               }
-              return redirectAdmin(`Token revoked and user ${extractedUserId} invalidated.`);
+              return redirectAdmin(`Token revogado e usuário ${extractedUserId} invalidado.`);
             }
-            return redirectAdmin('Token revoked successfully.');
+            return redirectAdmin('Token revogado com sucesso.');
           }
         } else {
-          return redirectAdmin(undefined, 'Target user ID or token is required.');
+          return redirectAdmin(undefined, 'Alvo (User ID ou Token) é obrigatório.');
         }
       } else if (action === 'purge_cache') {
         if (env?.DB) {
@@ -4140,10 +4467,28 @@ export default {
             await env.BITCHORD_KV.delete('trending_cache');
           } catch {}
         }
+        if (typeof caches !== 'undefined' && (caches as any).default?.delete) {
+          try { await (caches as any).default.delete(); } catch {}
+        }
         const curCv = parseInt(await getSystemSetting(env, 'cache_version', '1'), 10) || 1;
         const nextCv = String(curCv + 1);
         await setSystemSetting(env, 'cache_version', nextCv);
-        return redirectAdmin(`Cache purged successfully. Edge cache version bumped to v${nextCv} and D1 trending tracks wiped.`);
+        return redirectAdmin(`Cache purgado com sucesso. Versão do Edge Cache atualizada para v${nextCv} e faixas trending zeradas.`);
+      } else if (action === 'wipe_trending') {
+        if (env?.DB) {
+          try {
+            await env.DB.prepare(`DELETE FROM trending_tracks WHERE hits <= 1`).run();
+          } catch {}
+        }
+        return redirectAdmin('Trending tracks com <= 1 hit removidas com sucesso.');
+      } else if (action === 'optimize_db') {
+        if (env?.DB) {
+          try {
+            await env.DB.prepare(`PRAGMA optimize;`).run();
+            await env.DB.prepare(`PRAGMA wal_checkpoint(TRUNCATE);`).run();
+          } catch {}
+        }
+        return redirectAdmin('Banco de dados otimizado com sucesso (WAL checkpoint e PRAGMA optimize concluídos).');
       } else if (action === 'delete_cache_track') {
         const tid = (url.searchParams.get('track_id') || '').trim();
         if (tid && env?.DB) {
@@ -4166,158 +4511,52 @@ export default {
         const nextVal = current ? 'false' : 'true';
         await setSystemSetting(env, 'trending_cache_enabled', nextVal);
         return redirectAdmin(`Trending cache mirror ${nextVal === 'true' ? 'ATIVADO (Usando Fileditch/Nestrip Mirrors)' : 'PAUSADO (Bypass direto para as engines padrão)'}.`);
+      } else if (action === 'live_telemetry') {
+        const data = await getAdminDashboardData(env);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const usersHtml = renderAdminUserRows(data.usersList, data.bansList, data.ipBansList, nowSec);
+        const ipAuditHtml = renderAdminIpAuditRows(data.usersList, data.ipBansList);
+        const trendingHtml = renderAdminTrendingRows(data.trendingList, nowSec);
+        const bansHtml = renderAdminBansRows(data.bansList, data.ipBansList);
+
+        return new Response(JSON.stringify({
+          kpis: data.kpis,
+          usersHtml,
+          ipAuditHtml,
+          trendingHtml,
+          bansHtml,
+          timestamp: nowSec
+        }), {
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0'
+          }
+        });
       }
 
       // Fetch users, bans, audience analytics & trending from D1
       try {
-        let usersList: any[] = [];
-        const bansList: string[] = [];
-        const ipBansList: string[] = [];
-        const hourlyCounts = new Array(24).fill(0);
-        const osStats: Record<string, number> = {};
-        let trendingList: any[] = [];
-        let mirrorCaches: any[] = [];
-        let registrationClosed = false;
-        let tokensRevokedAt = 0;
-        let trendingCacheActive = true;
-
-        const regVal = await getSystemSetting(env, 'registration_closed', '0');
-        registrationClosed = regVal === '1';
-
-        const tokVal = await getSystemSetting(env, 'tokens_revoked_at', '0');
-        if (tokVal) tokensRevokedAt = parseInt(tokVal, 10) || 0;
-
-        const tcVal = await getSystemSetting(env, 'trending_cache_enabled', 'true');
-        trendingCacheActive = tcVal !== 'false';
-
-        if (env.DB) {
-          try {
-            const userRows = await env.DB.prepare(`
-              SELECT u.*,
-                (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'search' ORDER BY timestamp DESC LIMIT 1) as last_search,
-                (SELECT query_or_track FROM user_activity WHERE user_id = u.id AND action = 'stream' ORDER BY timestamp DESC LIMIT 1) as last_stream
-              FROM users u
-              ORDER BY u.last_active DESC
-              LIMIT 100
-            `).all();
-
-            if (userRows.results && userRows.results.length > 0) {
-              usersList = userRows.results.map((r: any) => ({
-                id: r.id,
-                username: r.username,
-                avatar: r.avatar,
-                last_active: r.last_active,
-                last_ip: r.last_ip,
-                country: r.country,
-                os: r.os,
-                client: r.client_type,
-                requests: r.requests || 1,
-                latency_ms: 0,
-                last_search: r.last_search || '',
-                last_stream: r.last_stream || ''
-              }));
-            }
-
-            const banRows = await env.DB.prepare(`SELECT type, target FROM bans`).all();
-            if (banRows.results) {
-              for (const b of banRows.results as any[]) {
-                if (b.type === 'id') bansList.push(b.target);
-                if (b.type === 'ip') ipBansList.push(b.target);
-              }
-            }
-
-            const hourlyRows = await env.DB.prepare(`
-              SELECT CAST(strftime('%H', timestamp, 'unixepoch') AS INTEGER) as hr, COUNT(*) as cnt
-              FROM user_activity
-              WHERE timestamp >= (unixepoch() - 86400)
-              GROUP BY hr
-            `).all();
-            if (hourlyRows.results) {
-              for (const h of hourlyRows.results as any[]) {
-                if (typeof h.hr === 'number' && h.hr >= 0 && h.hr < 24) {
-                  hourlyCounts[h.hr] = h.cnt;
-                }
-              }
-            }
-
-            const osRows = await env.DB.prepare(`SELECT os, COUNT(*) as cnt FROM users GROUP BY os`).all();
-            if (osRows.results) {
-              for (const o of osRows.results as any[]) {
-                if (o.os) osStats[o.os] = o.cnt;
-              }
-            }
-
-            const trendingRows = await env.DB.prepare(`
-              SELECT query_or_track as trackId, COUNT(*) as playCount, MAX(timestamp) as lastPlayed, GROUP_CONCAT(DISTINCT user_id) as rawUsers
-              FROM user_activity
-              WHERE action = 'stream' AND query_or_track != ''
-              GROUP BY query_or_track
-              ORDER BY playCount DESC
-              LIMIT 10
-            `).all();
-
-            if (trendingRows.results) {
-              trendingList = trendingRows.results.map((r: any) => ({
-                trackId: r.trackId,
-                playCount: r.playCount,
-                lastPlayed: r.lastPlayed,
-                users: r.rawUsers ? r.rawUsers.split(',') : []
-              }));
-            }
-
-            const cacheRows = await env.DB.prepare(`
-              SELECT t.track_id, t.title, t.artist, t.direct_url, t.host_provider, t.hits, t.created_at, t.expires_at,
-                     (SELECT COUNT(DISTINCT user_id) FROM user_activity WHERE query_or_track = t.track_id AND action = 'stream' AND timestamp >= (strftime('%s', 'now') - 604800)) as listeners_7d
-              FROM trending_tracks t
-              ORDER BY t.hits DESC, t.created_at DESC
-              LIMIT 50
-            `).all();
-            if (cacheRows.results) {
-              mirrorCaches = cacheRows.results;
-            }
-          } catch (e: any) {
-            console.error('Error fetching admin data from D1:', e);
-          }
-        }
-
-        // KV fallback if D1 has no users or failed
-        if (usersList.length === 0 && env.BITCHORD_KV) {
-          try {
-            const list = await env.BITCHORD_KV.list({ prefix: 'user:' });
-            for (const key of list.keys) {
-              const val = await env.BITCHORD_KV.get(key.name);
-              if (val) {
-                try { usersList.push(JSON.parse(val)); } catch {}
-              }
-            }
-            usersList.sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
-
-            const banList = await env.BITCHORD_KV.list({ prefix: 'ban:' });
-            for (const key of banList.keys) {
-              bansList.push(key.name.slice(4));
-            }
-
-            const ipBanList = await env.BITCHORD_KV.list({ prefix: 'ban_ip:' });
-            for (const key of ipBanList.keys) {
-              ipBansList.push(key.name.slice(7));
-            }
-          } catch {}
-        }
-
+        const data = await getAdminDashboardData(env);
         const queryMsg = url.searchParams.get('msg') || '';
         const queryErr = url.searchParams.get('error') || '';
-        const html = renderAdminHtml(usersList, bansList, ipBansList, queryErr, true, {
-          hourlyCounts,
-          osStats,
-          trendingList,
-          mirrorCaches,
-          trendingCacheActive,
-          registrationClosed,
-          tokensRevokedAt,
+        const html = renderAdminHtml(data.usersList, data.bansList, data.ipBansList, queryErr, true, {
+          hourlyCounts: data.hourlyCounts,
+          osStats: data.osStats,
+          trendingList: data.trendingList,
+          mirrorCaches: data.mirrorCaches,
+          trendingCacheActive: data.trendingCacheActive,
+          registrationClosed: data.registrationClosed,
+          tokensRevokedAt: data.tokensRevokedAt,
+          kpis: data.kpis,
           msg: queryMsg
         });
         return new Response(html, {
-          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
         });
       } catch (err: any) {
         return new Response(`Admin Render Error: ${err?.stack || err?.message || err}`, {
