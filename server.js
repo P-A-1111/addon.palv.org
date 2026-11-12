@@ -152,6 +152,11 @@ const server = http.createServer(async (req, res) => {
       }
     });
 
+    const cc = response.headers.get('cache-control') || '';
+    if (cc.includes('public') && !cc.includes('no-store')) {
+      res.setHeader('X-LiteSpeed-Cache-Control', cc);
+    }
+
     if (response.body) {
       const reader = response.body.getReader();
       while (true) {
