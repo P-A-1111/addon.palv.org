@@ -2047,6 +2047,89 @@ function renderDashboardHtml(
             </div>
         </section>
 
+        <!-- Changelog Timeline -->
+        <section class="card" id="changelog-section" style="border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(56, 189, 248, 0.02);">
+            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
+                    Changelog
+                </div>
+                <span class="pill pill-accent mono" id="changelog-badge" style="display:none;">Novo</span>
+            </div>
+            <p class="card-desc">Recent updates and improvements to the BitChord Gateway:</p>
+            <div class="changelog-timeline" id="changelog-timeline">
+                <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">Loading changelog...</div>
+            </div>
+        </section>
+
+        <!-- User Session Panel (Authenticated Users Only) -->
+        ${activeToken && user ? `
+        <section class="card" id="session-panel" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03);">
+            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                    Sessão Ativa - 12h
+                </div>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <span class="pill pill-emerald mono" id="session-countdown">Carregando...</span>
+                    <button class="btn-secondary" id="earlyRenewBtn" style="font-size:0.75rem; padding:0.35rem 0.7rem;" onclick="renewSession()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                        Renovar Agora
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Progress Ring -->
+            <div style="display:flex; align-items:center; justify-content:center; gap:2rem; margin:1.5rem 0; flex-wrap:wrap;">
+                <div class="progress-ring-container" style="position:relative; width:120px; height:120px;">
+                    <svg width="120" height="120" style="transform:rotate(-90deg);">
+                        <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+                        <circle id="progress-ring" cx="60" cy="60" r="54" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="339" style="transition:stroke-dashoffset 1s ease, stroke 0.3s;"/>
+                    </svg>
+                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center;">
+                        <div id="progress-percent" style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'JetBrains Mono', monospace;">100%</div>
+                        <div style="font-size:0.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Sessão</div>
+                    </div>
+                </div>
+                
+                <div style="text-align:left; min-width:200px;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                        <span class="pill" id="session-status-badge" style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; font-weight:700;">Ativa</span>
+                    </div>
+                    <div style="font-size:0.8rem; color:#94a3b8; line-height:1.8;">
+                        <div><strong>Iniciada:</strong> <span id="session-started">-</span></div>
+                        <div><strong>Expira:</strong> <span id="session-expires">-</span></div>
+                        <div><strong>Tempo restante:</strong> <span id="session-remaining">-</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Device Fingerprint Card -->
+            <div style="margin-top:1rem; padding:1rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px;">
+                <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    <strong style="color:#fff;">Device Fingerprint</strong>
+                    <span class="pill" style="font-size:0.6rem; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#38bdf8;">Único por dispositivo</span>
+                </div>
+                <div style="font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:#94a3b8; word-break:break-all;" id="device-fingerprint">Gerando...</div>
+            </div>
+
+            <!-- Session History Toggle -->
+            <div style="margin-top:1rem;">
+                <button class="btn-secondary" id="toggleHistoryBtn" onclick="toggleSessionHistory()" style="width:100%; justify-content:center;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path></svg>
+                    <span id="historyBtnText">Ver Histórico de Sessões</span>
+                </button>
+            </div>
+            
+            <!-- Session History Panel (Hidden by default) -->
+            <div id="session-history-panel" style="display:none; margin-top:1rem; max-height:300px; overflow-y:auto;">
+                <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.5rem; text-align:center;">Últimas 50 sessões</div>
+                <div id="session-history-list" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+            </div>
+        </section>
+        ` : ''}
+
         <footer>
             <div class="footer-row">
                 <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 prodpwh addon. All rights reserved.</div>
@@ -2214,6 +2297,278 @@ function renderDashboardHtml(
         setInterval(function() { if (!document.hidden) updateFlipStats(); }, 5000);
         loadTrendingTracks();
         setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
+
+        // Changelog Timeline
+        function loadChangelog() {
+            fetch('/api/changelog', { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    var container = document.getElementById('changelog-timeline');
+                    var badge = document.getElementById('changelog-badge');
+                    if (!container) return;
+                    if (!d.entries || d.entries.length === 0) {
+                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">No updates yet.</div>';
+                        return;
+                    }
+                    var html = '';
+                    var lastSeen = localStorage.getItem('changelog_last_seen') || '0';
+                    var hasNew = false;
+                    for (var i = 0; i < d.entries.length; i++) {
+                        var e = d.entries[i];
+                        var ts = new Date(e.committed_at * 1000);
+                        var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                        var typeLabel = e.type === 'feat' ? 'Nova Funcionalidade' : (e.type === 'fix' ? 'Correção' : (e.type === 'chore' ? 'Manutenção' : (e.type === 'refactor' ? 'Refatoração' : (e.type === 'docs' ? 'Documentação' : (e.type === 'perf' ? 'Performance' : e.type)))));
+                        var typeColor = e.type === 'feat' ? '#38bdf8' : (e.type === 'fix' ? '#ef4444' : (e.type === 'chore' ? '#f59e0b' : (e.type === 'refactor' ? '#a855f7' : (e.type === 'docs' ? '#10b981' : (e.type === 'perf' ? '#14b8a6' : '#64748b')))));
+                        var commitShort = e.commit_hash ? e.commit_hash.slice(0, 7) : '';
+                        var isNew = e.committed_at > parseInt(lastSeen);
+                        if (isNew) hasNew = true;
+                        html += '<div class="changelog-entry" style="display:flex; gap:1rem; padding:0.75rem 0; border-bottom:1px solid rgba(255,255,255,0.05);">' +
+                            '<div style="flex:0 0 140px; font-size:0.7rem; color:#94a3b8; font-family:monospace; white-space:nowrap;">' + dateStr + '</div>' +
+                            '<div style="flex:1; min-width:0;">' +
+                                '<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.25rem;">' +
+                                    '<span class="pill" style="font-size:0.6rem; background:' + typeColor + '22; border:1px solid ' + typeColor + '44; color:' + typeColor + '; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">' + typeLabel + '</span>' +
+                                    (commitShort ? '<span style="font-size:0.65rem; color:#475569; font-family:monospace;">' + commitShort + '</span>' : '') +
+                                    (isNew ? '<span class="pill pill-emerald" style="font-size:0.6rem;">Novo</span>' : '') +
+                                '</div>' +
+                                '<div style="font-weight:600; color:#fff; font-size:0.85rem;">' + esc(e.title) + '</div>' +
+                                (e.body ? '<div style="color:#94a3b8; font-size:0.75rem; margin-top:0.25rem; line-height:1.5;">' + esc(e.body) + '</div>' : '') +
+                            '</div>' +
+                        '</div>';
+                    }
+                    container.innerHTML = html;
+                    if (badge) badge.style.display = hasNew ? 'inline-flex' : 'none';
+                })
+                .catch(function() {
+                    var container = document.getElementById('changelog-timeline');
+                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.8rem;">Failed to load changelog.</div>';
+                });
+        }
+
+        // Session Panel Functions
+        function generateFingerprint() {
+            var canvas = document.createElement('canvas');
+            canvas.width = 1;
+            canvas.height = 1;
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgb(255,0,0)';
+            ctx.fillRect(0, 0, 1, 1);
+            var fp = [
+                navigator.userAgent,
+                navigator.language,
+                screen.width + 'x' + screen.height + 'x' + screen.colorDepth,
+                Intl.DateTimeFormat().resolvedOptions().timeZone,
+                navigator.hardwareConcurrency || 'unknown',
+                navigator.deviceMemory || 'unknown',
+                canvas.toDataURL()
+            ].join('|');
+            return crypto.subtle.digest('SHA-256', new TextEncoder().encode(fp))
+                .then(function(buf) {
+                    return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+                })
+                .catch(function() { return 'fp_error'; });
+        }
+
+        function formatDuration(sec) {
+            if (sec <= 0) return 'Expirada';
+            var h = Math.floor(sec / 3600);
+            var m = Math.floor((sec % 3600) / 60);
+            var s = sec % 60;
+            return (h > 0 ? h + 'h ' : '') + (m > 0 ? m + 'm ' : '') + s + 's';
+        }
+
+        function updateSessionCountdown() {
+            var token = window.ACTIVE_TOKEN;
+            if (!token) return;
+            var payload = token.split('.')[1];
+            if (!payload) return;
+            try {
+                var decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+                var exp = decoded.exp;
+                if (!exp) return;
+                var now = Math.floor(Date.now() / 1000);
+                var remaining = exp - now;
+                var countdownEl = document.getElementById('session-countdown');
+                var remainingEl = document.getElementById('session-remaining');
+                var progressRing = document.getElementById('progress-ring');
+                var progressPercent = document.getElementById('progress-percent');
+                var statusBadge = document.getElementById('session-status-badge');
+                if (countdownEl) countdownEl.textContent = formatDuration(remaining);
+                if (remainingEl) remainingEl.textContent = formatDuration(remaining);
+                var totalSec = 12 * 3600;
+                var pct = Math.max(0, Math.min(100, (remaining / totalSec) * 100));
+                var circumference = 2 * Math.PI * 54;
+                var offset = circumference * (1 - pct / 100);
+                if (progressRing) progressRing.style.strokeDashoffset = offset;
+                if (progressPercent) progressPercent.textContent = Math.round(pct) + '%';
+                if (remaining <= 0) {
+                    if (statusBadge) {
+                        statusBadge.textContent = 'Expirada';
+                        statusBadge.style.background = 'rgba(239,68,68,0.15)';
+                        statusBadge.style.borderColor = 'rgba(239,68,68,0.3)';
+                        statusBadge.style.color = '#ef4444';
+                    }
+                    if (progressRing) progressRing.style.stroke = '#ef4444';
+                } else if (remaining < 3600) {
+                    if (statusBadge) {
+                        statusBadge.textContent = 'Expirando em breve';
+                        statusBadge.style.background = 'rgba(245,158,11,0.15)';
+                        statusBadge.style.borderColor = 'rgba(245,158,11,0.3)';
+                        statusBadge.style.color = '#f59e0b';
+                    }
+                    if (progressRing) progressRing.style.stroke = '#f59e0b';
+                }
+            } catch(e) {}
+        }
+
+        function loadSessionDetails() {
+            var token = window.ACTIVE_TOKEN;
+            if (!token) return;
+            var payload = token.split('.')[1];
+            if (!payload) return;
+            try {
+                var decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+                var iat = decoded.iat;
+                var exp = decoded.exp;
+                var startedEl = document.getElementById('session-started');
+                var expiresEl = document.getElementById('session-expires');
+                if (iat && startedEl) startedEl.textContent = new Date(iat * 1000).toLocaleString('pt-BR');
+                if (exp && expiresEl) expiresEl.textContent = new Date(exp * 1000).toLocaleString('pt-BR');
+            } catch(e) {}
+        }
+
+        function loadDeviceFingerprint() {
+            generateFingerprint().then(function(fp) {
+                var el = document.getElementById('device-fingerprint');
+                if (el) el.textContent = fp;
+            });
+        }
+
+        function renewSession() {
+            var btn = document.getElementById('earlyRenewBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Renovando...';
+            }
+            fetch('/?action=renew_token&token=' + encodeURIComponent(window.ACTIVE_TOKEN), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d.success && d.token) {
+                        window.ACTIVE_TOKEN = d.token;
+                        localStorage.setItem('bitchord_token', d.token);
+                        updateSessionCountdown();
+                        loadSessionDetails();
+                        if (btn) {
+                            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Renovado!';
+                            btn.style.background = '#10b981';
+                            setTimeout(function() {
+                                btn.disabled = false;
+                                btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
+                                btn.style.background = '';
+                            }, 2000);
+                        }
+                    } else {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
+                            alert('Falha ao renovar: ' + (d.error || 'Erro desconhecido'));
+                        }
+                    }
+                })
+                .catch(function() {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
+                        alert('Erro de rede ao tentar renovar.');
+                    }
+                });
+        }
+
+        function toggleSessionHistory() {
+            var panel = document.getElementById('session-history-panel');
+            var btn = document.getElementById('toggleHistoryBtn');
+            var text = document.getElementById('historyBtnText');
+            if (!panel || !btn || !text) return;
+            if (panel.style.display === 'none') {
+                panel.style.display = 'block';
+                text.textContent = 'Ocultar Histórico de Sessões';
+                loadSessionHistory();
+            } else {
+                panel.style.display = 'none';
+                text.textContent = 'Ver Histórico de Sessões';
+            }
+        }
+
+        function loadSessionHistory() {
+            var token = window.ACTIVE_TOKEN;
+            if (!token) return;
+            fetch('/api/session/history?token=' + encodeURIComponent(token), { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    var container = document.getElementById('session-history-list');
+                    if (!container) return;
+                    if (!d.sessions || d.sessions.length === 0) {
+                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.75rem;">Nenhuma sessão anterior encontrada.</div>';
+                        return;
+                    }
+                    var html = '';
+                    for (var i = 0; i < d.sessions.length; i++) {
+                        var s = d.sessions[i];
+                        var created = s.created_at ? new Date(s.created_at * 1000).toLocaleString('pt-BR') : '-';
+                        var expires = s.expires_at ? new Date(s.expires_at * 1000).toLocaleString('pt-BR') : '-';
+                        var revoked = s.revoked_at ? new Date(s.revoked_at * 1000).toLocaleString('pt-BR') : null;
+                        var statusColor = s.status === 'active' ? '#10b981' : (s.status === 'revoked' ? '#ef4444' : '#f59e0b');
+                        var statusLabel = s.status === 'active' ? 'Ativa' : (s.status === 'revoked' ? 'Revogada' : 'Expirada');
+                        var fp = s.fingerprint ? s.fingerprint.slice(0, 16) + '...' : 'N/A';
+                        html += '<div style="padding:0.75rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px; font-size:0.7rem;">' +
+                            '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">' +
+                                '<span class="pill mono" style="font-size:0.55rem;">' + (s.session_id || '').slice(0, 12) + '...</span>' +
+                                '<span class="pill" style="font-size:0.55rem; background:' + statusColor + '22; border:1px solid ' + statusColor + '44; color:' + statusColor + '; font-weight:700;">' + statusLabel + '</span>' +
+                            '</div>' +
+                            '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:0.5rem; color:#94a3b8; font-family:monospace;">' +
+                                '<div><strong>Iniciada:</strong> ' + created + '</div>' +
+                                '<div><strong>Expira:</strong> ' + expires + '</div>' +
+                                (revoked ? '<div><strong>Revogada:</strong> ' + revoked + '</div>' : '') +
+                                '<div><strong>UA:</strong> ' + esc((s.user_agent || '').slice(0, 40)) + '...</div>' +
+                                '<div><strong>FP:</strong> ' + fp + '</div>' +
+                            '</div>' +
+                        '</div>';
+                    }
+                    container.innerHTML = html;
+                })
+                .catch(function() {
+                    var container = document.getElementById('session-history-list');
+                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.75rem;">Falha ao carregar histórico.</div>';
+                });
+        }
+
+        // Mark changelog as seen when user views it
+        var changelogSection = document.getElementById('changelog-section');
+        if (changelogSection) {
+            var observer = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        var badge = document.getElementById('changelog-badge');
+                        if (badge) {
+                            badge.style.display = 'none';
+                            localStorage.setItem('changelog_last_seen', String(Math.floor(Date.now() / 1000)));
+                        }
+                        observer.disconnect();
+                    }
+                });
+            }, { threshold: 0.5 });
+            observer.observe(changelogSection);
+        }
+
+        // Initialize session panel if user is authenticated
+        if (window.ACTIVE_TOKEN) {
+            updateSessionCountdown();
+            setInterval(updateSessionCountdown, 1000);
+            loadSessionDetails();
+            loadDeviceFingerprint();
+            loadChangelog();
+        } else {
+            loadChangelog();
+        }
     </script>
     <script src="/js/index.min.js?v=2.3"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
@@ -3406,13 +3761,45 @@ export default {
       return new Response('ok', { headers: corsHeaders });
     }
 
+    // 🔄 Renew Token (Early Renewal - extends session by 12h from now)
+    if (url.searchParams.get('action') === 'renew_token' && request.method === 'POST') {
+      const token = url.searchParams.get('token');
+      if (!token) {
+        return new Response(JSON.stringify({ error: 'missing_token' }), { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+      const dId = await verifyDiscordToken(token, secret, env);
+      if (!dId) {
+        return new Response(JSON.stringify({ error: 'invalid_token' }), { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+      const newExp = Math.floor(Date.now() / 1000) + 43200;
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        return new Response(JSON.stringify({ error: 'malformed_token' }), { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+      let payload;
+      try {
+        payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      } catch {
+        return new Response(JSON.stringify({ error: 'invalid_payload' }), { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+      payload.exp = newExp;
+      payload.iat = Math.floor(Date.now() / 1000);
+      const newPayload = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+      const newToken = parts[0] + '.' + newPayload + '.' + parts[2];
+      if (env?.DB) {
+        await env.DB.prepare(`UPDATE user_tokens SET token = ?, expires_at = ? WHERE discord_id = ? AND token = ?`).bind(newToken, newExp, dId, token).run();
+        await env.DB.prepare(`INSERT INTO session_history (discord_id, session_id, created_at, expires_at, user_agent, ip_hash, fingerprint, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'renewed')`).bind(dId, crypto.randomUUID(), Math.floor(Date.now() / 1000), newExp, request.headers.get('user-agent') || 'unknown', await hashIp(clientIp), 'renewed').run();
+      }
+      return new Response(JSON.stringify({ success: true, token: newToken }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+    }
+
     // â”€â”€ Status Page (Exclusively on addon.palv.org/status) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (url.hostname === 'status-addon.palv.org') {
       return Response.redirect('https://addon.palv.org/status', 301);
     }
     if (path === 'status' || path === 'status.html') {
       return new Response(STATUS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=30', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60', ...corsHeaders }
       });
     }
     if (path === 'ads.txt') {
@@ -3422,42 +3809,42 @@ export default {
     }
     if (path === 'docs') {
       return new Response(DOCS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'help') {
       return new Response(HELP_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'about') {
       return new Response(ABOUT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'contact') {
       return new Response(CONTACT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'privacy') {
       return new Response(PRIVACY_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
       });
     }
     if (path === 'safelink' || path === 'safelink.html') {
       return new Response(SAFELINK_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400', ...corsHeaders }
       });
     }
     if (path === 'js/safelink.js') {
@@ -3690,6 +4077,90 @@ export default {
       } catch (e) {
         console.error('Changelog API error:', e);
         return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders } });
+      }
+    }
+// 📜 Push API - Subscribe / Unsubscribe / VAPID key
+    if (path === 'api/push/subscribe' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        const { endpoint, keys, userAgent } = body;
+        const token = url.searchParams.get('token') || request.headers.get('x-bitchord-token');
+        const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
+        
+        if (!discordId && !body.allowAnonymous) {
+          return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        
+        const fp = body.fingerprint || await crypto.subtle.digest('SHA-256', new TextEncoder().encode(userAgent || 'unknown')).then(b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('')).catch(() => 'anon');
+        
+        if (env?.DB) {
+          await env.DB.prepare(`
+            INSERT OR REPLACE INTO push_subscriptions (discord_id, endpoint, p256dh, auth, user_agent, fingerprint, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(discordId, endpoint, keys?.p256dh, keys?.auth, userAgent, fp, Math.floor(Date.now() / 1000)).run();
+        }
+        
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      } catch (e) {
+        console.error('Push subscribe error:', e);
+        return new Response(JSON.stringify({ error: 'server_error' }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+    }
+
+    if (path === 'api/push/unsubscribe' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        const { endpoint } = body;
+        const token = url.searchParams.get('token') || request.headers.get('x-bitchord-token');
+        const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
+        
+        if (env?.DB) {
+          if (discordId) {
+            await env.DB.prepare(`DELETE FROM push_subscriptions WHERE discord_id = ? AND endpoint = ?`).bind(discordId, endpoint).run();
+          } else {
+            await env.DB.prepare(`DELETE FROM push_subscriptions WHERE endpoint = ?`).bind(endpoint).run();
+          }
+        }
+        
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      } catch (e) {
+        console.error('Push unsubscribe error:', e);
+        return new Response(JSON.stringify({ error: 'server_error' }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+    }
+
+    if (path === 'api/push/vapid-public-key') {
+      const vapidPublic = env?.VAPID_PUBLIC_KEY || '';
+      return new Response(JSON.stringify({ success: true, publicKey: vapidPublic }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400', ...corsHeaders } });
+    }
+
+    // 📜 Session History API
+    if (path === 'api/session/history' && request.method === 'GET') {
+      try {
+        const token = url.searchParams.get('token') || request.headers.get('x-bitchord-token');
+        const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
+        const limit = Math.min(parseInt(url.searchParams.get('limit') || '50'), 100);
+        
+        if (!discordId && !env?.DB) {
+          return new Response(JSON.stringify({ success: true, sessions: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        
+        if (env?.DB && discordId) {
+          const rows = await env.DB.prepare(`
+            SELECT session_id, created_at, expires_at, revoked_at, user_agent, ip_hash, fingerprint, status
+            FROM session_history
+            WHERE discord_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+          `).bind(discordId, limit).all();
+          
+          return new Response(JSON.stringify({ success: true, sessions: rows.results || [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        
+        return new Response(JSON.stringify({ success: true, sessions: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      } catch (e) {
+        console.error('Session history error:', e);
+        return new Response(JSON.stringify({ success: true, sessions: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
       }
     }
 
@@ -5172,7 +5643,7 @@ export default {
     if (activeToken || discordUser || setTokenCookie || setDiscordCookie) {
       headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     } else {
-      headers.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60');
+      headers.set('Cache-Control', 'public, max-age=120, s-maxage=600, stale-while-revalidate=120');
     }
     if (setTokenCookie && activeToken) {
       headers.append('Set-Cookie', `palv_token=${encodeURIComponent(activeToken)}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
