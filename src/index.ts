@@ -3670,6 +3670,7 @@ export default {
 
     // â”€â”€ Changelog API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (path === 'api/changelog' || path === 'changelog.json') {
+      console.log('Changelog API hit, path:', path);
       try {
         if (env?.DB) {
           const rows = await env.DB.prepare(`
@@ -3683,7 +3684,8 @@ export default {
           });
         }
         return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-      } catch {
+      } catch (e) {
+        console.error('Changelog API error:', e);
         return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
       }
     }
