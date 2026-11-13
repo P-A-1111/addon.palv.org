@@ -3668,6 +3668,26 @@ export default {
       }
     }
 
+    // â”€â”€ Changelog API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    if (path === 'api/changelog' || path === 'changelog.json') {
+      try {
+        if (env?.DB) {
+          const rows = await env.DB.prepare(`
+            SELECT version, type, title, body, commit_hash, committed_at
+            FROM changelog
+            ORDER BY committed_at DESC
+            LIMIT 50
+          `).all();
+          return new Response(JSON.stringify({ success: true, entries: rows.results || [] }), {
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', ...corsHeaders }
+          });
+        }
+        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      } catch {
+        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+    }
+
     // â”€â”€ Authenticated Manifest & Catalog Protection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const isManifestReq = url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/manifest') || path === 'manifest.json' || path === 'manifest';
     const isIndexReq = path === 'index.json' || path.endsWith('/index.json');
