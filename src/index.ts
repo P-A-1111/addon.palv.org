@@ -767,6 +767,16 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
 const urlAliveCache = new Map<string, { alive: boolean; expiresAt: number }>();
 let trendingHealthRunning = false;
 
+// Mark a trending row as expired; retries on transient SQLITE_BUSY locks
+async function markTrendingExpired(env: Env | undefined, trackId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res: any = await env!.DB!.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(trackId).run();
+    if (res?.success !== false) return true;
+    await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+  }
+  return false;
+}
+
 // HEAD-first liveness probe with ranged-GET fallback (some CDNs reject HEAD)
 async function isTrendingUrlAlive(url: string, cacheTtlMs = 30 * 60 * 1000): Promise<boolean> {
   const now = Date.now();
@@ -841,7 +851,7 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
   return null;
 }
 
-async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = ''): Promise<string | null> {
+async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = '', skipGate: boolean = false): Promise<string | null> {
   if (!env?.DB || !isValidAudioStreamUrl(directStreamUrl)) return null;
   if (trackId.startsWith('archive_') || trackId.startsWith('classical_')) return null;
   try {
@@ -849,16 +859,19 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
     const existing = await env.DB.prepare(`SELECT direct_url FROM trending_tracks WHERE track_id = ? AND expires_at > ?`).bind(trackId, now).first();
     if (existing) return (existing as any).direct_url;
 
-    // Trending gate: sÃ³ promove para os servidores se tiver pelo menos 10 reproduÃ§Ãµes de 10 usuÃ¡rios distintos nas Ãºltimas 24h
-    const stats = await env.DB.prepare(`
-      SELECT COUNT(DISTINCT user_id) as listeners_24h, COUNT(*) as total_plays_24h
-      FROM user_activity
-      WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ? - 86400
-    `).bind(trackId, now).first() as any;
+    // Trending gate: only promote to the CDN if it has at least 10 plays from 10 distinct users in the last 24h.
+    // Renewals of tracks already in trending pass skipGate=true (they were admitted before).
+    if (!skipGate) {
+      const stats = await env.DB.prepare(`
+        SELECT COUNT(DISTINCT user_id) as listeners_24h, COUNT(*) as total_plays_24h
+        FROM user_activity
+        WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ? - 86400
+      `).bind(trackId, now).first() as any;
 
-    const distinctListeners = stats?.listeners_24h || 0;
-    if (distinctListeners < 10) {
-      return null;
+      const distinctListeners = stats?.listeners_24h || 0;
+      if (distinctListeners < 10) {
+        return null;
+      }
     }
 
     // Auto-fetch real track metadata & artwork if missing
@@ -5723,21 +5736,16 @@ export default {
     try {
       const now = Math.floor(Date.now() / 1000);
       const eightHoursAgo = now - (8 * 3600);
-      const dayAgo = now - 86400;
       const MAX_RENEWALS = 15;
 
-      // Candidates: tracks with recent activity (last 24h), most active first
+      // Candidates: ALL active trending rows (check what's dead), most played first
       const candidates = await env.DB.prepare(`
-        SELECT tt.track_id, tt.direct_url, tt.host_provider, COUNT(*) AS activity
-        FROM trending_tracks tt
-        JOIN user_activity ua ON ua.query_or_track = tt.track_id
-        WHERE tt.expires_at > ?
-          AND ua.action = 'stream'
-          AND ua.timestamp >= ?
-        GROUP BY tt.track_id
-        ORDER BY activity DESC
-        LIMIT 200
-      `).bind(now, dayAgo).all() as any;
+        SELECT track_id, direct_url, host_provider, hits
+        FROM trending_tracks
+        WHERE expires_at > ?
+        ORDER BY hits DESC
+        LIMIT 300
+      `).bind(now).all() as any;
 
       if (!candidates?.results?.length) {
         console.log('[Trending Health] No active tracks to check');
@@ -5758,7 +5766,7 @@ export default {
         if (alive) continue;
 
         // Dead URL - mark expired (falls back to live resolveStream on next request)
-        await env.DB.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(track_id).run();
+        await markTrendingExpired(env, track_id);
         urlAliveCache.delete(direct_url);
         expired++;
 
@@ -5775,7 +5783,7 @@ export default {
         try {
           const source = await resolveStream(track_id, env, 'hires');
           if (source?.url && isValidAudioStreamUrl(source.url)) {
-            const newUrl = await uploadToTrendingHost(env, track_id, source.url, '', '', '');
+            const newUrl = await uploadToTrendingHost(env, track_id, source.url, '', '', '', true);
             if (newUrl) renewed++;
           }
         } catch {}
