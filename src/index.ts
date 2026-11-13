@@ -851,7 +851,7 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
   return null;
 }
 
-async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = '', skipGate: boolean = false): Promise<string | null> {
+async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = '', skipGate: boolean = false, uploadTimeoutMs: number = 4000): Promise<string | null> {
   if (!env?.DB || !isValidAudioStreamUrl(directStreamUrl)) return null;
   if (trackId.startsWith('archive_') || trackId.startsWith('classical_')) return null;
   try {
@@ -900,7 +900,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
     const streamRes = await fetch(directStreamUrl, {
       headers: { 'User-Agent': userAgent || 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(4500)
+      signal: AbortSignal.timeout(skipGate ? 60000 : 4500)
     });
     if (!streamRes.ok) return null;
 
@@ -936,7 +936,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
         method: 'POST',
         headers: uploadHeaders,
         body: cbForm,
-        signal: AbortSignal.timeout(4000)
+        signal: AbortSignal.timeout(uploadTimeoutMs)
       });
       if (cbRes.ok) {
         const text = (await cbRes.text()).trim();
@@ -958,7 +958,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
           method: 'POST',
           headers: uploadHeaders,
           body: lbForm,
-          signal: AbortSignal.timeout(4000)
+          signal: AbortSignal.timeout(uploadTimeoutMs)
         });
         if (lbRes.ok) {
           const text = (await lbRes.text()).trim();
@@ -1606,7 +1606,8 @@ function renderDashboardHtml(
   censoredIp: string,
   host: string = '',
   error: string = '',
-  initialStats?: { online: number; active24h: number; streamsToday: number; totalStreams?: number; totalRequests: number; avgLatency: number; distribution?: { netease: number; joox: number; classical: number; archive: number } }
+  initialStats?: { online: number; active24h: number; streamsToday: number; totalStreams?: number; totalRequests: number; avgLatency: number; distribution?: { netease: number; joox: number; classical: number; archive: number } },
+  initialChangelog?: any[]
 ) {
   const hostName = host || 'addon.palv.org';
   const tokenUrl = activeToken ? `https://${hostName}/${activeToken}/manifest.json` : '';
@@ -1614,6 +1615,38 @@ function renderDashboardHtml(
   const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
   const remainingDetail = activeToken ? getTokenRemainingDetail(activeToken) : { formatted: 'Expired', isValid: false };
   const timeLabel = remainingDetail.isValid ? `[${remainingDetail.formatted}]` : '(12h)';
+
+  const escSrv = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const typeMeta: Record<string, { label: string; color: string }> = {
+    feat: { label: 'Feature', color: '#38bdf8' },
+    fix: { label: 'Fix', color: '#ef4444' },
+    chore: { label: 'Chore', color: '#f59e0b' },
+    refactor: { label: 'Refactor', color: '#a855f7' },
+    docs: { label: 'Docs', color: '#10b981' },
+    perf: { label: 'Perf', color: '#14b8a6' },
+    security: { label: 'Security', color: '#f43f5e' },
+    test: { label: 'Test', color: '#8b5cf6' }
+  };
+  const serverChangelogHtml = (initialChangelog || []).slice(0, 25).map((e: any, idx: number) => {
+    const meta = typeMeta[e.type] || { label: String(e.type || 'update').toUpperCase(), color: '#64748b' };
+    const ts = new Date((Number(e.committed_at) || 0) * 1000);
+    const dateStr = `${String(ts.getDate()).padStart(2, '0')}/${String(ts.getMonth() + 1).padStart(2, '0')}/${String(ts.getFullYear()).slice(2)}`;
+    const timeStr = `${String(ts.getHours()).padStart(2, '0')}:${String(ts.getMinutes()).padStart(2, '0')}`;
+    const commitShort = e.commit_hash ? String(e.commit_hash).slice(0, 7) : '';
+    return `<div class="changelog-card" style="flex:0 0 auto; width:300px; min-width:280px; scroll-snap-align:start; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:0.85rem; transition:border-color 0.2s;">` +
+      `<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.35rem; flex-wrap:wrap;">` +
+        `<span class="pill" style="font-size:0.55rem; background:${meta.color}22; border:1px solid ${meta.color}44; color:${meta.color}; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">${meta.label}</span>` +
+        `<span style="font-size:0.6rem; color:#64748b; font-family:monospace; white-space:nowrap;">${dateStr} ${timeStr}</span>` +
+        (commitShort ? `<span style="font-size:0.55rem; color:#475569; font-family:monospace;">${commitShort}</span>` : '') +
+      `</div>` +
+      `<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.25rem;">${escSrv(e.title)}</div>` +
+      (e.body ? `<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escSrv(e.body)}</div>` : '') +
+      `<div style="font-size:0.6rem; color:#64748b; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.35rem; margin-top:0.35rem; display:flex; justify-content:space-between; gap:0.5rem;">` +
+        `<span>${escSrv(e.version || '')}</span>` +
+        `<span>${initialChangelog && initialChangelog.length > 25 ? '+ ' + (initialChangelog.length - 25) + ' mais antigas' : ''}</span>` +
+      `</div>` +
+    `</div>`;
+  }).join('');
 
   const initOnline = String(initialStats?.online ?? 0).padStart(3, '0');
   const initActive = String(initialStats?.active24h ?? 0).padStart(3, '0');
@@ -1850,7 +1883,7 @@ function renderDashboardHtml(
                 <span class="pill pill-accent mono" id="changelog-badge" style="display:none; font-size:0.6rem;">Novo</span>
             </div>
             <div class="changelog-timeline" id="changelog-timeline" style="display:flex; gap:0.75rem; overflow-x:auto; padding:0.25rem 0.25rem 0.5rem; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
-                <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem; flex:0 0 auto; width:200px;">Loading changelog...</div>
+                ${serverChangelogHtml || '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem; flex:0 0 auto; width:200px;">Loading changelog...</div>'}
             </div>
         </section>
 
@@ -5703,7 +5736,18 @@ export default {
       } catch {}
     }
 
-    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '', initialStats);
+    // Server-render changelog cards (avoids empty "Loading..." block and improves first paint)
+    let initialChangelog: any[] = [];
+    if (env?.DB) {
+      try {
+        const clRes = await env.DB.prepare(
+          `SELECT version, type, title, body, commit_hash, committed_at FROM changelog ORDER BY committed_at DESC LIMIT 50`
+        ).all();
+        initialChangelog = (clRes as any)?.results || [];
+      } catch {}
+    }
+
+    const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '', initialStats, initialChangelog);
     const headers = new Headers();
     headers.set('Content-Type', 'text/html; charset=utf-8');
     if (activeToken || discordUser || setTokenCookie || setDiscordCookie) {
@@ -5757,6 +5801,26 @@ export default {
       let checked = 0;
       let renewed = 0;
       let expired = 0;
+      const attempted = new Set<string>();
+
+      const tryRenew = async (trackId: string): Promise<boolean> => {
+        try {
+          const source = await resolveStream(trackId, env, 'hires');
+          if (!source?.url || !isValidAudioStreamUrl(source.url)) {
+            console.log(`[Trending Health] Renew ${trackId}: source resolve failed`);
+            return false;
+          }
+          const newUrl = await uploadToTrendingHost(env, trackId, source.url, '', '', '', true, 90000);
+          if (newUrl) {
+            console.log(`[Trending Health] Renewed ${trackId} -> ${newUrl}`);
+            return true;
+          }
+          console.log(`[Trending Health] Renew ${trackId}: upload failed`);
+        } catch (e: any) {
+          console.log(`[Trending Health] Renew ${trackId} error: ${e?.message || e}`);
+        }
+        return false;
+      };
 
       for (const row of candidates.results) {
         checked++;
@@ -5772,6 +5836,7 @@ export default {
 
         // Renew ONLY tracks that still have listeners in the last 8h, capped per run
         if (renewed >= MAX_RENEWALS) continue;
+        attempted.add(track_id);
         const recentListeners = await env.DB.prepare(`
           SELECT COUNT(DISTINCT user_id) as cnt
           FROM user_activity
@@ -5779,14 +5844,31 @@ export default {
         `).bind(track_id, eightHoursAgo).first() as any;
 
         if ((recentListeners?.cnt || 0) < 1) continue;
+        if (await tryRenew(track_id)) renewed++;
+      }
 
-        try {
-          const source = await resolveStream(track_id, env, 'hires');
-          if (source?.url && isValidAudioStreamUrl(source.url)) {
-            const newUrl = await uploadToTrendingHost(env, track_id, source.url, '', '', '', true);
-            if (newUrl) renewed++;
-          }
-        } catch {}
+      // Phase 2: repopulate from the expired pool, but only tracks with recent listeners
+      if (renewed < MAX_RENEWALS) {
+        const expiredCandidates = await env.DB.prepare(`
+          SELECT tt.track_id, COUNT(DISTINCT ua.user_id) AS listeners8h
+          FROM trending_tracks tt
+          JOIN user_activity ua ON ua.query_or_track = tt.track_id
+          WHERE tt.expires_at <= ?
+            AND ua.action = 'stream'
+            AND ua.timestamp >= ?
+          GROUP BY tt.track_id
+          ORDER BY listeners8h DESC
+          LIMIT ?
+        `).bind(now, eightHoursAgo, MAX_RENEWALS * 3).all() as any;
+
+        let phase2 = 0;
+        for (const row of (expiredCandidates?.results || [])) {
+          if (renewed >= MAX_RENEWALS) break;
+          if (attempted.has(row.track_id)) continue;
+          attempted.add(row.track_id);
+          if (await tryRenew(row.track_id)) { renewed++; phase2++; }
+        }
+        if (phase2 > 0) console.log(`[Trending Health] Phase 2 renewed: ${phase2}`);
       }
 
       console.log(`[Trending Health] Checked: ${checked}, Expired: ${expired}, Renewed: ${renewed}`);
