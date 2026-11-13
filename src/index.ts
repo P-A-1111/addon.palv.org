@@ -854,6 +854,8 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
 async function uploadToTrendingHost(env: Env | undefined, trackId: string, directStreamUrl: string, title: string = '', artist: string = '', artworkUrl: string = '', skipGate: boolean = false, uploadTimeoutMs: number = 4000): Promise<string | null> {
   if (!env?.DB || !isValidAudioStreamUrl(directStreamUrl)) return null;
   if (trackId.startsWith('archive_') || trackId.startsWith('classical_')) return null;
+  uploadTimeoutMs = Number(uploadTimeoutMs) > 0 ? Number(uploadTimeoutMs) : 4000;
+  skipGate = skipGate === true;
   try {
     const now = Math.floor(Date.now() / 1000);
     const existing = await env.DB.prepare(`SELECT direct_url FROM trending_tracks WHERE track_id = ? AND expires_at > ?`).bind(trackId, now).first();
@@ -996,7 +998,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
 // â”€â”€ Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const dmcaIdsCache: { list: Set<string> | null; expiresAt: number } = { list: null, expiresAt: 0 };
-async function resolveStream(trackId: string, env?: Env, quality: string = 'hires'): Promise<any | null> {
+async function resolveStream(trackId: string, env?: Env, quality: string = 'hires', opts?: { skipTrendingUpload?: boolean }): Promise<any | null> {
   // DMCA Blocklist check (451 Unavailable For Legal Reasons)
   const blocklist = (env as any)?.DMCA_BLOCKLIST;
   if (blocklist && blocklist.has(trackId)) {
@@ -1529,8 +1531,8 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
 
   if (result && isValidAudioStreamUrl(result.url)) {
     result.url = result.url.replace(/^http:\/\//, 'https://');
-    if (env?.DB) {
-      uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '', result.artworkURL || result.coverUrl || '', '', '').catch(() => {});
+    if (env?.DB && !opts?.skipTrendingUpload) {
+      uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '', result.artworkURL || result.coverUrl || '').catch(() => {});
     }
     return result;
   }
@@ -5806,7 +5808,7 @@ export default {
 
       const tryRenew = async (trackId: string): Promise<boolean> => {
         try {
-          const source = await resolveStream(trackId, env, 'hires');
+          const source = await resolveStream(trackId, env, 'hires', { skipTrendingUpload: true });
           if (!source?.url || !isValidAudioStreamUrl(source.url)) {
             console.log(`[Trending Health] Renew ${trackId}: source resolve failed`);
             return false;
