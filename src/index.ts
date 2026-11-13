@@ -13,6 +13,17 @@ export interface Env {
   NESTRIP_API_KEY?: string;
 }
 
+declare global {
+  interface ScheduledEvent {
+    cron: string;
+    scheduledTime: number;
+  }
+  interface ExecutionContext {
+    waitUntil(promise: Promise<any>): void;
+    passThroughOnException(): void;
+  }
+}
+
 const DEFAULT_SECRET = '';
 const DISCORD_CLIENT_ID = '';
 const DISCORD_REDIRECT_URI = '';
@@ -762,13 +773,23 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
     ).bind(trackId, now).first() as any;
 
     if (row && isValidAudioStreamUrl(row.direct_url)) {
+      // Validate URL is still alive with HEAD request
+      try {
+        const head = await fetch(row.direct_url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+        if (!head.ok) throw new Error(`HTTP ${head.status}`);
+      } catch {
+        // Mark as expired so we don't keep retrying dead URLs
+        env.DB.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(trackId).run().catch(() => {});
+        return null; // Fall back to normal resolveStream
+      }
+
       env.DB.prepare(`UPDATE trending_tracks SET hits = hits + 1 WHERE track_id = ?`).bind(trackId).run().catch(() => {});
       const hostLabel = (row.host_provider || 'CDN').toUpperCase();
       const isHiRes = row.direct_url.toLowerCase().includes('.flac');
       return {
         url: row.direct_url,
         format: isHiRes ? 'flac' : 'mp3',
-        quality: isHiRes 
+        quality: isHiRes
           ? `Master Hi-Res Lossless · 24-bit / 192 kHz (Trending CDN / ${hostLabel})`
           : `High Quality · 320 kbps (Trending CDN / ${hostLabel})`,
         audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'HIGH',
@@ -5661,6 +5682,75 @@ export default {
     }
 
     return new Response(html, { headers });
+  },
+
+  // â”€â”€ Scheduled: Trending Cache Health Check (every 8h via Cron Trigger) â”€
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (!env?.DB) return;
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const eightHoursAgo = now - (8 * 3600);
+      const dayAgo = now - 86400;
+
+      // Find tracks with recent activity (last 24h) that might have dead URLs
+      const candidates = await env.DB.prepare(`
+        SELECT DISTINCT tt.track_id, tt.direct_url, tt.host_provider
+        FROM trending_tracks tt
+        JOIN user_activity ua ON ua.query_or_track = tt.track_id
+        WHERE tt.expires_at > ?
+          AND ua.action = 'stream'
+          AND ua.timestamp >= ?
+        LIMIT 200
+      `).bind(now, dayAgo).all() as any;
+
+      if (!candidates?.results?.length) return;
+
+      console.log(`[Trending Health] Checking ${candidates.results.length} active tracks`);
+
+      let checked = 0;
+      let renewed = 0;
+      let expired = 0;
+
+      for (const row of candidates.results) {
+        checked++;
+        const { track_id, direct_url, host_provider } = row;
+
+        // Quick HEAD check
+        let alive = false;
+        try {
+          const head = await fetch(direct_url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+          alive = head.ok;
+        } catch {}
+
+        if (alive) continue;
+
+        // Dead URL - mark expired
+        await env.DB.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(track_id).run();
+        expired++;
+
+        // Try to renew ONLY if it has active listeners in last 8h
+        const recentListeners = await env.DB.prepare(`
+          SELECT COUNT(DISTINCT user_id) as cnt
+          FROM user_activity
+          WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ?
+        `).bind(track_id, eightHoursAgo).first() as any;
+
+        if ((recentListeners?.cnt || 0) < 1) continue; // No recent listeners, don't renew
+
+        // Re-fetch from source and re-upload
+        try {
+          const sourceUrl = await resolveStream(track_id, env, 'hires');
+          if (sourceUrl?.url && isValidAudioStreamUrl(sourceUrl.url)) {
+            const newUrl = await uploadToTrendingHost(env, track_id, sourceUrl.url, '', '', '');
+            if (newUrl) renewed++;
+          }
+        } catch {}
+      }
+
+      console.log(`[Trending Health] Checked: ${checked}, Expired: ${expired}, Renewed: ${renewed}`);
+    } catch (e) {
+      console.error('[Trending Health] Error:', e);
+    }
   },
 
   };
