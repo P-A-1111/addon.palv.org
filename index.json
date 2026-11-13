@@ -709,26 +709,6 @@
       "lastUpdated": "2026-11-12"
     },
     {
-      "id": "soulseek",
-      "name": "Soulseek P2P Decentralized",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Decentralized P2P network via local slskd bridge. Requires slskd running locally.",
-      "tags": [
-        "SOULSEEK",
-        "P2P",
-        "DECENTRALIZED",
-        "LOSSLESS",
-        "NO LOGIN"
-      ],
-      "download": "modules/soulseek.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
       "id": "audius",
       "name": "Audius Decentralized Network",
       "author": "community",
