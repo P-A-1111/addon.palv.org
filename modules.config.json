@@ -65,7 +65,14 @@
     "amule_bridge",
     "ipfs_audio",
     "arweave_audio",
-    "audius_REDACTED"
+    "audius_REDACTED",
+    "qq",
+    "kugou",
+    "kuwo",
+    "migu",
+    "melon",
+    "soulseek",
+    "audius"
   ],
   "providers": {
     "netease": {
@@ -841,6 +848,97 @@
       ],
       "timeoutMs": 6000
     },
+    "qq": {
+      "id": "qq",
+      "name": "QQ Music (Tencent Studio Masters)",
+      "priority": 64,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "kugou": {
+      "id": "kugou",
+      "name": "Kugou Music Studio Lossless",
+      "priority": 65,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "kuwo": {
+      "id": "kuwo",
+      "name": "Kuwo Music Studio Lossless",
+      "priority": 66,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "migu": {
+      "id": "migu",
+      "name": "Migu Music (China Mobile)",
+      "priority": 67,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "melon": {
+      "id": "melon",
+      "name": "Melon (Kakao Korean Masters)",
+      "priority": 68,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "soulseek": {
+      "id": "soulseek",
+      "name": "Soulseek P2P Decentralized",
+      "priority": 69,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    },
+    "audius": {
+      "id": "audius",
+      "name": "Audius Decentralized Network",
+      "priority": 70,
+      "qualities": [
+        "LOSSLESS",
+        "HIGH"
+      ],
+      "audioModes": [
+        "STEREO"
+      ],
+      "timeoutMs": 6000
+    }
     "torrent_stream": {
       "id": "torrent_stream",
       "name": "WebTorrent Sequential Audio Engine",
@@ -940,8 +1038,8 @@
   },
   "trending": {
     "retentionDays": 7,
-    "primary": "fileditch",
-    "fallback": "nestrip"
+    "primary": "catbox",
+    "fallback": "litterbox"
   },
   "security": {
     "tokenTtlSeconds": 43200,
