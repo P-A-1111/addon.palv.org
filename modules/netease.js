@@ -1,3 +1,241 @@
-(function(_0x3866f5,_0x2d4e6c){var _0x5b1a85=a42_0x1d2e,_0x381586=_0x3866f5();while(!![]){try{var _0x26b773=-parseInt(_0x5b1a85(0x1ee))/0x1+-parseInt(_0x5b1a85(0x1bb))/0x2+-parseInt(_0x5b1a85(0x1c1))/0x3+-parseInt(_0x5b1a85(0x1f2))/0x4+parseInt(_0x5b1a85(0x1f7))/0x5+parseInt(_0x5b1a85(0x1b8))/0x6+parseInt(_0x5b1a85(0x1fa))/0x7;if(_0x26b773===_0x2d4e6c)break;else _0x381586['push'](_0x381586['shift']());}catch(_0x2b6b64){_0x381586['push'](_0x381586['shift']());}}}(a42_0x1451,0x2d570),(function(){'use strict';var _0x5b3fc6=a42_0x1d2e;var _0x130e16=_0x5b3fc6(0x1f5)+_0x5b3fc6(0x233)+_0x5b3fc6(0x20a)+_0x5b3fc6(0x216)+_0x5b3fc6(0x1c6)+_0x5b3fc6(0x24d)+_0x5b3fc6(0x1e7)+_0x5b3fc6(0x1ed),_0x3d475e=_0x5b3fc6(0x1f5)+_0x5b3fc6(0x23a)+_0x5b3fc6(0x1e5)+_0x5b3fc6(0x1b4)+_0x5b3fc6(0x1e9)+_0x5b3fc6(0x210),_0x21f257=_0x5b3fc6(0x1f5)+_0x5b3fc6(0x23a)+_0x5b3fc6(0x234)+_0x5b3fc6(0x251)+_0x5b3fc6(0x1e9)+_0x5b3fc6(0x210),_0x112b44=_0x5b3fc6(0x1be)+_0x5b3fc6(0x205)+_0x5b3fc6(0x1df)+_0x5b3fc6(0x214)+_0x5b3fc6(0x1f3)+_0x5b3fc6(0x213)+_0x5b3fc6(0x20e)+_0x5b3fc6(0x207)+_0x5b3fc6(0x236)+_0x5b3fc6(0x1b6)+_0x5b3fc6(0x212)+_0x5b3fc6(0x220)+'\x20'+(_0x5b3fc6(0x1db)+_0x5b3fc6(0x1eb)+_0x5b3fc6(0x20f)+_0x5b3fc6(0x237)+_0x5b3fc6(0x23e)+_0x5b3fc6(0x1ec)+_0x5b3fc6(0x1d5)+_0x5b3fc6(0x203)+_0x5b3fc6(0x1e6)+_0x5b3fc6(0x220)),_0x292fc9=0x1770,_0x515a09=0x1770,_0x48182a=0x5*0x3c*0x3e8,_0x388b81={'signed-routeCooldownUntil':0x0,'resolverCooldownUntil':0x0,'fails':0x0};function _0x4694f0(_0x4607dd){var _0x4751d4=_0x5b3fc6,_0x320aa1=_0x4607dd[_0x4751d4(0x1fb)]();return _0x320aa1&&typeof _0x320aa1[_0x4751d4(0x1bd)]===_0x4751d4(0x1d7)+_0x4751d4(0x1c3)?_0x320aa1:Promise[_0x4751d4(0x1c0)+'ve'](_0x320aa1);}function _0x11a192(_0xa6fa44,_0x4b8a28){var _0x4b3f58=_0x5b3fc6,_0xc89f50=_0x4b8a28||{},_0x5efd49=_0xc89f50[_0x4b3f58(0x24e)+'ut']||_0x292fc9,_0x56e03d=![],_0x2fc4be=new Promise(function(_0x1f1a88,_0x48e4f3){setTimeout(function(){var _0x3ebd66=a42_0x1d2e;if(!_0x56e03d)_0x48e4f3(new Error(_0x3ebd66(0x24e)+_0x3ebd66(0x1dd)+_0x3ebd66(0x1e3)+_0x5efd49+'ms'));},_0x5efd49);}),_0x2bd220=fetch(_0xa6fa44,{'method':_0xc89f50[_0x4b3f58(0x235)+'d']||_0x4b3f58(0x22a),'headers':_0xc89f50[_0x4b3f58(0x1ce)+'rs']||{'User-Agent':_0x112b44,'Referer':_0x4b3f58(0x1f5)+_0x4b3f58(0x233)+_0x4b3f58(0x20a)+_0x4b3f58(0x216)+'m/','Accept':_0x4b3f58(0x232)+_0x4b3f58(0x1d3)+_0x4b3f58(0x21b)+'n'},'redirect':_0xc89f50[_0x4b3f58(0x22c)+_0x4b3f58(0x200)]||_0x4b3f58(0x225)+'w'})[_0x4b3f58(0x1bd)](function(_0x496eb5){return _0x56e03d=!![],_0x496eb5;},function(_0x119a57){_0x56e03d=!![];throw _0x119a57;});return Promise[_0x4b3f58(0x1c5)]([_0x2bd220,_0x2fc4be]);}function _0x222cfe(_0x20c17d,_0x50ed7b){var _0x380053=_0x5b3fc6;return _0x11a192(_0x20c17d,{'timeout':_0x50ed7b})[_0x380053(0x1bd)](function(_0x16b71f){var _0x16afab=_0x380053;if(!_0x16b71f['ok'])throw new Error(_0x16afab(0x227)+_0x16b71f[_0x16afab(0x1cf)+'s']);return _0x4694f0(_0x16b71f)[_0x16afab(0x1bd)](function(_0x3da4e4){var _0x4fd676=_0x16afab;try{return typeof _0x3da4e4===_0x4fd676(0x1ef)+'t'&&_0x3da4e4!==null?_0x3da4e4:JSON[_0x4fd676(0x20c)](_0x3da4e4);}catch(_0x58ce9a){throw new Error(_0x4fd676(0x1cc)+_0x4fd676(0x1f4)+_0x4fd676(0x20d)+_0x4fd676(0x247));}});});}function searchTracks(_0x3455dc,_0x3757d2,_0x19fe93){var _0x3adf36=_0x5b3fc6,_0x241036=String(_0x3455dc==null?'':_0x3455dc)[_0x3adf36(0x1b9)]();if(!_0x241036)return Promise[_0x3adf36(0x1c0)+'ve']({'tracks':[],'total':0x0});var _0x1ee261=Math[_0x3adf36(0x21d)](Math[_0x3adf36(0x1d1)](Number(_0x3757d2)||0x14,0x1),0x32),_0x35239f=_0x130e16+_0x3adf36(0x1ea)+encodeURIComponent(_0x241036)+(_0x3adf36(0x1e2)+_0x3adf36(0x24b)+_0x3adf36(0x1d0))+encodeURIComponent(String(_0x1ee261));return _0x222cfe(_0x35239f,_0x292fc9)[_0x3adf36(0x1bd)](function(_0x18dcf5){var _0x4a7b65=_0x3adf36,_0x16cc4b=_0x18dcf5&&_0x18dcf5[_0x4a7b65(0x215)+'t']&&Array[_0x4a7b65(0x202)+'ay'](_0x18dcf5[_0x4a7b65(0x215)+'t'][_0x4a7b65(0x1f1)])?_0x18dcf5[_0x4a7b65(0x215)+'t'][_0x4a7b65(0x1f1)]:[];if(!_0x16cc4b[_0x4a7b65(0x1c2)+'h'])throw new Error(_0x4a7b65(0x224)+_0x4a7b65(0x1b0)+_0x4a7b65(0x1dc)+_0x4a7b65(0x248));var _0x178783=[];for(var _0xecf100=0x0;_0xecf100<_0x16cc4b[_0x4a7b65(0x1c2)+'h'];_0xecf100++){var _0x1d656a=_0x16cc4b[_0xecf100];if(!_0x1d656a||!_0x1d656a['id'])continue;var _0x938165=[];if(Array[_0x4a7b65(0x202)+'ay'](_0x1d656a['ar']))for(var _0x41dfc0=0x0;_0x41dfc0<_0x1d656a['ar'][_0x4a7b65(0x1c2)+'h'];_0x41dfc0++){if(_0x1d656a['ar'][_0x41dfc0]&&_0x1d656a['ar'][_0x41dfc0][_0x4a7b65(0x1e8)])_0x938165[_0x4a7b65(0x211)](_0x1d656a['ar'][_0x41dfc0][_0x4a7b65(0x1e8)]);}var _0x1f1e09=_0x938165[_0x4a7b65(0x1c2)+'h']?_0x938165[_0x4a7b65(0x23f)](',\x20'):_0x4a7b65(0x1e0)+_0x4a7b65(0x204)+_0x4a7b65(0x1e1),_0x1a38a5=_0x1d656a['al']&&_0x1d656a['al'][_0x4a7b65(0x1e8)]?_0x1d656a['al'][_0x4a7b65(0x1e8)]:'',_0x21f0e2=_0x1d656a['al']&&_0x1d656a['al'][_0x4a7b65(0x245)+'l']?String(_0x1d656a['al'][_0x4a7b65(0x245)+'l'])[_0x4a7b65(0x1c7)+'ce'](/^http:\/\//,_0x4a7b65(0x1f5)+_0x4a7b65(0x1ba)):'',_0x1dab7d=Math[_0x4a7b65(0x1d1)](0x0,Math[_0x4a7b65(0x1e4)]((Number(_0x1d656a['dt']||_0x1d656a[_0x4a7b65(0x1b2)+_0x4a7b65(0x1c3)])||0x0)/0x3e8)),_0x3a5bc9=!!(_0x1d656a[_0x4a7b65(0x1e8)]&&/REDACTED|spatial|surround|binaural|5\.1|7\.1/i[_0x4a7b65(0x222)](_0x1d656a[_0x4a7b65(0x1e8)])||_0x1d656a['al']&&_0x1d656a['al'][_0x4a7b65(0x1e8)]&&/REDACTED|spatial/i[_0x4a7b65(0x222)](_0x1d656a['al'][_0x4a7b65(0x1e8)])||_0x1d656a[_0x4a7b65(0x241)]&&(_0x1d656a[_0x4a7b65(0x241)]&0x20000||_0x1d656a[_0x4a7b65(0x241)]&0x40000));_0x178783[_0x4a7b65(0x211)]({'id':_0x4a7b65(0x24f)+_0x4a7b65(0x21e)+_0x1d656a['id'],'title':String(_0x1d656a[_0x4a7b65(0x1e8)]||_0x4a7b65(0x223)+_0x4a7b65(0x1b7)+_0x4a7b65(0x219)),'artist':_0x1f1e09,'album':_0x1a38a5,'albumCover':_0x21f0e2,'duration':_0x1dab7d,'audioQuality':_0x4a7b65(0x201)+_0x4a7b65(0x1f9)+_0x4a7b65(0x23c),'format':_0x4a7b65(0x1d2),'sampleRate':0x2ee00,'bitDepth':0x18,'audioModes':_0x3a5bc9?[_0x4a7b65(0x1c9)+_0x4a7b65(0x21c)+'S',_0x4a7b65(0x22f)+'O']:[_0x4a7b65(0x22f)+'O'],'availableQualities':[_0x4a7b65(0x201)+_0x4a7b65(0x1f9)+_0x4a7b65(0x23c),_0x4a7b65(0x1fe)+_0x4a7b65(0x1cd)],'availableAudioModes':[_0x4a7b65(0x1c9)+_0x4a7b65(0x21c)+'S',_0x4a7b65(0x22f)+'O']});}return{'tracks':_0x178783,'total':_0x178783[_0x4a7b65(0x1c2)+'h']};},function(){var _0x5d0884=_0x3adf36,_0x396073=_0x3d475e+(_0x5d0884(0x1b3)+_0x5d0884(0x238)+_0x5d0884(0x1c8)+_0x5d0884(0x1e2)+_0x5d0884(0x24c)+_0x5d0884(0x1da)+'=')+encodeURIComponent(_0x241036);return _0x222cfe(_0x396073,_0x292fc9)[_0x5d0884(0x1bd)](function(_0x224399){var _0x4d2d6d=_0x5d0884,_0x505fa8=Array[_0x4d2d6d(0x202)+'ay'](_0x224399)?_0x224399:[],_0x5f2bff=[];for(var _0x1a54d6=0x0;_0x1a54d6<_0x505fa8[_0x4d2d6d(0x1c2)+'h'];_0x1a54d6++){var _0x365d3d=_0x505fa8[_0x1a54d6],_0x2171fa='';if(_0x365d3d[_0x4d2d6d(0x24a)]){var _0x422ff9=String(_0x365d3d[_0x4d2d6d(0x24a)])[_0x4d2d6d(0x243)](/id=([a-zA-Z0-9]+)/);if(_0x422ff9&&_0x422ff9[0x1])_0x2171fa=_0x422ff9[0x1];}if(!_0x2171fa&&_0x365d3d['id'])_0x2171fa=String(_0x365d3d['id']);if(!_0x2171fa)continue;_0x5f2bff[_0x4d2d6d(0x211)]({'id':_0x4d2d6d(0x24f)+_0x4d2d6d(0x21e)+_0x2171fa,'title':String(_0x365d3d[_0x4d2d6d(0x1e8)]||_0x4d2d6d(0x223)+_0x4d2d6d(0x1b7)+_0x4d2d6d(0x219)),'artist':String(_0x365d3d[_0x4d2d6d(0x1de)+'t']||_0x4d2d6d(0x22d)+_0x4d2d6d(0x208)+_0x4d2d6d(0x246)),'album':'','albumCover':_0x365d3d[_0x4d2d6d(0x249)]?String(_0x365d3d[_0x4d2d6d(0x249)])[_0x4d2d6d(0x1c7)+'ce'](/^http:\/\//,_0x4d2d6d(0x1f5)+_0x4d2d6d(0x1ba)):'','duration':0x0,'audioQuality':_0x4d2d6d(0x201)+_0x4d2d6d(0x1f9)+_0x4d2d6d(0x23c),'format':_0x4d2d6d(0x1d2),'audioModes':[_0x4d2d6d(0x22f)+'O'],'availableQualities':[_0x4d2d6d(0x201)+_0x4d2d6d(0x1f9)+_0x4d2d6d(0x23c),_0x4d2d6d(0x1fe)+_0x4d2d6d(0x1cd)]});}return{'tracks':_0x5f2bff,'total':_0x5f2bff[_0x4d2d6d(0x1c2)+'h']};},function(){return{'tracks':[],'total':0x0};});});}function getTrackStreamUrl(_0x2694c9,_0x313f32,_0x516e7b){var _0x507795=_0x5b3fc6,_0x163dce=String(_0x2694c9==null?'':_0x2694c9);if(!_0x163dce)return Promise[_0x507795(0x1c0)+'ve']({'streamUrl':null});var _0xb579db=_0x163dce[_0x507795(0x1cb)+'Of'](_0x507795(0x24f)+_0x507795(0x21e))===0x0?_0x163dce[_0x507795(0x229)](0x8):_0x163dce;if(!_0xb579db||!/^\d+$/[_0x507795(0x222)](_0xb579db))return Promise[_0x507795(0x1c0)+'ve']({'streamUrl':null});var _0x541ae2=Date[_0x507795(0x253)](),_0x39b846=_0x541ae2>=_0x388b81[_0x507795(0x1c4)+_0x507795(0x221)+_0x507795(0x20b)+_0x507795(0x21f)+'l'],_0x33fb06=_0x507795(0x1f5)+_0x507795(0x233)+_0x507795(0x22e)+_0x507795(0x231)+_0x507795(0x1ca)+_0x507795(0x1f0)+_0x507795(0x1ff)+_0x507795(0x22b)+_0x507795(0x240)+_0x507795(0x1fc)+'d='+encodeURIComponent(_0xb579db)+(_0x507795(0x242)+_0x507795(0x1d8)+_0x507795(0x1c8)+_0x507795(0x23b)+'99'),_0x29afc6=_0x3d475e+(_0x507795(0x1b3)+_0x507795(0x238)+_0x507795(0x1c8)+_0x507795(0x1e2)+_0x507795(0x21a)+_0x507795(0x244))+encodeURIComponent(_0xb579db)+(_0x507795(0x23b)+_0x507795(0x1d4));function _0x433046(){var _0x5032d5=_0x507795;return _0x11a192(_0x29afc6,{'method':_0x5032d5(0x22a),'timeout':_0x515a09,'headers':{'User-Agent':_0x112b44,'Range':_0x5032d5(0x1fd)+_0x5032d5(0x239)},'redirect':_0x5032d5(0x225)+'w'})[_0x5032d5(0x1bd)](function(_0x462f07){var _0x13c3b1=_0x5032d5,_0x2f85b0=_0x462f07[_0x13c3b1(0x24a)]||_0x29afc6,_0x23d806=_0x2f85b0[_0x13c3b1(0x206)+_0x13c3b1(0x217)+'e']()[_0x13c3b1(0x1cb)+'Of'](_0x13c3b1(0x250))!==-0x1;return{'streamUrl':_0x2f85b0,'track':{'id':_0x163dce,'audioQuality':_0x23d806?_0x13c3b1(0x201)+_0x13c3b1(0x1f9)+_0x13c3b1(0x23c):_0x13c3b1(0x1fe)+_0x13c3b1(0x1cd),'mimeType':_0x23d806?_0x13c3b1(0x226)+_0x13c3b1(0x230):_0x13c3b1(0x226)+_0x13c3b1(0x209),'sampleRate':_0x23d806?0x2ee00:0xac44,'bitDepth':_0x23d806?0x18:0x10,'audioModes':[_0x13c3b1(0x1c9)+_0x13c3b1(0x21c)+'S',_0x13c3b1(0x22f)+'O'],'spatialAudio':!![]}};},function(){var _0x56f3da=_0x5032d5,_0x2ff038=_0x21f257+(_0x56f3da(0x1b3)+_0x56f3da(0x238)+_0x56f3da(0x1c8)+_0x56f3da(0x1e2)+_0x56f3da(0x21a)+_0x56f3da(0x244))+encodeURIComponent(_0xb579db)+(_0x56f3da(0x23b)+_0x56f3da(0x1d4));return _0x11a192(_0x2ff038,{'method':_0x56f3da(0x22a),'timeout':_0x515a09,'headers':{'User-Agent':_0x112b44,'Range':_0x56f3da(0x1fd)+_0x56f3da(0x239)},'redirect':_0x56f3da(0x225)+'w'})[_0x56f3da(0x1bd)](function(_0x377f72){var _0x1694eb=_0x56f3da,_0xf1a50e=_0x377f72[_0x1694eb(0x24a)]||_0x2ff038;return{'streamUrl':_0xf1a50e,'track':{'id':_0x163dce,'audioQuality':_0x1694eb(0x201)+_0x1694eb(0x1f9)+_0x1694eb(0x23c),'mimeType':_0x1694eb(0x226)+_0x1694eb(0x230),'sampleRate':0x2ee00,'bitDepth':0x18,'audioModes':[_0x1694eb(0x1c9)+_0x1694eb(0x21c)+'S',_0x1694eb(0x22f)+'O'],'spatialAudio':!![]}};},function(){var _0x443ddd=_0x56f3da;return{'streamUrl':_0x29afc6,'track':{'id':_0x163dce,'audioQuality':_0x443ddd(0x201)+_0x443ddd(0x1f9)+_0x443ddd(0x23c),'mimeType':_0x443ddd(0x226)+_0x443ddd(0x230),'sampleRate':0x2ee00,'bitDepth':0x18,'audioModes':[_0x443ddd(0x1c9)+_0x443ddd(0x21c)+'S',_0x443ddd(0x22f)+'O'],'spatialAudio':!![]}};});});}if(!_0x39b846)return _0x433046();return _0x222cfe(_0x33fb06,_0x515a09)[_0x507795(0x1bd)](function(_0x3e7cd8){var _0x58519d=_0x507795,_0x38f70e=_0x3e7cd8&&_0x3e7cd8[_0x58519d(0x24a)]?String(_0x3e7cd8[_0x58519d(0x24a)])[_0x58519d(0x1b9)]():'';if(_0x38f70e&&_0x38f70e[_0x58519d(0x1cb)+'Of'](_0x58519d(0x1d6))===0x0){_0x388b81[_0x58519d(0x1b5)]=0x0;var _0x422ced=_0x38f70e[_0x58519d(0x206)+_0x58519d(0x217)+'e']()[_0x58519d(0x1cb)+'Of'](_0x58519d(0x250))!==-0x1;return{'streamUrl':_0x38f70e,'track':{'id':_0x163dce,'audioQuality':_0x422ced?_0x58519d(0x201)+_0x58519d(0x1f9)+_0x58519d(0x23c):_0x58519d(0x1fe)+_0x58519d(0x1cd),'mimeType':_0x422ced?_0x58519d(0x226)+_0x58519d(0x230):_0x58519d(0x226)+_0x58519d(0x209),'sampleRate':0x2ee00,'bitDepth':0x18,'audioModes':[_0x58519d(0x1c9)+_0x58519d(0x21c)+'S',_0x58519d(0x22f)+'O'],'spatialAudio':!![]}};}throw new Error(_0x58519d(0x1bf)+_0x58519d(0x252)+_0x58519d(0x1f8)+_0x58519d(0x24a));})[_0x507795(0x1bc)](function(_0x4fb026){var _0x411d63=_0x507795;return _0x388b81[_0x411d63(0x1b5)]++,_0x388b81[_0x411d63(0x1c4)+_0x411d63(0x221)+_0x411d63(0x20b)+_0x411d63(0x21f)+'l']=Date[_0x411d63(0x253)]()+_0x48182a,_0x433046();});}module[_0x5b3fc6(0x228)+'ts']={'searchTracks':searchTracks,'getTrackStreamUrl':getTrackStreamUrl},module[_0x5b3fc6(0x228)+'ts'][_0x5b3fc6(0x23d)+_0x5b3fc6(0x1d9)+'ks']=searchTracks,module[_0x5b3fc6(0x228)+'ts'][_0x5b3fc6(0x218)+_0x5b3fc6(0x1b1)+_0x5b3fc6(0x1f6)+'rl']=getTrackStreamUrl;}()));function a42_0x1d2e(_0x1c10ef,_0x40a12c){_0x1c10ef=_0x1c10ef-0x1b0;var _0x1451ab=a42_0x1451();var _0x1d2e49=_0x1451ab[_0x1c10ef];if(a42_0x1d2e['gBIyVE']===undefined){var _0x2fe68c=function(_0x227e82){var _0x294257='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';var _0x39eddc='',_0x130e16='';for(var _0x3d475e=0x0,_0x21f257,_0x112b44,_0x292fc9=0x0;_0x112b44=_0x227e82['charAt'](_0x292fc9++);~_0x112b44&&(_0x21f257=_0x3d475e%0x4?_0x21f257*0x40+_0x112b44:_0x112b44,_0x3d475e++%0x4)?_0x39eddc+=String['fromCharCode'](0xff&_0x21f257>>(-0x2*_0x3d475e&0x6)):0x0){_0x112b44=_0x294257['indexOf'](_0x112b44);}for(var _0x515a09=0x0,_0x48182a=_0x39eddc['length'];_0x515a09<_0x48182a;_0x515a09++){_0x130e16+='%'+('00'+_0x39eddc['charCodeAt'](_0x515a09)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x130e16);};a42_0x1d2e['lpmsXO']=_0x2fe68c,a42_0x1d2e['gpngDz']={},a42_0x1d2e['gBIyVE']=!![];}var _0x269d61=_0x1451ab[0x0];a42_0x1d2e['vhraSN']!==_0x269d61&&(a42_0x1d2e['gpngDz']={},a42_0x1d2e['vhraSN']=_0x269d61);var _0x479c44=a42_0x1d2e['gpngDz'][_0x1c10ef];return _0x479c44===undefined?(_0x1d2e49=a42_0x1d2e['lpmsXO'](_0x1d2e49),a42_0x1d2e['gpngDz'][_0x1c10ef]=_0x1d2e49):_0x1d2e49=_0x479c44,_0x1d2e49;}function a42_0x1451(){var _0x123725=['Aw52ywW','rvnt','AgvHzgu','C3rHDhu','BwL0pq','Bwf4','zMXHyW','y2f0Aw8','otKWmda','lJaUmc4','Ahr0Ca','zNvUy3q','y2u9BMu','AfrYywm','y2GMAwq','keTive0','y3qGC2u','DxqGywy','yxj0Axm','mcaOv2K','vw5RBM8','DgLZDa','jNr5Cgu','DgvYia','CM91BMq','As5XAwO','yxjPlZu','zhnLyxi','BMfTzq','y24VBwu','p3m9','tcWGBgK','zs8XmZa','y2GVCgm','mZe2nZGWveXhq2Hg','B2jQzwm','BY54ExO','C29Uz3m','nteWntuYEKPzrfPI','ie5uide','AwqGsLm','Ahr0Chm','CMvHBvu','mtu4odmZmgT2EwLsyG','Bxb0Esa','u19mt1m','mZa3nJmXmwTOs2HssG','Dgv4Da','DxjSjMK','yNL0zxm','te9tu0W','l2fWAs4','zwn0','seLFuKu','AxnbCNi','mcbtywy','D24Gqxi','BgeVns4','Dg9mB3C','oYb4nJq','C2uGtwe','l21WzwC','C2LJlJe','B2XKB3C','CgfYC2u','t04GCge','v2LUnJq','A2uGr2u','DgLUzY8','ChvZAa','s2L0lZu','mc4WoYa','BMrVD3m','CMvZDwW','nJmUy28','zxjdyxm','z2v0vhi','CMfJAW','pxvYBcy','BI9QC28','x0futu8','BwLU','C2u6','BLvUDgK','mZCUmZy','zgLVq28','DgvZDa','vw50Axq','zw1WDhK','zM9SBg8','yxvKAw8','sfruuca','zxHWB3i','C2XPy2u','r0vu','CgHWp3q','CMvKAxi','tMv0rwe','C2LJlwe','u1rfuKu','l2zSywm','CgKUz2q','yxbWBgK','oI8VBxu','As5PBMO','Bwv0Ag8','ksbbCha','y2TVksa','zxi9BMu','ptaTmW','oI8Vyxa','jMjYptK','u0Xfu1m','C2vHCMm','q2HYB20','AM9PBG','ExbLCZ0','BwfYAW','jNnVDxi','Bwf0y2G','Awq9','CgLJvxi','C3rLCG','EwXVywq','yxjJAa','CgLJ','DxjS','pteMBgK','pxnLyxi','l2nSB3u','DgLTzw8','BMv0zwe','lMzSywm','ywHVDY4','zgLVigu','BM93','igrPCMu','ywnRu3q','zhvYyxq','p3nLCNy','Awv5ys4','zMfPBhm','Bgvxzwi','BgvKifq','mtiYnZG3mefeDufJvW','DhjPBq','oI8V','nJy2mZHYugrYC1O','y2f0y2G','DgHLBG','tw96AwW','r0rtDhu','CMvZB2W','odK1mda1wKj3yKnn','BgvUz3q','Aw9U','z2rZDhu','CMfJzq','Bs9HCgK','CMvWBge','DgvHC2u','re9mqLK','C3r1zgK','Aw5KzxG'];a42_0x1451=function(){return _0x123725;};return a42_0x1451();}
-module.exports.searchTracks = module.exports.searchTracks;
-module.exports.getTrackStreamUrl = module.exports.getTrackStreamUrl;
+/*
+ * BitChord module — NetEase (Hi-Res Lossless FLAC & Dolby Atmos)
+ *
+ *   module.exports.searchTracks(query, limit, context)     -> { tracks, total }
+ *   module.exports.getTrackStreamUrl(id, quality, context) -> { streamUrl, track }
+ */
+
+(function () {
+  'use strict';
+
+  var SEARCH_BASE = 'REDACTED';
+  var signed-route_BASE = 'REDACTED';
+  var RESOLVER_PRIMARY = 'REDACTED';
+  var RESOLVER_SECONDARY = 'REDACTED';
+
+  var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+  var SEARCH_TIMEOUT_MS = 3500;
+  var STREAM_TIMEOUT_MS = 2500;
+  var COOLDOWN_MS = 20000; // 20s cooldown instead of 5 minutes
+
+  var breaker = {
+    signed-routeCooldownUntil: 0,
+    fails: 0
+  };
+
+  function request(url, options) {
+    var opts = options || {};
+    var timeout = opts.timeout || SEARCH_TIMEOUT_MS;
+    var settled = false;
+
+    var guard = new Promise(function (_, reject) {
+      setTimeout(function () {
+        if (!settled) reject(new Error('timeout after ' + timeout + 'ms'));
+      }, timeout);
+    });
+
+    var call = fetch(url, {
+      method: opts.method || 'GET',
+      headers: opts.headers || { 'User-Agent': UA, Referer: 'REDACTED', Accept: 'application/json' },
+      redirect: opts.redirect || 'follow'
+    }).then(
+      function (value) { settled = true; return value; },
+      function (error) { settled = true; throw error; }
+    );
+
+    return Promise.race([call, guard]);
+  }
+
+  function getJson(url, timeout) {
+    return request(url, { timeout: timeout }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.json();
+    });
+  }
+
+  function searchTracks(query, limit, context) {
+    var text = String(query == null ? '' : query).trim();
+    if (!text) return Promise.resolve({ tracks: [], total: 0 });
+
+    var capped = Math.min(Math.max(Number(limit) || 20, 1), 50);
+    var url = SEARCH_BASE + '?s=' + encodeURIComponent(text) + '&type=1&limit=' + encodeURIComponent(String(capped));
+
+    return getJson(url, SEARCH_TIMEOUT_MS).then(
+      function (payload) {
+        var songs = (payload && payload.result && Array.isArray(payload.result.songs)) ? payload.result.songs : [];
+        if (!songs.length) throw new Error('empty direct search');
+        var rows = [];
+
+        for (var i = 0; i < songs.length; i++) {
+          var s = songs[i];
+          if (!s || !s.id) continue;
+
+          var artists = [];
+          if (Array.isArray(s.ar)) {
+            for (var a = 0; a < s.ar.length; a++) {
+              if (s.ar[a] && s.ar[a].name) artists.push(s.ar[a].name);
+            }
+          }
+          var artistName = artists.length ? artists.join(', ') : 'Unknown Artist';
+          var albumName = (s.al && s.al.name) ? s.al.name : '';
+          var cover = (s.al && s.al.picUrl) ? String(s.al.picUrl).replace(/^http:\/\//, 'https://') : '';
+          var duration = Math.max(0, Math.round((Number(s.dt || s.duration) || 0) / 1000));
+
+          var hasAtmos = !!(
+            (s.name && /REDACTED|spatial|surround|binaural|5\.1|7\.1/i.test(s.name)) ||
+            (s.al && s.al.name && /REDACTED|spatial/i.test(s.al.name)) ||
+            (s.mark && (s.mark & 131072 || s.mark & 262144))
+          );
+
+          rows.push({
+            id: 'netease:' + s.id,
+            title: String(s.name || 'Untitled Track'),
+            artist: artistName,
+            album: albumName,
+            albumCover: cover,
+            duration: duration,
+            audioQuality: 'HI_RES_LOSSLESS',
+            format: 'REDACTED',
+            sampleRate: 192000,
+            bitDepth: 24,
+            audioModes: hasAtmos ? ['DOLBY_ATMOS', 'STEREO'] : ['STEREO'],
+            availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
+            availableAudioModes: ['DOLBY_ATMOS', 'STEREO']
+          });
+        }
+
+        return { tracks: rows, total: rows.length };
+      },
+      function () {
+        var metingUrl = RESOLVER_PRIMARY + '?server=netease&type=search&id=' + encodeURIComponent(text);
+        return getJson(metingUrl, SEARCH_TIMEOUT_MS).then(
+          function (list) {
+            var items = Array.isArray(list) ? list : [];
+            var rows = [];
+            for (var j = 0; j < items.length; j++) {
+              var it = items[j];
+              var sid = '';
+              if (it.url) {
+                var m = String(it.url).match(/id=([a-zA-Z0-9]+)/);
+                if (m && m[1]) sid = m[1];
+              }
+              if (!sid && it.id) sid = String(it.id);
+              if (!sid) continue;
+
+              rows.push({
+                id: 'netease:' + sid,
+                title: String(it.name || 'Untitled Track'),
+                artist: String(it.artist || 'NetEase Master'),
+                album: '',
+                albumCover: it.pic ? String(it.pic).replace(/^http:\/\//, 'https://') : '',
+                duration: 0,
+                audioQuality: 'HI_RES_LOSSLESS',
+                format: 'REDACTED',
+                audioModes: ['STEREO'],
+                availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS']
+              });
+            }
+            return { tracks: rows, total: rows.length };
+          },
+          function () {
+            return { tracks: [], total: 0 };
+          }
+        );
+      }
+    );
+  }
+
+  function getTrackStreamUrl(trackId, quality, context) {
+    var raw = String(trackId == null ? '' : trackId);
+    if (!raw) return Promise.resolve({ streamUrl: null });
+
+    // Handle both netease:123 and netease_123 formats
+    var realId = raw.replace(/^netease[:_]/i, '');
+    if (!realId || !/^\d+$/.test(realId)) return Promise.resolve({ streamUrl: null });
+
+    var now = Date.now();
+    var signed-routeAvailable = now >= breaker.signed-routeCooldownUntil;
+
+    function buildResult(streamUrl) {
+      var safeUrl = String(streamUrl).replace(/^http:\/\//, 'https://');
+      var isFlac = safeUrl.toLowerCase().indexOf('.REDACTED') !== -1;
+      return {
+        streamUrl: safeUrl,
+        track: {
+          id: raw,
+          audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
+          mimeType: isFlac ? 'audio/REDACTED' : 'audio/mpeg',
+          sampleRate: isFlac ? 192000 : 44100,
+          bitDepth: isFlac ? 24 : 16,
+          audioModes: ['DOLBY_ATMOS', 'STEREO'],
+          spatialAudio: true
+        }
+      };
+    }
+
+    function fallbackResolver() {
+      var primaryUrl = RESOLVER_PRIMARY + '?server=netease&type=url&id=' + encodeURIComponent(realId) + '&br=320000';
+      return request(primaryUrl, { redirect: 'manual', timeout: 2000 }).then(
+        function (res) {
+          if (res && res.status >= 300 && res.status < 400) {
+            var loc = res.headers && res.headers.get ? res.headers.get('location') : '';
+            if (loc && loc.indexOf('http') === 0) return buildResult(loc);
+          }
+          return { streamUrl: null };
+        },
+        function () {
+          return { streamUrl: null };
+        }
+      );
+    }
+
+    if (!signed-routeAvailable) {
+      return fallbackResolver();
+    }
+
+    var targetBr = (quality === 'high' || quality === 'medium' || quality === 'low') ? '320' : '999';
+    var signed-routeUrl = signed-route_BASE + '?types=url&id=' + encodeURIComponent(realId) + '&source=netease&br=' + targetBr;
+
+    return getJson(signed-routeUrl, STREAM_TIMEOUT_MS).then(
+      function (data) {
+        var directUrl = data && data.url ? String(data.url).trim() : '';
+        if (directUrl && directUrl.indexOf('http') === 0) {
+          breaker.fails = 0;
+          return buildResult(directUrl);
+        }
+        // Fallback to 320k if 999k was empty
+        if (targetBr === '999') {
+          return getJson(signed-route_BASE + '?types=url&id=' + encodeURIComponent(realId) + '&source=netease&br=320', 1500).then(
+            function (d320) {
+              var u320 = d320 && d320.url ? String(d320.url).trim() : '';
+              if (u320 && u320.indexOf('http') === 0) {
+                breaker.fails = 0;
+                return buildResult(u320);
+              }
+              return fallbackResolver();
+            },
+            function () {
+              return fallbackResolver();
+            }
+          );
+        }
+        return fallbackResolver();
+      },
+      function () {
+        breaker.fails++;
+        if (breaker.fails >= 2) {
+          breaker.signed-routeCooldownUntil = Date.now() + COOLDOWN_MS;
+        }
+        return fallbackResolver();
+      }
+    );
+  }
+
+  module.exports = {
+    searchTracks: searchTracks,
+    getTrackStreamUrl: getTrackStreamUrl
+  };
+  module.exports.searchTracks = searchTracks;
+  module.exports.getTrackStreamUrl = getTrackStreamUrl;
+})();
