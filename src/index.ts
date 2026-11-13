@@ -3680,13 +3680,13 @@ export default {
             LIMIT 50
           `).all();
           return new Response(JSON.stringify({ success: true, entries: rows.results || [] }), {
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', ...corsHeaders }
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders }
           });
         }
-        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders } });
       } catch (e) {
         console.error('Changelog API error:', e);
-        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        return new Response(JSON.stringify({ success: true, entries: [] }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders } });
       }
     }
 
