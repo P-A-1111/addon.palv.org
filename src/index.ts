@@ -932,10 +932,21 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 }
 
 // â”€â”€ Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const dmcaIdsCache: { list: Set<string> | null; expiresAt: number } = { list: null, expiresAt: 0 };
 async function resolveStream(trackId: string, env?: Env, quality: string = 'hires'): Promise<any | null> {
   // DMCA Blocklist check (451 Unavailable For Legal Reasons)
   const blocklist = (env as any)?.DMCA_BLOCKLIST;
   if (blocklist && blocklist.has(trackId)) {
+    return { error: 'content_removed', status: 451, message: 'Unavailable For Legal Reasons' };
+  }
+  if (env?.DB && !dmcaIdsCache.list || Date.now() > dmcaIdsCache.expiresAt) {
+    try {
+      const row = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'dmca_ids'`).first() as any;
+      dmcaIdsCache.list = new Set((row?.value || '').split(/[\s,;]+/).filter(Boolean));
+      dmcaIdsCache.expiresAt = Date.now() + 60_000;
+    } catch { if (!dmcaIdsCache.list) dmcaIdsCache.list = new Set(); dmcaIdsCache.expiresAt = Date.now() + 60_000; }
+  }
+  if (dmcaIdsCache.list?.has(trackId)) {
     return { error: 'content_removed', status: 451, message: 'Unavailable For Legal Reasons' };
   }
 
@@ -963,174 +974,62 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     let resolvedUrl = '';
     let isHiRes = false;
 
-    // Check primary provider GDStudio (first mirror)
-    const primaryMirror = metingMirrors[0];
-    if (isProviderAvailable('gdstudio_netease') && primaryMirror) {
-      const start = Date.now();
+    // Race all Meting mirrors in parallel (both br variants) - first valid wins
+    const probeMirror = async (url: string, tag: string) => {
+      const t0 = Date.now();
       try {
-        const sep = primaryMirror.includes('?') ? '&' : '?';
-        const url = `${primaryMirror}${sep}id=${encodeURIComponent(realId)}&br=${targetBr}`;
-        const gdstudioRes = await fetch(url, {
+        const r = await fetch(url, {
+          redirect: 'manual',
           headers: { 'User-Agent': genericUA },
           signal: AbortSignal.timeout(2500)
         });
-        if (gdstudioRes.status === 429 || gdstudioRes.status === 503) {
-          reportProviderFailure('gdstudio_netease', true);
-        } else if (gdstudioRes.ok) {
-          const gd = await gdstudioRes.json() as any;
-          if (gd?.url && isValidAudioStreamUrl(gd.url)) {
-            resolvedUrl = gd.url;
-            isHiRes = gd.url.toLowerCase().includes('.REDACTED');
-            reportProviderSuccess('gdstudio_netease', Date.now() - start);
-          }
+        if (r.status === 429 || r.status === 503) { reportProviderFailure(tag, true); return null; }
+        if (r.status >= 300 && r.status < 400) {
+          const loc = r.headers.get('location');
+          if (loc && isValidAudioStreamUrl(loc)) { reportProviderSuccess(tag, Date.now() - t0); return loc; }
+        } else if (r.ok) {
+          const ct = r.headers.get('content-type') || '';
+          if (ct.includes('audio') || ct.includes('octet-stream')) return url;
+          const j = await r.json().catch(() => null);
+          if (j?.url && isValidAudioStreamUrl(j.url)) { reportProviderSuccess(tag, Date.now() - t0); return j.url; }
         }
       } catch {
-        reportProviderFailure('gdstudio_netease', false);
+        reportProviderFailure(tag, false);
       }
-    }
+      return null;
+    };
 
-    // GDStudio 320k fallback if target was 999 and empty
-    if (!resolvedUrl && targetBr === '999' && isProviderAvailable('gdstudio_netease') && primaryMirror) {
-      try {
-        const sep = primaryMirror.includes('?') ? '&' : '?';
-        const url = `${primaryMirror}${sep}id=${encodeURIComponent(realId)}&br=320`;
-        const r320 = await fetch(url, {
-          headers: { 'User-Agent': genericUA },
-          signal: AbortSignal.timeout(1800)
-        });
-        if (r320.ok) {
-          const gd = await r320.json() as any;
-          if (gd?.url && isValidAudioStreamUrl(gd.url)) {
-            resolvedUrl = gd.url;
-            isHiRes = gd.url.toLowerCase().includes('.REDACTED');
-          }
-        }
-      } catch {}
+    const brHi = targetBr === '320' ? '320000' : '999000';
+    const primaryMirror = metingMirrors[0];
+    const candidates: Array<{ url: string; tag: string; prio: number }> = [];
+    if (isProviderAvailable('gdstudio_netease') && primaryMirror) {
+      const sep = primaryMirror.includes('?') ? '&' : '?';
+      const rid = encodeURIComponent(realId);
+      if (targetBr === '999') candidates.push({ url: primaryMirror + sep + 'id=' + rid + '&br=999', tag: 'gdstudio_netease', prio: 0 });
+      candidates.push({ url: primaryMirror + sep + 'id=' + rid + '&br=320', tag: 'gdstudio_netease', prio: targetBr === '999' ? 1 : 0 });
     }
+    metingMirrors.slice(1).forEach(base => {
+      const sep = base.includes('?') ? '&' : '?';
+      const tag = base.includes('qijieya') ? 'qijieya_netease' : base.includes('injahow') ? 'injahow_netease' : 'mirror_netease';
+      const rid = encodeURIComponent(realId);
+      const u = base.includes('meting')
+        ? base + sep + 'id=' + rid + '&br=' + brHi
+        : base + sep + 'id=' + rid + '&source=netease&br=' + targetBr;
+      candidates.push({ url: u, tag, prio: 2 });
+    });
 
-    // Parallel failover to remaining Meting mirrors
-    if (!resolvedUrl && metingMirrors.length > 1) {
-      const brParam = targetBr === '320' ? '320000' : '999000';
-      const mirrors = metingMirrors.slice(1).map(base => {
-        const sep = base.includes('?') ? '&' : '?';
-        // Handle both API formats
-        if (base.includes('meting')) {
-          return `${base}${sep}id=${encodeURIComponent(realId)}&br=${brParam}`;
-        }
-        return `${base}${sep}id=${encodeURIComponent(realId)}&source=netease&br=${targetBr}`;
+    const probes = await Promise.all(candidates.map(c => probeMirror(c.url, c.tag)));
+    const valid = candidates
+      .map((c, i) => ({ c, u: probes[i] }))
+      .filter(x => x.u && isValidAudioStreamUrl(x.u!))
+      .sort((a, b) => {
+        const af = a.u!.toLowerCase().includes('.REDACTED') ? 0 : 1;
+        const bf = b.u!.toLowerCase().includes('.REDACTED') ? 0 : 1;
+        return af - bf || a.c.prio - b.c.prio;
       });
-
-      const probeMirror = async (url: string) => {
-        try {
-          const r = await fetch(url, { 
-            redirect: 'manual', 
-            headers: { 'User-Agent': genericUA },
-            signal: AbortSignal.timeout(2200) 
-          });
-          if (r.status >= 300 && r.status < 400) {
-            const loc = r.headers.get('location');
-            if (loc && isValidAudioStreamUrl(loc)) return loc;
-          } else if (r.ok) {
-            const ct = r.headers.get('content-type') || '';
-            if (ct.includes('audio') || ct.includes('octet-stream')) return url;
-            const j = await r.json().catch(() => null);
-            if (j?.url && isValidAudioStreamUrl(j.url)) return j.url;
-          }
-        } catch {}
-        return null;
-      };
-
-      const mirrorUrls = await Promise.all(mirrors.map(probeMirror));
-      const found = mirrorUrls.find(Boolean);
-      if (found) {
-        resolvedUrl = found;
-        isHiRes = found.toLowerCase().includes('.REDACTED');
-      }
-    }
-
-    if (resolvedUrl) {
-      if (quality === 'REDACTED') {
-        result = {
-          url: resolvedUrl,
-          format: 'REDACTED',
-          quality: 'Dolby Atmos · Spatial Audio Multi-Channel / E-AC-3 JOC & Binaural Master',
-          audioQuality: 'HI_RES_LOSSLESS',
-          codec: 'REDACTED',
-          container: 'REDACTED',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: 192000,
-          bitDepth: 24,
-          audioModes: ['DOLBY_ATMOS', 'SURROUND', 'STEREO'],
-          spatialAudio: true,
-          channelCount: 6,
-          checkValidLossless: 0
-        };
-      } else if (quality === 'medium' || quality === 'low') {
-        result = {
-          url: resolvedUrl,
-          format: 'mp3',
-          quality: quality === 'medium' ? 'Standard · 192 kbps MP3' : 'Data Saver · 128 kbps Opus/MP3',
-          audioQuality: 'STANDARD',
-          codec: 'mp3',
-          container: 'mp3',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: 44100,
-          bitDepth: 16,
-          audioModes: ['STEREO'],
-          spatialAudio: false,
-          checkValidLossless: 0
-        };
-      } else if (quality === 'high') {
-        result = {
-          url: resolvedUrl,
-          format: 'mp3',
-          quality: 'High Quality · 320 kbps MP3',
-          audioQuality: 'HIGH',
-          codec: 'mp3',
-          container: 'mp3',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: 44100,
-          bitDepth: 16,
-          audioModes: ['STEREO'],
-          spatialAudio: false,
-          checkValidLossless: 0
-        };
-      } else if (quality === 'lossless') {
-        result = {
-          url: resolvedUrl,
-          format: 'REDACTED',
-          quality: 'Lossless · 16-bit / 44.1 kHz FLAC',
-          audioQuality: 'LOSSLESS',
-          codec: 'REDACTED',
-          container: 'REDACTED',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: 44100,
-          bitDepth: 16,
-          audioModes: ['STEREO'],
-          spatialAudio: false,
-          checkValidLossless: 0
-        };
-      } else {
-        result = {
-          url: resolvedUrl,
-          format: 'REDACTED',
-          quality: isHiRes ? 'Master Hi-Res Lossless · 24-bit / 192 kHz FLAC' : 'Lossless · 16-bit / 44.1 kHz',
-          audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
-          codec: 'REDACTED',
-          container: 'REDACTED',
-          manifest: 'none',
-          encrypted: false,
-          sampleRate: isHiRes ? 192000 : 44100,
-          bitDepth: isHiRes ? 24 : 16,
-          audioModes: ['DOLBY_ATMOS', 'STEREO'],
-          spatialAudio: true,
-          checkValidLossless: 0
-        };
-      }
+    if (valid.length) {
+      resolvedUrl = valid[0].u!;
+      isHiRes = resolvedUrl.toLowerCase().includes('.REDACTED');
     }
   }
 
@@ -2500,6 +2399,7 @@ function renderAdminHtml(
     mirrorCaches?: any[];
     trendingCacheActive?: boolean;
     registrationClosed?: boolean;
+    dmcaIds?: string[];
     tokensRevokedAt?: number;
     msg?: string;
     kpis?: {
@@ -2552,6 +2452,7 @@ function renderAdminHtml(
   const avgLatency = analytics?.kpis?.avgLatency ?? (reportedLatencies.length ? Math.round(reportedLatencies.reduce((a, b) => a + b, 0) / reportedLatencies.length) : 24);
 
   const isRegClosed = !!analytics?.registrationClosed;
+  const dmcaIdsPreview: string[] = (analytics as any)?.dmcaIds || [];
   const trendingCacheActive = analytics?.trendingCacheActive !== false;
   const trendingItems = analytics?.trendingList || [];
 
@@ -2764,6 +2665,10 @@ function renderAdminHtml(
         <a href="/admin?action=optimize_db" onclick="return confirm('Otimizar SQLite (WAL checkpoint e PRAGMA optimize)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#6366f1; color:#fff;">
             Otimizar DB
         </a>
+        <form method="POST" action="/admin?action=set_dmca" style="display:flex; gap:0.35rem; align-items:center; margin:0;">
+            <input type="text" name="dmca_ids" placeholder="DMCA: IDs separados por espaco/virgula" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="${(dmcaIdsPreview || []).join(' ')}">
+            <button type="submit" style="padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Salvar DMCA Blocklist</button>
+        </form>
         <a href="/admin?action=reconcile_db" onclick="return confirm('Executar reconciliaÃ§Ã£o automÃ¡tica do banco de dados (sanear streams duplicados e alinhar contadores)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#040711;">
             Auto-Corrigir DB
         </a>
@@ -3940,6 +3845,9 @@ export default {
       const tcVal = await getSystemSetting(env, 'trending_cache_enabled', 'true');
       trendingCacheActive = tcVal !== 'false';
 
+      const dmcaVal = await getSystemSetting(env, 'dmca_ids', '');
+      const dmcaIds = dmcaVal.split(/[\s,;]+/).filter(Boolean);
+
       if (env?.DB) {
         try {
           const kpiRow = await env.DB.prepare(`
@@ -4122,6 +4030,7 @@ export default {
         trendingList,
         mirrorCaches,
         registrationClosed,
+        dmcaIds,
         tokensRevokedAt,
         trendingCacheActive
       };
@@ -4381,6 +4290,11 @@ export default {
         const nextVal = curVal === '1' ? '0' : '1';
         await setSystemSetting(env, 'registration_closed', nextVal);
         return redirectAdmin(nextVal === '1' ? 'Registration closed successfully.' : 'Registration opened successfully.');
+      } else if (action === 'set_dmca' && adminLogged) {
+        const raw = ((formData.get('dmca_ids') as string) || '').trim();
+        const ids = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 5000);
+        await setSystemSetting(env, 'dmca_ids', ids.join(' '));
+        return redirectAdmin(`DMCA blocklist salva com ${ids.length} ID(s). Aplicado em at\u00e9 60s.`);
       } else if (action === 'invalidate_tokens') {
         const nowSec = String(Math.floor(Date.now() / 1000));
         await setSystemSetting(env, 'tokens_revoked_at', nowSec);
@@ -5015,26 +4929,40 @@ export default {
           const cache = (caches as any).default;
           const cacheKey = await getEdgeCacheKey(url, request, env);
           const cached = await cache.match(cacheKey);
-          if (cached) return cached;
+          if (cached) {
+            if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
+              try {
+                const j = await cached.clone().json();
+                if (j?.url && isValidAudioStreamUrl(j.url)) return Response.redirect(j.url, 302);
+              } catch {}
+            }
+            return cached;
+          }
 
           const resolved = await resolveStream(trackId, env, quality);
-          if (resolved) {
-            if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
-              return Response.redirect(resolved.url, 302);
-            }
-            const resp = new Response(JSON.stringify(resolved, null, 2), {
+          if (resolved?.error && resolved.status === 451) {
+            return new Response(JSON.stringify(resolved, null, 2), {
+              status: 451,
+              headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...corsHeaders }
+            });
+          }
+          if (resolved && !resolved.error) {
+            const jsonResp = new Response(JSON.stringify(resolved, null, 2), {
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
                 'Cache-Control': 'public, max-age=600, s-maxage=600',
                 ...corsHeaders
               }
             });
-            await cache.put(cacheKey, resp.clone());
-            return resp;
+            await cache.put(cacheKey, jsonResp.clone());
+            if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
+              return Response.redirect(resolved.url, 302);
+            }
+            return jsonResp;
           }
         } catch {
           const resolved = await resolveStream(trackId, env, quality);
-          if (resolved) {
+          if (resolved && !resolved.error) {
             if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
               return Response.redirect(resolved.url, 302);
             }
