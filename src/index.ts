@@ -3440,7 +3440,9 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Origin, Content-Type, Accept, Range, x-bitchord-token'
+      'Access-Control-Allow-Headers': 'Origin, Content-Type, Accept, Range, x-bitchord-token',
+      'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      'Cache-Control': 'no-store, private'
     };
 
     if (request.method === 'OPTIONS') {
