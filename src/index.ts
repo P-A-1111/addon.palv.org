@@ -2648,10 +2648,10 @@ function renderAdminHtml(
     <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: #0f1726; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
         <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Controls:</span>
         <span style="padding:4px 8px; border-radius:5px; font-weight:700; font-size:11px; background:${isRegClosed ? '#ef4444' : '#10b981'}; color:#fff;">
-            Registration: ${isRegClosed ? 'CLOSED' : 'OPEN'}
+            Modo Manutenção: ${isRegClosed ? 'ON' : 'OFF'}
         </span>
-        <a href="/admin?action=toggle_registration" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
-            ${isRegClosed ? 'Open Registration' : 'Close Registration'}
+        <a href="/admin?action=toggle_registration" onclick="return confirm('Modo Manutenção ${isRegClosed ? 'OFF (abrir registro novo)' : 'ON (bloquear registro novo, tokens existentes continuam válidos)'}?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
+            ${isRegClosed ? 'Desligar Manutenção' : 'Ligar Manutenção'}
         </a>
         <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidar todos os tokens e sessÃµes ativas globalmente agora?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
             Invalidar Todos Tokens
@@ -4289,7 +4289,7 @@ export default {
         const curVal = await getSystemSetting(env, 'registration_closed', '0');
         const nextVal = curVal === '1' ? '0' : '1';
         await setSystemSetting(env, 'registration_closed', nextVal);
-        return redirectAdmin(nextVal === '1' ? 'Registration closed successfully.' : 'Registration opened successfully.');
+        return redirectAdmin(nextVal === '1' ? 'Modo Manutenção LIGADO. Registro novo bloqueado, tokens existentes continuam válidos.' : 'Modo Manutenção DESLIGADO. Registro novo liberado.');
       } else if (action === 'set_dmca' && adminLogged) {
         const raw = ((formData.get('dmca_ids') as string) || '').trim();
         const ids = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 5000);
@@ -4597,7 +4597,7 @@ export default {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registration Paused &bull; BitChord Addon</title>
+    <title>Manutenção &bull; BitChord Addon</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
         .box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
@@ -4608,7 +4608,7 @@ export default {
 </head>
 <body>
     <div class="box">
-        <h1>Registration Temporarily Paused</h1>
+        <h1>Em Manutenção</h1>
         <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
         <a href="/">&larr; Return to Home</a>
     </div>
