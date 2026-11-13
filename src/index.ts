@@ -3669,8 +3669,8 @@ export default {
     }
 
     // â”€â”€ Changelog API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    if (path === 'api/changelog' || path === 'changelog.json') {
-      console.log('Changelog API hit, path:', path);
+    if (path === 'api/changelog' || path === 'changelog.json' || path.startsWith('api/changelog')) {
+      console.log('Changelog API hit, path:', path, 'pathname:', url.pathname);
       try {
         if (env?.DB) {
           const rows = await env.DB.prepare(`
