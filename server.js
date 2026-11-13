@@ -32,8 +32,9 @@ loadEnvFile();
 // Validate required secrets at boot
 const REQUIRED_SECRETS = ['TOKEN_SECRET', 'ADMIN_PASSWORD'];
 for (const secret of REQUIRED_SECRETS) {
-  if (!process.env[secret] || process.env[secret].length < 16) {
-    console.error(`[FATAL] ${secret} must be set in environment/.env and be at least 16 chars`);
+  const minLen = secret === 'TOKEN_SECRET' ? 32 : 8;
+  if (!process.env[secret] || process.env[secret].length < minLen) {
+    console.error(`[FATAL] ${secret} must be set in environment/.env and be at least ${minLen} chars`);
     process.exit(1);
   }
 }
