@@ -63,9 +63,10 @@ async function syncChangelog() {
         commit_hash TEXT,
         committed_at INTEGER NOT NULL
       )
-    `, (err) => err ? reject(err) : resolve());
-    
-    db.run(`CREATE INDEX IF NOT EXISTS idx_changelog_committed ON changelog(committed_at DESC)`, (err) => err ? reject(err) : resolve());
+    `, (err) => {
+      if (err) return reject(err);
+      db.run(`CREATE INDEX IF NOT EXISTS idx_changelog_committed ON changelog(committed_at DESC)`, (err) => err ? reject(err) : resolve());
+    });
   });
   
   // Get existing commit hashes to avoid duplicates
