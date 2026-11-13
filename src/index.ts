@@ -5825,6 +5825,7 @@ export default {
         return false;
       };
 
+      // Phase 1: probe active rows; renew dead ones BEFORE expiring them.
       for (const row of rows) {
         checked++;
         const { track_id, direct_url } = row;
@@ -5832,42 +5833,56 @@ export default {
         const alive = await isTrendingUrlAlive(direct_url, 10 * 60 * 1000);
         if (alive) continue;
 
-        // Dead URL - mark expired (falls back to live resolveStream on next request)
-        await markTrendingExpired(env, track_id);
         urlAliveCache.delete(direct_url);
         expired++;
 
-        // Renew ONLY tracks that still have listeners in the last 8h, capped per run
-        if (renewed >= MAX_RENEWALS) continue;
-        attempted.add(track_id);
-        const recentListeners = await env.DB.prepare(`
-          SELECT COUNT(DISTINCT user_id) as cnt
-          FROM user_activity
-          WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ?
-        `).bind(track_id, eightHoursAgo).first() as any;
+        // Renew only tracks with listeners in the last 8h, capped per run
+        let renewedNow = false;
+        if (renewed < MAX_RENEWALS) {
+          attempted.add(track_id);
+          const recentListeners = await env.DB.prepare(`
+            SELECT COUNT(DISTINCT user_id) as cnt
+            FROM user_activity
+            WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ?
+          `).bind(track_id, eightHoursAgo).first() as any;
 
-        if ((recentListeners?.cnt || 0) < 1) continue;
-        if (await tryRenew(track_id)) renewed++;
+          if ((recentListeners?.cnt || 0) >= 1) {
+            renewedNow = await tryRenew(track_id);
+          }
+        }
+
+        if (renewedNow) {
+          renewed++;
+        } else {
+          // Dead and not renewed: expire so requests bypass to live resolveStream
+          await markTrendingExpired(env, track_id);
+        }
       }
 
-      // Phase 2: repopulate from the expired pool, but only tracks with recent listeners
+      // Phase 2: repopulate from recent stream activity (independent of the table state,
+      // since autoReconcileDb purges expired rows).
       if (renewed < MAX_RENEWALS) {
-        const expiredCandidates = await env.DB.prepare(`
-          SELECT tt.track_id, COUNT(DISTINCT ua.user_id) AS listeners8h
-          FROM trending_tracks tt
-          JOIN user_activity ua ON ua.query_or_track = tt.track_id
-          WHERE tt.expires_at <= ?
-            AND ua.action = 'stream'
-            AND ua.timestamp >= ?
-          GROUP BY tt.track_id
+        const activeCandidates = await env.DB.prepare(`
+          SELECT query_or_track AS track_id, COUNT(DISTINCT user_id) AS listeners8h
+          FROM user_activity
+          WHERE action = 'stream'
+            AND timestamp >= ?
+            AND (query_or_track LIKE 'netease%' OR query_or_track LIKE 'joox%')
+          GROUP BY query_or_track
           ORDER BY listeners8h DESC
-          LIMIT ?
-        `).bind(now, eightHoursAgo, MAX_RENEWALS * 3).all() as any;
+          LIMIT 100
+        `).bind(eightHoursAgo).all() as any;
 
         let phase2 = 0;
-        for (const row of (expiredCandidates?.results || [])) {
+        for (const row of (activeCandidates?.results || [])) {
           if (renewed >= MAX_RENEWALS) break;
           if (attempted.has(row.track_id)) continue;
+
+          const live = await env.DB.prepare(
+            `SELECT 1 AS ok FROM trending_tracks WHERE track_id = ? AND expires_at > ?`
+          ).bind(row.track_id, now).first();
+          if (live) continue;
+
           attempted.add(row.track_id);
           if (await tryRenew(row.track_id)) { renewed++; phase2++; }
         }
