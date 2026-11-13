@@ -3334,6 +3334,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/+|\/+$/g, '');
+    console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
     const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
     const adminPass = env.ADMIN_PASSWORD || '';
 
