@@ -3337,6 +3337,15 @@ export default {
     // Strip token prefix (50+ hex chars) from path for routing
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
     console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
+    
+    // TEST: Early return for changelog API
+    if (path === 'api/changelog' || path === 'changelog.json') {
+      console.log('EARLY CHANGELOG HIT');
+      return new Response(JSON.stringify({ test: true, path, time: Date.now() }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders }
+      });
+    }
+
     const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
     const adminPass = env.ADMIN_PASSWORD || '';
 
