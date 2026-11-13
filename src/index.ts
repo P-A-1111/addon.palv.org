@@ -3338,10 +3338,9 @@ export default {
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
     console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
     
-    // TEST: Early return for changelog API
-    if (path === 'api/changelog' || path === 'changelog.json') {
-      console.log('EARLY CHANGELOG HIT');
-      return new Response(JSON.stringify({ test: true, path, time: Date.now() }), {
+    // TEST: Return path for ALL requests to debug
+    if (url.searchParams.get('debug') === '1') {
+      return new Response(JSON.stringify({ path, pathname: url.pathname, href: url.href }), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders }
       });
     }
