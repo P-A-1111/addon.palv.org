@@ -3337,14 +3337,6 @@ export default {
     // Strip token prefix (50+ hex chars) from path for routing
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
     console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
-    
-    // TEST: Return path for ALL requests to debug
-    if (url.searchParams.get('debug') === '1') {
-      return new Response(JSON.stringify({ path, pathname: url.pathname, href: url.href }), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
-      });
-    }
-
     const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
     const adminPass = env.ADMIN_PASSWORD || '';
 
