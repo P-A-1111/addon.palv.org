@@ -17,4 +17,7 @@ __pycache__/
 data/
 db/
 node_modules/
+dist/
+src/assets.ts
+public/changelog.json
 
