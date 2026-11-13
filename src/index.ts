@@ -3333,7 +3333,9 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const path = url.pathname.replace(/^\/+|\/+$/g, '');
+    let path = url.pathname.replace(/^\/+|\/+$/g, '');
+    // Strip token prefix (50+ hex chars) from path for routing
+    path = path.replace(/^[a-f0-9]{50,}\//i, '');
     console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
     const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
     const adminPass = env.ADMIN_PASSWORD || '';
