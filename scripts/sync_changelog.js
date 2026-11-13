@@ -40,7 +40,20 @@ function getCommitDate(hash) {
 function getCommitBody(hash) {
   try {
     const body = execSync(`git show -s --format=%b ${hash}`, { encoding: 'utf8' }).trim();
-    return body || null;
+    if (body) return body;
+  } catch {}
+  // Fallback: summarize changed files/lines so cards are not title-only
+  try {
+    const numstat = execSync(`git show --numstat --format= ${hash}`, { encoding: 'utf8' }).trim();
+    const lines = numstat.split('\n').filter(Boolean);
+    if (!lines.length) return null;
+    let adds = 0, dels = 0;
+    for (const line of lines) {
+      const [a, d] = line.split('\t');
+      if (a !== '-') adds += parseInt(a, 10) || 0;
+      if (d !== '-') dels += parseInt(d, 10) || 0;
+    }
+    return `${lines.length} file${lines.length > 1 ? 's' : ''} changed, +${adds} / -${dels} lines`;
   } catch {
     return null;
   }
