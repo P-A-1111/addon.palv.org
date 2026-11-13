@@ -4073,7 +4073,10 @@ export default {
               });
             } else {
               return new Response(renderAdminHtml([], [], [], 'Incorrect password.', false), {
-                headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                headers: {
+                  'Content-Type': 'text/html; charset=utf-8',
+                  'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0'
+                }
               });
             }
           }
@@ -4199,7 +4202,12 @@ export default {
 
       if (!adminLogged) {
         return new Response(renderAdminHtml([], [], [], '', false), {
-          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
         });
       }
 
