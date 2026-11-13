@@ -71,7 +71,6 @@
     "kuwo",
     "migu",
     "melon",
-    "soulseek",
     "audius"
   ],
   "providers": {
@@ -904,19 +903,6 @@
       "id": "melon",
       "name": "Melon (Kakao Korean Masters)",
       "priority": 68,
-      "qualities": [
-        "LOSSLESS",
-        "HIGH"
-      ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "timeoutMs": 6000
-    },
-    "soulseek": {
-      "id": "soulseek",
-      "name": "Soulseek P2P Decentralized",
-      "priority": 69,
       "qualities": [
         "LOSSLESS",
         "HIGH"
