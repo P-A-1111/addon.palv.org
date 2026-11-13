@@ -3441,8 +3441,7 @@ export default {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Origin, Content-Type, Accept, Range, x-bitchord-token',
-      'X-Robots-Tag': 'noindex, nofollow, noarchive',
-      'Cache-Control': 'no-store, private'
+      'X-Robots-Tag': 'noindex, nofollow, noarchive'
     };
 
     if (request.method === 'OPTIONS') {
