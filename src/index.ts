@@ -861,8 +861,9 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
     // Trending gate: only promote to the CDN if it has at least 10 plays from 10 distinct users in the last 24h.
     // Renewals of tracks already in trending pass skipGate=true (they were admitted before).
+    let stats: any = null;
     if (!skipGate) {
-      const stats = await env.DB.prepare(`
+      stats = await env.DB.prepare(`
         SELECT COUNT(DISTINCT user_id) as listeners_24h, COUNT(*) as total_plays_24h
         FROM user_activity
         WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ? - 86400
@@ -5791,12 +5792,12 @@ export default {
         LIMIT 300
       `).bind(now).all() as any;
 
-      if (!candidates?.results?.length) {
-        console.log('[Trending Health] No active tracks to check');
-        return;
+      const rows: any[] = candidates?.results || [];
+      if (rows.length) {
+        console.log(`[Trending Health] Checking ${rows.length} active tracks`);
+      } else {
+        console.log('[Trending Health] No active tracks; checking expired pool for renewals');
       }
-
-      console.log(`[Trending Health] Checking ${candidates.results.length} active tracks`);
 
       let checked = 0;
       let renewed = 0;
@@ -5822,7 +5823,7 @@ export default {
         return false;
       };
 
-      for (const row of candidates.results) {
+      for (const row of rows) {
         checked++;
         const { track_id, direct_url } = row;
 
