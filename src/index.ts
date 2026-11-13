@@ -2314,7 +2314,8 @@ function renderDashboardHtml(
                     var html = '';
                     var lastSeen = localStorage.getItem('changelog_last_seen') || '0';
                     var hasNew = false;
-                    for (var i = 0; i < d.entries.length; i++) {
+                    var maxShow = 25;
+                    for (var i = 0; i < Math.min(d.entries.length, maxShow); i++) {
                         var e = d.entries[i];
                         var ts = new Date(e.committed_at * 1000);
                         var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
@@ -2331,8 +2332,11 @@ function renderDashboardHtml(
                                 (commitShort ? '<span style="font-size:0.55rem; color:#475569; font-family:monospace;">' + commitShort + '</span>' : '') +
                                 (isNew ? '<span class="pill pill-emerald" style="font-size:0.55rem;">Novo</span>' : '') +
                             '</div>' +
-                            '<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.35rem;">' + esc(e.title) + '</div>' +
+                            '<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.25rem;">' + esc(e.title) + '</div>' +
                             (e.body ? '<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">' + esc(e.body) + '</div>' : '') +
+                            '<div style="font-size:0.6rem; color:#64748b; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.35rem;">' +
+                                (d.entries.length > maxShow && i === maxShow - 1 ? '+ ' + (d.entries.length - maxShow) + ' mais antigas...' : '') +
+                            '</div>' +
                         '</div>';
                     }
                     container.innerHTML = html;
