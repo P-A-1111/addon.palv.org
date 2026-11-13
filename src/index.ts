@@ -4822,22 +4822,23 @@ export default {
 
     // 1. Check Master Key
     const masterKey = env.TOKEN_SECRET || secret || DEFAULT_SECRET;
+    const legacyKeys = [masterKey, (env as any)?.TOKEN_SECRET_LEGACY].filter(Boolean);
     if (
-      (pathParts[0] && pathParts[0] === masterKey) ||
-      (queryKey && queryKey === masterKey) ||
-      (headerKey && headerKey === masterKey) ||
-      (queryToken && queryToken === masterKey) ||
-      (headerToken && headerToken === masterKey) ||
-      (bearerVal && bearerVal === masterKey)
+      (pathParts[0] && legacyKeys.includes(pathParts[0])) ||
+      (queryKey && legacyKeys.includes(queryKey)) ||
+      (headerKey && legacyKeys.includes(headerKey)) ||
+      (queryToken && legacyKeys.includes(queryToken)) ||
+      (headerToken && legacyKeys.includes(headerToken)) ||
+      (bearerVal && legacyKeys.includes(bearerVal))
     ) {
       isAuthorized = true;
     }
 
-    // 2. Check 12-hour Discord Token
+    // 2. Check 12-hour Discord Token (accept tokens signed with current or legacy secret)
     if (!isAuthorized && tokenCandidate && tokenCandidate.length >= 50 && /^[a-f0-9]+$/i.test(tokenCandidate)) {
-      validDiscordId = await verifyDiscordToken(tokenCandidate, secret, env);
-      if (validDiscordId) {
-        isAuthorized = true;
+      for (const sk of legacyKeys) {
+        validDiscordId = await verifyDiscordToken(tokenCandidate, sk, env);
+        if (validDiscordId) { isAuthorized = true; break; }
       }
     }
 
