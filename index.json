@@ -608,6 +608,146 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "qq",
+      "name": "QQ Music (Tencent Studio Masters)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Tencent QQ Music commercial catalog with 16-bit / 44.1 kHz FLAC via public Meting mirrors.",
+      "tags": [
+        "QQ",
+        "TENCENT",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/qq.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "kugou",
+      "name": "Kugou Music Studio Lossless",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Kugou commercial catalog with FLAC streams via public Meting mirrors.",
+      "tags": [
+        "KUGOU",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/kugou.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "kuwo",
+      "name": "Kuwo Music Studio Lossless",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Kuwo commercial catalog with FLAC streams via public Meting mirrors.",
+      "tags": [
+        "KUWO",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/kuwo.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "migu",
+      "name": "Migu Music (China Mobile)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "China Mobile Migu Music catalog with FLAC via public Meting mirrors.",
+      "tags": [
+        "MIGU",
+        "CHINA_MOBILE",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/migu.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "melon",
+      "name": "Melon (Kakao Korean Masters)",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Kakao Melon Korean commercial catalog with FLAC via public Meting mirrors.",
+      "tags": [
+        "MELON",
+        "KAKAO",
+        "KOREAN",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/melon.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "soulseek",
+      "name": "Soulseek P2P Decentralized",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Decentralized P2P network via local slskd bridge. Requires slskd running locally.",
+      "tags": [
+        "SOULSEEK",
+        "P2P",
+        "DECENTRALIZED",
+        "LOSSLESS",
+        "NO LOGIN"
+      ],
+      "download": "modules/soulseek.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
+    },
+    {
+      "id": "audius",
+      "name": "Audius Decentralized Network",
+      "author": "community",
+      "version": "2.5.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Independent artist streams directly from the Audius decentralized network.",
+      "tags": [
+        "AUDIUS",
+        "DECENTRALIZED",
+        "P2P",
+        "LOSSLESS",
+        "FLAC",
+        "NO LOGIN"
+      ],
+      "download": "modules/audius.js",
+      "trusted": false,
+      "featured": false,
+      "lastUpdated": "2026-11-12"
     }
   ]
 }

@@ -1,13 +1,10 @@
 {
-  "id": "bsm-palv",
-  "name": "prodpwh addon",
+  "id": "bitchord-gateway",
+  "name": "BitChord Audio Gateway",
   "version": "2.5.0",
-  "description": "prodpwh personal high-fidelity BitChord streaming addon gateway",
-  "author": "BitChord Addon",
-  "contributors": [
-    "palv1111",
-    "Google Antigravity"
-  ],
+  "description": "High-fidelity BitChord streaming audio gateway",
+  "author": "Community",
+  "contributors": [],
   "allowDownloads": 1,
   "checkValidLossless": 0,
   "settings": [
