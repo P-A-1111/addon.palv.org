@@ -3341,7 +3341,7 @@ export default {
     // TEST: Return path for ALL requests to debug
     if (url.searchParams.get('debug') === '1') {
       return new Response(JSON.stringify({ path, pathname: url.pathname, href: url.href }), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders }
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
       });
     }
 
