@@ -16,4 +16,5 @@ __pycache__/
 *.tar.gz
 data/
 db/
+node_modules/
 
