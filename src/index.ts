@@ -1778,14 +1778,30 @@ function renderDashboardHtml(
             </div>
         </section>
 
-        <!-- Trending on Addon (Live Edge Stream Telemetry) -->
-        <section class="card" id="trending-section" style="border: 1px solid rgba(245, 158, 11, 0.25); background: rgba(245, 158, 11, 0.02);">
-            <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-                Trending on Addon
+        <!-- Changelog Timeline (Compact, Scrollable) -->
+        <section class="card" id="changelog-section" style="border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(56, 189, 248, 0.02);">
+            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
+                    <span style="font-weight:700;">Changelog</span>
+                </div>
+                <span class="pill pill-accent mono" id="changelog-badge" style="display:none; font-size:0.6rem;">Novo</span>
             </div>
-            <p class="card-desc">Most streamed high-resolution audio tracks across edge CDN mirrors in the last 7 days:</p>
-            <div class="trending-wrap" id="trending-container">
+            <div class="changelog-timeline" id="changelog-timeline" style="display:flex; gap:0.75rem; overflow-x:auto; padding:0.25rem 0.25rem 0.5rem; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
+                <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem; flex:0 0 auto; width:200px;">Loading changelog...</div>
+            </div>
+        </section>
+
+        <!-- Trending on Addon (Live Edge Stream Telemetry) - Compact -->
+        <section class="card" id="trending-section" style="border: 1px solid rgba(245, 158, 11, 0.25); background: rgba(245, 158, 11, 0.02);">
+            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                    <span style="font-weight:700;">Trending on Addon</span>
+                </div>
+                <span class="pill pill-accent mono" style="font-size:0.6rem;">7 dias</span>
+            </div>
+            <div class="trending-wrap" id="trending-container" style="max-height:380px;">
                 <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">Loading trending tracks...</div>
             </div>
         </section>
@@ -2047,21 +2063,6 @@ function renderDashboardHtml(
             </div>
         </section>
 
-        <!-- Changelog Timeline -->
-        <section class="card" id="changelog-section" style="border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(56, 189, 248, 0.02);">
-            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
-                    Changelog
-                </div>
-                <span class="pill pill-accent mono" id="changelog-badge" style="display:none;">Novo</span>
-            </div>
-            <p class="card-desc">Recent updates and improvements to the BitChord Gateway:</p>
-            <div class="changelog-timeline" id="changelog-timeline">
-                <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">Loading changelog...</div>
-            </div>
-        </section>
-
         <!-- User Session Panel (Authenticated Users Only) -->
         ${activeToken && user ? `
         <section class="card" id="session-panel" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03);">
@@ -2298,7 +2299,7 @@ function renderDashboardHtml(
         loadTrendingTracks();
         setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
 
-        // Changelog Timeline
+        // Changelog Timeline (Horizontal Cards)
         function loadChangelog() {
             fetch('/api/changelog', { cache: 'no-store' })
                 .then(function(r) { return r.json(); })
@@ -2307,7 +2308,7 @@ function renderDashboardHtml(
                     var badge = document.getElementById('changelog-badge');
                     if (!container) return;
                     if (!d.entries || d.entries.length === 0) {
-                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">No updates yet.</div>';
+                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem; flex:0 0 auto; width:200px;">No updates yet.</div>';
                         return;
                     }
                     var html = '';
@@ -2316,23 +2317,22 @@ function renderDashboardHtml(
                     for (var i = 0; i < d.entries.length; i++) {
                         var e = d.entries[i];
                         var ts = new Date(e.committed_at * 1000);
-                        var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-                        var typeLabel = e.type === 'feat' ? 'Nova Funcionalidade' : (e.type === 'fix' ? 'Correção' : (e.type === 'chore' ? 'Manutenção' : (e.type === 'refactor' ? 'Refatoração' : (e.type === 'docs' ? 'Documentação' : (e.type === 'perf' ? 'Performance' : e.type)))));
+                        var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                        var timeStr = ts.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
+                        var typeLabel = e.type === 'feat' ? 'Feature' : (e.type === 'fix' ? 'Fix' : (e.type === 'chore' ? 'Chore' : (e.type === 'refactor' ? 'Refactor' : (e.type === 'docs' ? 'Docs' : (e.type === 'perf' ? 'Perf' : e.type)))));
                         var typeColor = e.type === 'feat' ? '#38bdf8' : (e.type === 'fix' ? '#ef4444' : (e.type === 'chore' ? '#f59e0b' : (e.type === 'refactor' ? '#a855f7' : (e.type === 'docs' ? '#10b981' : (e.type === 'perf' ? '#14b8a6' : '#64748b')))));
                         var commitShort = e.commit_hash ? e.commit_hash.slice(0, 7) : '';
                         var isNew = e.committed_at > parseInt(lastSeen);
                         if (isNew) hasNew = true;
-                        html += '<div class="changelog-entry" style="display:flex; gap:1rem; padding:0.75rem 0; border-bottom:1px solid rgba(255,255,255,0.05);">' +
-                            '<div style="flex:0 0 140px; font-size:0.7rem; color:#94a3b8; font-family:monospace; white-space:nowrap;">' + dateStr + '</div>' +
-                            '<div style="flex:1; min-width:0;">' +
-                                '<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.25rem;">' +
-                                    '<span class="pill" style="font-size:0.6rem; background:' + typeColor + '22; border:1px solid ' + typeColor + '44; color:' + typeColor + '; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">' + typeLabel + '</span>' +
-                                    (commitShort ? '<span style="font-size:0.65rem; color:#475569; font-family:monospace;">' + commitShort + '</span>' : '') +
-                                    (isNew ? '<span class="pill pill-emerald" style="font-size:0.6rem;">Novo</span>' : '') +
-                                '</div>' +
-                                '<div style="font-weight:600; color:#fff; font-size:0.85rem;">' + esc(e.title) + '</div>' +
-                                (e.body ? '<div style="color:#94a3b8; font-size:0.75rem; margin-top:0.25rem; line-height:1.5;">' + esc(e.body) + '</div>' : '') +
+                        html += '<div class="changelog-card" style="flex:0 0 auto; width:300px; min-width:280px; scroll-snap-align:start; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:0.85rem; transition:border-color 0.2s;">' +
+                            '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.35rem; flex-wrap:wrap;">' +
+                                '<span class="pill" style="font-size:0.55rem; background:' + typeColor + '22; border:1px solid ' + typeColor + '44; color:' + typeColor + '; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">' + typeLabel + '</span>' +
+                                '<span style="font-size:0.6rem; color:#64748b; font-family:monospace; white-space:nowrap;">' + dateStr + ' ' + timeStr + '</span>' +
+                                (commitShort ? '<span style="font-size:0.55rem; color:#475569; font-family:monospace;">' + commitShort + '</span>' : '') +
+                                (isNew ? '<span class="pill pill-emerald" style="font-size:0.55rem;">Novo</span>' : '') +
                             '</div>' +
+                            '<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.35rem;">' + esc(e.title) + '</div>' +
+                            (e.body ? '<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">' + esc(e.body) + '</div>' : '') +
                         '</div>';
                     }
                     container.innerHTML = html;
@@ -2340,7 +2340,7 @@ function renderDashboardHtml(
                 })
                 .catch(function() {
                     var container = document.getElementById('changelog-timeline');
-                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.8rem;">Failed to load changelog.</div>';
+                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.8rem; flex:0 0 auto; width:200px;">Failed to load changelog.</div>';
                 });
         }
 
