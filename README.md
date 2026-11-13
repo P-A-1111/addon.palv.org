@@ -300,35 +300,7 @@ python build_assets.py
 python test_contract.py
 ```
 
-### 3. Configurar Segredos no Cloudflare Workers
-```bash
-# Instale a CLI do Wrangler caso não possua
-npm install -g wrangler
-
-# Autentique na sua conta Cloudflare
-npx wrangler login
-
-# Defina os segredos obrigatórios
-npx wrangler secret put TOKEN_SECRET
-npx wrangler secret put ADMIN_PASSWORD
-npx wrangler secret put DISCORD_CLIENT_SECRET
-```
-
-### 4. Criar o Namespace do Cloudflare KV (Audit Log & Sessions)
-```bash
-npx wrangler kv:namespace create BITCHORD_KV
-```
-Copie o ID gerado para a seção `kv_namespaces` no seu `wrangler.toml`:
-```toml
-[[kv_namespaces]]
-binding = "BITCHORD_KV"
-id = "SEU_KV_NAMESPACE_ID_AQUI"
-```
-
-### 5. Publicar na Borda
-```bash
-npx wrangler deploy
-```
+> Nota: o gateway no Cloudflare Workers foi aposentado. Todo o fluxo de ticket/checkpoint/token roda agora no VPS (PHP + 9router em bun via PM2). As instruções de deploy wrangler/KV foram removidas por obsolescência.
 
 ---
 
