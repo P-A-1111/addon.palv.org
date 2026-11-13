@@ -764,6 +764,37 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
 }
 
 // â”€â”€ Decoupled Trending Tracks Cache (Any Active Hosting Provider - 7-Day Retention) â”€
+const urlAliveCache = new Map<string, { alive: boolean; expiresAt: number }>();
+let trendingHealthRunning = false;
+
+// HEAD-first liveness probe with ranged-GET fallback (some CDNs reject HEAD)
+async function isTrendingUrlAlive(url: string, cacheTtlMs = 30 * 60 * 1000): Promise<boolean> {
+  const now = Date.now();
+  const hit = urlAliveCache.get(url);
+  if (hit && hit.expiresAt > now) return hit.alive;
+
+  let alive = false;
+  try {
+    const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+    if (head.ok) alive = true;
+  } catch {}
+  if (!alive) {
+    try {
+      const probe = await fetch(url, {
+        headers: { Range: 'bytes=0-1' },
+        signal: AbortSignal.timeout(4000)
+      });
+      alive = probe.ok || probe.status === 206;
+    } catch {}
+  }
+
+  urlAliveCache.set(url, { alive, expiresAt: now + cacheTtlMs });
+  if (urlAliveCache.size > 500) {
+    for (const [k, v] of urlAliveCache) { if (v.expiresAt <= now) urlAliveCache.delete(k); }
+  }
+  return alive;
+}
+
 async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<any | null> {
   if (!env?.DB) return null;
   try {
@@ -773,11 +804,8 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
     ).bind(trackId, now).first() as any;
 
     if (row && isValidAudioStreamUrl(row.direct_url)) {
-      // Validate URL is still alive with HEAD request
-      try {
-        const head = await fetch(row.direct_url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
-        if (!head.ok) throw new Error(`HTTP ${head.status}`);
-      } catch {
+      // Validate URL is still alive (cached 30min to avoid slowing hot paths)
+      if (!(await isTrendingUrlAlive(row.direct_url))) {
         // Mark as expired so we don't keep retrying dead URLs
         env.DB.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(trackId).run().catch(() => {});
         return null; // Fall back to normal resolveStream
@@ -5684,26 +5712,37 @@ export default {
     return new Response(html, { headers });
   },
 
-  // â”€â”€ Scheduled: Trending Cache Health Check (every 8h via Cron Trigger) â”€
+  // â”€â”€ Scheduled: Trending Cache Health Check (every 8h, wired from server.js) â”€
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
     if (!env?.DB) return;
+    if (trendingHealthRunning) {
+      console.log('[Trending Health] Already running, skipping');
+      return;
+    }
+    trendingHealthRunning = true;
     try {
       const now = Math.floor(Date.now() / 1000);
       const eightHoursAgo = now - (8 * 3600);
       const dayAgo = now - 86400;
+      const MAX_RENEWALS = 15;
 
-      // Find tracks with recent activity (last 24h) that might have dead URLs
+      // Candidates: tracks with recent activity (last 24h), most active first
       const candidates = await env.DB.prepare(`
-        SELECT DISTINCT tt.track_id, tt.direct_url, tt.host_provider
+        SELECT tt.track_id, tt.direct_url, tt.host_provider, COUNT(*) AS activity
         FROM trending_tracks tt
         JOIN user_activity ua ON ua.query_or_track = tt.track_id
         WHERE tt.expires_at > ?
           AND ua.action = 'stream'
           AND ua.timestamp >= ?
+        GROUP BY tt.track_id
+        ORDER BY activity DESC
         LIMIT 200
       `).bind(now, dayAgo).all() as any;
 
-      if (!candidates?.results?.length) return;
+      if (!candidates?.results?.length) {
+        console.log('[Trending Health] No active tracks to check');
+        return;
+      }
 
       console.log(`[Trending Health] Checking ${candidates.results.length} active tracks`);
 
@@ -5713,35 +5752,30 @@ export default {
 
       for (const row of candidates.results) {
         checked++;
-        const { track_id, direct_url, host_provider } = row;
+        const { track_id, direct_url } = row;
 
-        // Quick HEAD check
-        let alive = false;
-        try {
-          const head = await fetch(direct_url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
-          alive = head.ok;
-        } catch {}
-
+        const alive = await isTrendingUrlAlive(direct_url, 10 * 60 * 1000);
         if (alive) continue;
 
-        // Dead URL - mark expired
+        // Dead URL - mark expired (falls back to live resolveStream on next request)
         await env.DB.prepare(`UPDATE trending_tracks SET expires_at = 0 WHERE track_id = ?`).bind(track_id).run();
+        urlAliveCache.delete(direct_url);
         expired++;
 
-        // Try to renew ONLY if it has active listeners in last 8h
+        // Renew ONLY tracks that still have listeners in the last 8h, capped per run
+        if (renewed >= MAX_RENEWALS) continue;
         const recentListeners = await env.DB.prepare(`
           SELECT COUNT(DISTINCT user_id) as cnt
           FROM user_activity
           WHERE action = 'stream' AND query_or_track = ? AND timestamp >= ?
         `).bind(track_id, eightHoursAgo).first() as any;
 
-        if ((recentListeners?.cnt || 0) < 1) continue; // No recent listeners, don't renew
+        if ((recentListeners?.cnt || 0) < 1) continue;
 
-        // Re-fetch from source and re-upload
         try {
-          const sourceUrl = await resolveStream(track_id, env, 'hires');
-          if (sourceUrl?.url && isValidAudioStreamUrl(sourceUrl.url)) {
-            const newUrl = await uploadToTrendingHost(env, track_id, sourceUrl.url, '', '', '');
+          const source = await resolveStream(track_id, env, 'hires');
+          if (source?.url && isValidAudioStreamUrl(source.url)) {
+            const newUrl = await uploadToTrendingHost(env, track_id, source.url, '', '', '');
             if (newUrl) renewed++;
           }
         } catch {}
@@ -5750,6 +5784,8 @@ export default {
       console.log(`[Trending Health] Checked: ${checked}, Expired: ${expired}, Renewed: ${renewed}`);
     } catch (e) {
       console.error('[Trending Health] Error:', e);
+    } finally {
+      trendingHealthRunning = false;
     }
   },
 

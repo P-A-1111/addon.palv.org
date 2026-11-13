@@ -278,6 +278,22 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`[BitChord Gateway] Running on http://${HOST}:${PORT}`);
   console.log(`[BitChord Gateway] SQLite Database: ${DB_PATH} (WAL mode enabled)`);
+
+  // Trending cache health check: run 2min after boot, then every 8h.
+  // Native Node runtime (PM2), so we invoke the worker's scheduled handler ourselves.
+  const runTrendingHealth = (reason) => {
+    if (typeof worker.scheduled !== 'function') return;
+    const ctx = {
+      waitUntil: (p) => { Promise.resolve(p).catch(() => {}); },
+      passThroughOnException: () => {}
+    };
+    console.log(`[Trending Health] Starting (${reason})`);
+    Promise.resolve()
+      .then(() => worker.scheduled({ cron: '0 */8 * * *', scheduledTime: Date.now() }, env, ctx))
+      .catch((e) => console.error('[Trending Health] Failed:', e?.message || e));
+  };
+  setTimeout(() => runTrendingHealth('post-boot'), 2 * 60 * 1000).unref();
+  setInterval(() => runTrendingHealth('cron-8h'), 8 * 60 * 60 * 1000).unref();
 });
 
 // Graceful shutdown
