@@ -19,7 +19,7 @@
     var guard = new Promise(function (_, reject) {
       setTimeout(function () { if (!settled) reject(new Error('timeout')); }, timeout || TIMEOUT_MS);
     });
-    var call = fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } })
+    var call = fetch(url, { redirect: 'manual', headers: { 'User-Agent': UA, 'Accept': 'application/json' } })
       .then(function (v) { settled = true; return v; }, function (e) { settled = true; throw e; });
     return Promise.race([call, guard]);
   }
@@ -27,8 +27,8 @@
   function searchMirrors(query, limit) {
     var q = encodeURIComponent(String(query || '').trim());
     var lim = Math.min(Math.max(Number(limit) || 20, 1), 50);
-    var url = 'REDACTED' + lim + '&keyword=' + q;
-    return request(url).then(function (r) { return r.json(); }).catch(function () { return { data: [] }; });
+        var url = 'REDACTED' + lim + '&id=' + q;
+    return request(url).then(function (r) { return r.json(); }).catch(function () { return []; });
   }
 
   function buildTrack(item) {
@@ -49,7 +49,7 @@
     var q = String(query || '').trim();
     if (!q) return Promise.resolve({ tracks: [], total: 0 });
     return searchMirrors(q, limit).then(function (data) {
-      var tracks = (data && data.data && data.data.list) ? data.data.list.map(buildTrack) : [];
+      var tracks = (Array.isArray(data) ? data : (data && data.data && data.data.list) || []).map(buildTrack).filter(function (t) { return t.id !== 'migu_'; });
       return { tracks: tracks, total: tracks.length };
     });
   };
