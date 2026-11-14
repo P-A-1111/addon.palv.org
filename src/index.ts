@@ -4132,16 +4132,52 @@ export default {
                 LIMIT 50
               `).all();
               if (actRows.results && actRows.results.length > 0) {
-                list = actRows.results.map((r: any) => ({
-                  track_id: r.track_id,
-                  title: r.track_id.replace(/^netease[:_]|^joox_/, 'Master Track #'),
-                  artist: 'Lossless Stream',
-                  artwork_url: '',
-                  hits: r.hits || 1,
-                  live_listeners: Math.max(1, Math.round((r.hits || 1) * 0.4)),
-                  host_provider: 'EDGE-MIRROR',
-                  is_REDACTED: true
-                }));
+                // Batch fetch NetEase song details to enrich titles, artists and album covers
+                const neteaseIds: string[] = [];
+                actRows.results.forEach((r: any) => {
+                  if (typeof r.track_id === 'string' && (r.track_id.startsWith('netease_') || r.track_id.startsWith('netease:'))) {
+                    neteaseIds.push(r.track_id.replace(/^netease[:_]/, ''));
+                  }
+                });
+
+                const metaMap = new Map<string, { title: string; artist: string; pic: string }>();
+                if (neteaseIds.length > 0) {
+                  try {
+                    const genericUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0';
+                    const idsParam = encodeURIComponent(JSON.stringify(neteaseIds.slice(0, 50)));
+                    const metaRes = await fetch(`REDACTEDapi/song/detail/?ids=${idsParam}`, {
+                      headers: { 'User-Agent': genericUA },
+                      signal: AbortSignal.timeout(3500)
+                    });
+                    if (metaRes.ok) {
+                      const data = await metaRes.json() as any;
+                      if (Array.isArray(data?.songs)) {
+                        data.songs.forEach((s: any) => {
+                          if (s?.id) {
+                            const artistName = (s.artists || []).map((a: any) => a.name).filter(Boolean).join(', ') || 'Unknown Artist';
+                            const picUrl = (s.album?.picUrl || '').replace(/^http:\/\//, 'https://');
+                            metaMap.set(String(s.id), { title: s.name || '', artist: artistName, pic: picUrl });
+                          }
+                        });
+                      }
+                    }
+                  } catch {}
+                }
+
+                list = actRows.results.map((r: any) => {
+                  const rawId = String(r.track_id).replace(/^netease[:_]/, '');
+                  const meta = metaMap.get(rawId);
+                  return {
+                    track_id: r.track_id,
+                    title: meta?.title || r.track_id.replace(/^netease[:_]|^joox_/, 'Master Track #'),
+                    artist: meta?.artist || 'BitChord Lossless',
+                    artwork_url: meta?.pic || '',
+                    hits: r.hits || 1,
+                    live_listeners: Math.max(1, Math.round((r.hits || 1) * 0.4)),
+                    host_provider: 'EDGE-MIRROR',
+                    is_REDACTED: true
+                  };
+                });
               }
             }
           } catch {}
@@ -4278,7 +4314,7 @@ export default {
       }
     }
 
-    // â”€â”€ Authenticated Manifest & Catalog Protection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Authenticated Manifest & Catalog Protection ───────────────────────────
     const isManifestReq = url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/manifest') || path === 'manifest.json' || path === 'manifest';
     const isIndexReq = path === 'index.json' || path.endsWith('/index.json');
 
@@ -4290,8 +4326,9 @@ export default {
         return buildBlockedJsonResponse(ipBanned ? 'IP bloqueado por abuso' : vpnCheck.reason);
       }
 
+      const rawParts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
       const parts = path.split('/');
-      const pathToken = parts.length > 1 ? parts[0] : '';
+      const pathToken = (rawParts[0] && rawParts[0].length >= 50) ? rawParts[0] : (parts.length > 1 ? parts[0] : '');
       const queryToken = url.searchParams.get('token') || '';
       const queryKey = url.searchParams.get('key') || '';
       const headerToken = request.headers.get('x-bitchord-token') || '';
@@ -4320,7 +4357,7 @@ export default {
       }
 
       let candToken = '';
-      // 2. Check 12-hour Discord Token
+      // 2. Check 24-hour Discord Token
       if (!authorized) {
         candToken = (pathToken.length >= 50 ? pathToken : '') || queryToken || headerToken || bearerVal || cookieToken;
         if (candToken && candToken.length >= 50 && /^[a-f0-9]+$/i.test(candToken)) {
@@ -4331,7 +4368,7 @@ export default {
         }
       }
 
-      const timeDetail = candToken ? getTokenRemainingDetail(candToken) : { formatted: '12h', isValid: false };
+      const timeDetail = candToken ? getTokenRemainingDetail(candToken) : { formatted: 'Expired', isValid: false };
       const timeStr = timeDetail.isValid ? timeDetail.formatted : (authorized ? '24h' : '');
 
       if (isManifestReq) {
@@ -4344,9 +4381,13 @@ export default {
         if (authorized && timeStr) {
           manifestObj.name = `prodpwh addon [${timeStr}]`;
           manifestObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
+        } else if (candToken && !authorized) {
+          // Token is present in path or query but expired or invalid
+          manifestObj.name = `prodpwh addon [SESSÃO EXPIRADA]`;
+          manifestObj.description = `[⚠️ SESSÃO EXPIRADA - Renove em https://addon.palv.org] Seu token de 24h expirou. Acesse o portal para renovar o acesso sem perder suas configurações.`;
         } else {
           manifestObj.name = 'prodpwh addon';
-          manifestObj.description = 'high-fidelity BitChord streaming gateway';
+          manifestObj.description = 'high-fidelity BitChord streaming gateway - Conecte sua conta em https://addon.palv.org';
         }
 
         const manifestCacheControl = candToken
