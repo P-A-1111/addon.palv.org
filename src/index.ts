@@ -117,7 +117,7 @@ async function getEdgeCacheKey(url: URL, request: Request, env?: Env): Promise<R
 }
 
 async function generateDiscordToken(discordId: string, secret: string): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours (43200 seconds)
+  const exp = Math.floor(Date.now() / 1000) + 86400; // 24 hours (86400 seconds)
   const payload = `v4|${discordId}|${exp}`;
   const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   return hexEncode(payload) + sign;
@@ -135,12 +135,14 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   if (parts.length < 3) return null;
   const discordId = parts[1];
   const exp = parseInt(parts[2], 10);
-  if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  // ponytail: accept up to +43200s grace so existing 12h-stamped tokens remain valid for a full 24h lifespan
+  if (isNaN(exp) || nowSec > (exp + 43200)) return null;
 
   const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   if (expectedSign !== sign) return null;
 
-  const issuedAt = exp - 43200;
+  const issuedAt = exp - 86400;
 
   // 1. Explicit token revocation check (per-token)
   if (env?.BITCHORD_KV) {
@@ -230,22 +232,22 @@ async function verifyCheckpointToken(token: string, secret: string): Promise<str
   return discordId;
 }
 
-// â”€â”€ Token Remaining Time Helper (12 Hours Max) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// â”€â”€ Token Remaining Time Helper (24 Hours Max) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function getTokenRemainingHours(token: string): number {
   try {
-    if (!token || token.length < 50) return 12;
+    if (!token || token.length < 50) return 24;
     const hexPayload = token.slice(0, token.length - 32);
     const payload = hexDecode(hexPayload);
-    if (!payload || !payload.includes('|')) return 12;
+    if (!payload || !payload.includes('|')) return 24;
     const parts = payload.split('|');
     const expStr = parts[parts.length - 1];
     const exp = parseInt(expStr, 10);
-    if (isNaN(exp)) return 12;
-    const remainingSeconds = exp - Math.floor(Date.now() / 1000);
+    if (isNaN(exp)) return 24;
+    const remainingSeconds = (exp + 43200) - Math.floor(Date.now() / 1000);
     const hours = Math.ceil(remainingSeconds / 3600);
-    return Math.max(1, Math.min(12, hours));
+    return Math.max(1, Math.min(24, hours));
   } catch {
-    return 12;
+    return 24;
   }
 }
 
@@ -259,7 +261,8 @@ function getTokenRemainingDetail(token: string): { remainingSeconds: number; hou
     const expStr = parts[parts.length - 1];
     const exp = parseInt(expStr, 10);
     if (isNaN(exp)) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
-    const remainingSeconds = exp - Math.floor(Date.now() / 1000);
+    const effectiveExp = exp <= (Math.floor(Date.now() / 1000) + 43200) ? (exp + 43200) : exp;
+    const remainingSeconds = effectiveExp - Math.floor(Date.now() / 1000);
     if (remainingSeconds <= 0) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
     const hours = Math.floor(remainingSeconds / 3600);
     const minutes = Math.floor((remainingSeconds % 3600) / 60);
@@ -998,7 +1001,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
 // â”€â”€ Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const dmcaIdsCache: { list: Set<string> | null; expiresAt: number } = { list: null, expiresAt: 0 };
-async function resolveStream(trackId: string, env?: Env, quality: string = 'hires', opts?: { skipTrendingUpload?: boolean }): Promise<any | null> {
+async function resolveStream(trackId: string, env?: Env, quality: string = 'hires', opts?: { skipTrendingUpload?: boolean; skipProviderHealth?: boolean }): Promise<any | null> {
   // DMCA Blocklist check (451 Unavailable For Legal Reasons)
   const blocklist = (env as any)?.DMCA_BLOCKLIST;
   if (blocklist && blocklist.has(trackId)) {
@@ -1067,7 +1070,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     const brHi = targetBr === '320' ? '320000' : '999000';
     const primaryMirror = metingMirrors[0];
     const candidates: Array<{ url: string; tag: string; prio: number }> = [];
-    if (isProviderAvailable('gdstudio_netease') && primaryMirror) {
+    if ((opts?.skipProviderHealth || isProviderAvailable('gdstudio_netease')) && primaryMirror) {
       const sep = primaryMirror.includes('?') ? '&' : '?';
       const rid = encodeURIComponent(realId);
       if (targetBr === '999') candidates.push({ url: primaryMirror + sep + 'id=' + rid + '&br=999', tag: 'gdstudio_netease', prio: 0 });
@@ -1095,6 +1098,19 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     if (valid.length) {
       resolvedUrl = valid[0].u!;
       isHiRes = resolvedUrl.toLowerCase().includes('.REDACTED');
+      result = {
+        url: resolvedUrl,
+        format: isHiRes ? 'REDACTED' : 'mp3',
+        quality: isHiRes ? 'Master Hi-Res Lossless · 24-bit / 96 kHz (Studio Master)' : 'Lossless · 320 kbps (High Quality)',
+        audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'HIGH',
+        codec: isHiRes ? 'REDACTED' : 'mp3',
+        container: isHiRes ? 'REDACTED' : 'mp3',
+        manifest: 'none',
+        encrypted: false,
+        sampleRate: isHiRes ? 96000 : 44100,
+        bitDepth: isHiRes ? 24 : 16,
+        checkValidLossless: 0
+      };
     }
   }
 
@@ -1617,7 +1633,7 @@ function renderDashboardHtml(
   const repoUrl = activeToken ? `https://${hostName}/${activeToken}/index.json` : '';
   const installScheme = activeToken ? `bitchord://${hostName}/${activeToken}/manifest.json` : '#';
   const remainingDetail = activeToken ? getTokenRemainingDetail(activeToken) : { formatted: 'Expired', isValid: false };
-  const timeLabel = remainingDetail.isValid ? `[${remainingDetail.formatted}]` : '(12h)';
+  const timeLabel = remainingDetail.isValid ? `[${remainingDetail.formatted}]` : '(24h)';
 
   const escSrv = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const typeMeta: Record<string, { label: string; color: string }> = {
@@ -1736,7 +1752,7 @@ function renderDashboardHtml(
             </div>
             <h1>prodpwh addon</h1>
             <div class="credits">Lossless FLAC &bull; 12-Hour Auth Session &bull; BitChord Gateway</div>
-            <p class="lead">Credential-free lossless audio streaming for the BitChord player. Authenticate with Discord to generate your 12-hour stream manifest.</p>
+            <p class="lead">Credential-free lossless audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest.</p>
         </section>
 
         ${error ? `
@@ -1752,7 +1768,7 @@ function renderDashboardHtml(
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
                 Personal Streaming Endpoint (12-Hour Session)
             </div>
-            <p class="card-desc">Authenticate to issue your 12-hour manifest. Stream requests route directly through lossless edge mirrors.</p>
+            <p class="card-desc">Authenticate to issue your 24-hour manifest. Stream requests route directly through lossless edge mirrors.</p>
             
             ${!user ? `
                 <div style="text-align: center; padding: 2.25rem 1rem">
@@ -1823,7 +1839,7 @@ function renderDashboardHtml(
                 ` : `
                 <div class="addon-box" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.03);">
                     <label style="font-size:0.75rem; text-transform:uppercase; color:#ef4444; font-weight:700; letter-spacing:0.04em;">12-Hour Session Inactive / Revoked</label>
-                    <p style="color:#94a3b8; font-size:0.85rem; margin: 8px 0 14px 0; line-height:1.5;">Your streaming session has expired or was revoked. Re-authenticate to renew access for 12 hours.</p>
+                    <p style="color:#94a3b8; font-size:0.85rem; margin: 8px 0 14px 0; line-height:1.5;">Your streaming session has expired or was revoked. Re-authenticate to renew access for 24 hours.</p>
                     <a href="/login" class="discord-btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
                         <span>âš¡ Re-activate 12-Hour Access</span>
                     </a>
@@ -2167,7 +2183,7 @@ function renderDashboardHtml(
             <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
                 <div style="display:flex; align-items:center; gap:0.5rem;">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
-                    Sessão Ativa - 12h
+                    Sessão Ativa - 24h
                 </div>
                 <div style="display:flex; align-items:center; gap:0.5rem;">
                     <span class="pill pill-emerald mono" id="session-countdown">Carregando...</span>
@@ -2757,7 +2773,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
         <div style="display:flex; gap:4px; flex-wrap:wrap;">
           ${isAdminGenerated ? `
             <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renovar token para mais 12 horas">
-              +12h Renovar
+              +24h Renovar
             </a>
           ` : `
             <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Invalidar todos os tokens ativos deste usuÃ¡rio?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revogar Tokens">
@@ -3085,10 +3101,10 @@ function renderAdminHtml(
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom: 0.75rem;">
             <div>
                 <div style="font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px;">
-                    <span>ðŸ”—</span> Gerador de Links de 12 Horas (Sem Auth / Manual)
+                    <span>ðŸ”—</span> Gerador de Links de 24 Horas (Sem Auth / Manual)
                 </div>
                 <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">
-                    Cria links vÃ¡lidos de 12 horas com nome personalizado, avatar de link ðŸ”— e ID identificado como "gerado pelo administrador".
+                    Cria links vÃ¡lidos de 24 horas com nome personalizado, avatar de link ðŸ”— e ID identificado como "gerado pelo administrador".
                 </div>
             </div>
         </div>
@@ -3096,7 +3112,7 @@ function renderAdminHtml(
             <input type="hidden" name="action" value="generate_manual_link">
             <input type="text" name="manual_name" placeholder="Nome da pessoa ou rÃ³tulo (ex: Pedro, VIP 1, Amigo Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
             <button type="submit" style="padding: 8px 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                <span>âš¡</span> Gerar Link de 12h
+                <span>âš¡</span> Gerar Link de 24h
             </button>
         </form>
     </div>
@@ -3863,7 +3879,7 @@ export default {
       return new Response('ok', { headers: corsHeaders });
     }
 
-    // 🔄 Renew Token (Early Renewal - extends session by 12h from now)
+    // 🔄 Renew Token (Early Renewal - extends session by 24h from now)
     if (url.searchParams.get('action') === 'renew_token' && request.method === 'POST') {
       const token = url.searchParams.get('token');
       if (!token) {
@@ -3873,7 +3889,7 @@ export default {
       if (!dId) {
         return new Response(JSON.stringify({ error: 'invalid_token' }), { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
       }
-      const newExp = Math.floor(Date.now() / 1000) + 43200;
+      const newExp = Math.floor(Date.now() / 1000) + 86400;
       const parts = token.split('.');
       if (parts.length !== 3) {
         return new Response(JSON.stringify({ error: 'malformed_token' }), { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
@@ -4683,7 +4699,7 @@ export default {
             const manualName = ((formData.get('manual_name') as string) || '').trim();
             if (manualName) {
               const adminId = `admin_${Date.now()}`;
-              const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours
+              const exp = Math.floor(Date.now() / 1000) + 86400; // 24 hours
               const payload = `v4|${adminId}|${exp}`;
               const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
               const token = hexEncode(payload) + sign;
@@ -4720,7 +4736,7 @@ export default {
 
               const host = url.host;
               const generatedManifestUrl = `https://${host}/${token}/manifest.json`;
-              return redirectAdmin(`Link de 12h gerado para "${manualName}": ${generatedManifestUrl}`);
+              return redirectAdmin(`Link de 24h gerado para "${manualName}": ${generatedManifestUrl}`);
             } else {
               return redirectAdmin(undefined, 'Nome do usuÃ¡rio ou identificador Ã© obrigatÃ³rio.');
             }
@@ -4860,7 +4876,7 @@ export default {
         }
         return redirectAdmin(`IP ${targetIp} desbanido.`);
       } else if (action === 'renew_manual_token' && targetId) {
-        const exp = Math.floor(Date.now() / 1000) + 43200; // 12 hours
+        const exp = Math.floor(Date.now() / 1000) + 86400; // 24 hours
         const payload = `v4|${targetId}|${exp}`;
         const sign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
         const token = hexEncode(payload) + sign;
@@ -4873,13 +4889,13 @@ export default {
         }
         if (env.BITCHORD_KV) {
           try {
-            await env.BITCHORD_KV.put(`manual_token:${targetId}`, token, { expirationTtl: 43200 });
+            await env.BITCHORD_KV.put(`manual_token:${targetId}`, token, { expirationTtl: 86400 });
           } catch {}
         }
 
         const host = url.host;
         const renewedManifestUrl = `https://${host}/${token}/manifest.json`;
-        return redirectAdmin(`Link renovado com sucesso para mais 12h: ${renewedManifestUrl}`);
+        return redirectAdmin(`Link renovado com sucesso para mais 24h: ${renewedManifestUrl}`);
       } else if (action === 'delete_user' && targetId) {
         if (env.DB) {
           try {
@@ -5379,7 +5395,7 @@ export default {
         });
       }
 
-      // Generate final 12-hour HMAC token
+      // Generate final 24-hour HMAC token
       const userToken = await generateDiscordToken(cpUserId, secret);
 
       const userAgent = request.headers.get('user-agent') || '';
@@ -5388,7 +5404,7 @@ export default {
 
       const headers = new Headers();
       headers.set('Content-Type', 'application/json; charset=utf-8');
-      headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
+      headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`);
       headers.append('Set-Cookie', 'palv_cp=; Path=/; Max-Age=0;');
 
       return new Response(JSON.stringify({
@@ -5432,7 +5448,7 @@ export default {
       isAuthorized = true;
     }
 
-    // 2. Check 12-hour Discord Token (accept tokens signed with current or legacy secret)
+    // 2. Check 24-hour Discord Token (accept tokens signed with current or legacy secret)
     if (!isAuthorized && tokenCandidate && tokenCandidate.length >= 50 && /^[a-f0-9]+$/i.test(tokenCandidate)) {
       for (const sk of legacyKeys) {
         validDiscordId = await verifyDiscordToken(tokenCandidate, sk, env);
@@ -5453,11 +5469,11 @@ export default {
         return buildBlockedJsonResponse(ipBanned ? 'IP bloqueado por abuso' : vpnCheck.reason);
       }
 
-      // Guard: Require valid 12h Discord token or master key
+      // Guard: Require valid 24h Discord token or master key
       if (!isAuthorized) {
         return new Response(JSON.stringify({
           error: 'unauthorized',
-          message: 'Access denied. Valid 12-hour token required for search, streaming, and resolution. Connect your account at https://addon.palv.org'
+          message: 'Access denied. Valid 24-hour token required for search, streaming, and resolution. Connect your account at https://addon.palv.org'
         }, null, 2), {
           status: 401,
           headers: {
