@@ -904,8 +904,9 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
       } catch {}
     }
 
+    const fallbackUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
     const streamRes = await fetch(directStreamUrl, {
-      headers: { 'User-Agent': userAgent || 'Mozilla/5.0' },
+      headers: { 'User-Agent': fallbackUA },
       signal: AbortSignal.timeout(skipGate ? 60000 : 4500)
     });
     if (!streamRes.ok) return null;
@@ -922,13 +923,8 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
     const cleanFileName = `${trackId.replace(/[^a-zA-Z0-9_-]/g, '_')}.${ext}`;
 
     const uploadHeaders: Record<string, string> = {
-      'User-Agent': userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      'User-Agent': fallbackUA
     };
-    if (clientIp) {
-      uploadHeaders['X-Forwarded-For'] = clientIp;
-      uploadHeaders['X-Real-IP'] = clientIp;
-      uploadHeaders['CF-Connecting-IP'] = clientIp;
-    }
 
     let directUrl = '';
     let hostProvider = '';
