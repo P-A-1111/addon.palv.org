@@ -5413,8 +5413,10 @@ export default {
       });
     }
 
-    // â”€â”€ Tokenized / Public BitChord API Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Tokenized / Public BitChord API Routes ───────────────────────────
+    const rawPathParts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
     const pathParts = path.split('/');
+    const urlTokenPrefix = rawPathParts[0] && rawPathParts[0].length >= 50 ? rawPathParts[0] : '';
     const queryToken = url.searchParams.get('token') || '';
     const queryKey = url.searchParams.get('key') || '';
     const headerToken = request.headers.get('x-bitchord-token') || '';
@@ -5425,7 +5427,7 @@ export default {
     const reqCookies = parseCookies(request.headers.get('cookie'));
     const cookieToken = reqCookies.palv_token || '';
 
-    const tokenCandidate = (pathParts[0].length >= 50 ? pathParts[0] : '') || queryToken || headerToken || bearerVal || cookieToken;
+    const tokenCandidate = urlTokenPrefix || (pathParts[0].length >= 50 ? pathParts[0] : '') || queryToken || headerToken || bearerVal || cookieToken;
 
     let validDiscordId: string | null = null;
     let isAuthorized = false;
