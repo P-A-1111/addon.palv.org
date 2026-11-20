@@ -74,7 +74,10 @@ function checkRateLimit(ip) {
   return bucket.count <= RATE_LIMIT.maxRequests;
 }
 
-// Lightweight Edge Cache polyfill for Node.js
+// Cache em memória do VPS. O worker normaliza a chave (remove o token do path
+// em getEdgeCacheKey), então buscas iguais de usuários diferentes compartilham
+// a mesma entrada aqui — sem precisar de Worker na Cloudflare.
+const MAX_CACHE_ENTRIES = 20000;
 const memoryCache = new Map();
 globalThis.caches = {
   default: {
@@ -96,9 +99,17 @@ globalThis.caches = {
       const match = cc.match(/max-age=(\d+)/);
       const maxAge = match ? parseInt(match[1], 10) : 5;
       memoryCache.set(url, { expiresAt: Date.now() + (maxAge * 1000), response: res.clone() });
-      if (memoryCache.size > 1000) {
+      if (memoryCache.size > MAX_CACHE_ENTRIES) {
         const now = Date.now();
-        for (const [k, v] of memoryCache.entries()) { if (now > v.expiresAt) memoryCache.delete(k); }
+        // 1) expirados, 2) mais antigos (Map mantém ordem de inserção).
+        for (const [k, v] of memoryCache) { if (now > v.expiresAt) memoryCache.delete(k); }
+        let excess = memoryCache.size - MAX_CACHE_ENTRIES;
+        if (excess > 0) {
+          for (const [k] of memoryCache) {
+            if (excess-- <= 0) break;
+            memoryCache.delete(k);
+          }
+        }
       }
     }
   }
