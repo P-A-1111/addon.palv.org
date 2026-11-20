@@ -2523,7 +2523,9 @@ function renderDashboardHtml(
 
         // Changelog Timeline (Horizontal Cards)
         function loadChangelog() {
-            fetch('/api/changelog', { cache: 'no-store' })
+            // Cache-buster: proxies intermedários podem servir a URL exata
+            // stale mesmo com Cache-Control: no-store.
+            fetch('/api/changelog?t=' + Date.now(), { cache: 'no-store' })
                 .then(function(r) { return r.json(); })
                 .then(function(d) {
                     var container = document.getElementById('changelog-timeline');

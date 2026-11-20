@@ -250,7 +250,12 @@ const server = http.createServer(async (req, res) => {
     });
 
     const cc = response.headers.get('cache-control') || '';
-    if (cc.includes('public') && !cc.includes('no-store')) {
+    // O LiteSpeed cacheia GET por padrão se não receber uma diretiva explícita.
+    // Respostas privadas/no-store (admin, /api/changelog, manifest de token)
+    // precisam de no-cache, senão ficam stale mesmo com Cache-Control: no-store.
+    if (cc.includes('no-store') || cc.includes('no-cache') || cc.includes('private')) {
+      res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
+    } else if (cc.includes('public')) {
       res.setHeader('X-LiteSpeed-Cache-Control', cc);
     }
 
