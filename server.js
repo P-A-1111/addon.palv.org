@@ -77,7 +77,8 @@ function checkRateLimit(ip) {
 // Cache em memória do VPS. O worker normaliza a chave (remove o token do path
 // em getEdgeCacheKey), então buscas iguais de usuários diferentes compartilham
 // a mesma entrada aqui — sem precisar de Worker na Cloudflare.
-const MAX_CACHE_ENTRIES = 20000;
+// 5000 entradas ~ 100-150 MB: bem abaixo do limite de 512 MB do PM2.
+const MAX_CACHE_ENTRIES = 5000;
 const memoryCache = new Map();
 globalThis.caches = {
   default: {
