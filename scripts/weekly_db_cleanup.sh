@@ -9,6 +9,8 @@ LOG=/home/addon.palv.org/logs/db_cleanup.log
 PM2=/usr/bin/pm2
 
 echo "[$(date -Is)] inicio" >> "$LOG"
+cd /home/addon.palv.org/repo
+DB_PATH="$DB" node scripts/sync_changelog.js >> "$LOG" 2>&1 || true
 sqlite3 "$DB" ".backup '$BAK'"
 
 for spec in "search ping|86400" "stream|604800"; do
