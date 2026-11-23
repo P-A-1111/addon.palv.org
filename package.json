@@ -12,8 +12,9 @@
   "scripts": {
     "build": "node scripts/build_assets.js && npx esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/worker_bundle.js",
     "start": "node server.js",
-    "test": "node scripts/test_engine.js && node scripts/test_telegram.js",
+    "test": "node scripts/test_engine.js && node scripts/test_telegram.js && node scripts/test_gofile.js",
     "optimize-db": "node scripts/optimize_db.js",
+    "refresh-hi192": "node scripts/refresh_hi192.js",
     "telegram-login": "node scripts/telegram_login.js",
     "telegram-login-watch": "node scripts/telegram_login.js --watch",
     "telegram-setup": "node scripts/telegram_setup.js",
