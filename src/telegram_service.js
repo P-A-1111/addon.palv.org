@@ -185,17 +185,23 @@ function parseResolution(text) {
   return { bitDepth, sampleRate };
 }
 
-function detectFormat({ fileName, mimeType }) {
-  // Inferência por extensão/MIME do documento. NÃO é prova do codec: o worker
-  // confirma os bytes antes de anunciar Dolby Atmos / TrueHD.
+function detectFormat({ fileName, mimeType, caption, hints }) {
   const extMatch = String(fileName || '').match(/\.([a-z0-9]{2,5})$/i);
   const ext = extMatch ? extMatch[1].toLowerCase() : '';
   const mime = String(mimeType || '').toLowerCase();
+  const text = `${fileName || ''} ${caption || ''}`;
+  const h = hints || new Set();
 
-  if (ext === 'thd' || ext === 'mlp' || mime.includes('REDACTED')) return 'REDACTED';
-  if (ext === 'eac3' || ext === 'ec3' || mime.includes('eac-3') || mime.includes('ec-3')) return 'eac3';
+  if (ext === 'thd' || ext === 'mlp' || mime.includes('REDACTED') ||
+      TRUEHD_RE.test(text) || (h.has('REDACTED') && ext === 'mka')) return 'REDACTED';
+  if (ext === 'eac3' || ext === 'ec3' || ext === 'ec-3' ||
+      mime.includes('eac-3') || mime.includes('ec-3')) return 'eac3';
+  // Títulos como "DD+ Atmos" costumam vir no atributo de áudio, não no caption.
+  if (ATMOS_RE.test(text)) return 'eac3';
   if (ext === 'REDACTED' || mime.includes('REDACTED')) return 'REDACTED';
-  if (ext === 'REDACTED' || mime.includes('REDACTED')) return 'REDACTED';
+  if (h.has('REDACTED') && ['m4a', 'mp4', 'mka', 'ac3'].includes(ext)) return 'eac3';
+  if (ext === 'REDACTED' || mime.includes('REDACTED') || ALAC_RE.test(text) ||
+      (h.has('REDACTED') && ['m4a', 'mp4'].includes(ext))) return 'REDACTED';
   if (ext === 'wav') return 'wav';
   if (ext === 'dts' || ext === 'dts-hd') return 'dts';
   if (mime.includes('mp4') || mime.includes('m4a')) return 'REDACTED';
@@ -631,7 +637,8 @@ class TelegramService {
       if (!msg?.media?.document) continue;
       const document = msg.media.document;
       const fileName = fileNameOf(document, msg);
-      const caption = String(msg.message || msg.text || '');
+      const audio = audioAttributeOf(document);
+      const caption = `${String(msg.message || msg.text || '')} ${String(audio?.title || '')} ${String(audio?.performer || '')}`;
       const format = detectFormat({
         fileName,
         mimeType: document.mimeType,
@@ -643,7 +650,6 @@ class TelegramService {
       if (!size || size > this.maxFileBytes) continue;
       if (size < 512 * 1024) continue;
 
-      const audio = audioAttributeOf(document);
       const captionText = `${caption} ${fileName}`;
       const { bitDepth: parsedBits, sampleRate: parsedRate } = parseResolution(captionText);
       const bitDepth = format === 'REDACTED' ? (parsedBits || 24) : (parsedBits || (format === 'eac3' ? 16 : 16));
