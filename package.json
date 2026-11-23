@@ -4,10 +4,16 @@
   "private": true,
   "description": "palv BitChord Addon Gateway",
   "main": "server.js",
+  "dependencies": {
+    "big-integer": "^1.6.52",
+    "telegram": "^2.26.22"
+  },
   "scripts": {
     "build": "node scripts/build_assets.js && npx esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/worker_bundle.js",
     "start": "node server.js",
-    "test": "node scripts/test_engine.js",
-    "optimize-db": "node scripts/optimize_db.js"
+    "test": "node scripts/test_engine.js && node scripts/test_telegram.js",
+    "optimize-db": "node scripts/optimize_db.js",
+    "telegram-login": "node scripts/telegram_login.js",
+    "telegram-probe": "node scripts/telegram_probe.js"
   }
 }

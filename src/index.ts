@@ -11,6 +11,14 @@ export interface Env {
   TURNSTILE_SITEKEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   NESTRIP_API_KEY?: string;
+  // Serviço MTProto embutido no processo Node (server.js). No build Worker
+  // puro ele simplesmente não existe e o gateway continua só com FLAC.
+  TELEGRAM?: {
+    enabled: boolean;
+    search(query: string, opts?: { limit?: number }): Promise<any[]>;
+    resolveStream(trackId: string, quality?: string, publicBaseUrl?: string): Promise<any | null>;
+  };
+  PUBLIC_BASE_URL?: string;
 }
 
 declare global {
@@ -684,16 +692,26 @@ function asText(v: any): string {
 
 function getTrackScore(t: any): number {
   const q = asText(t.audioQuality).toUpperCase();
+  const format = asText(t.format).toLowerCase();
   let score = q === 'HI_RES_LOSSLESS' ? 100 : q === 'LOSSLESS' ? 85 : 70;
+  // Áudio espacial e ALAC vêm de canais Telegram; priorizá-los aqui
+  // mantém a arbitração por qualidade, não por provider.
+  if (format === 'REDACTED') score = Math.max(score, 115);
+  else if (format === 'eac3-joc' || q === 'DOLBY_ATMOS') score = Math.max(score, 110);
+  else if (format === 'REDACTED' || format === 'dts') score = Math.max(score, 95);
   // sampleRate/bitDepth eram constantes injetadas só pelo adapter NetEase,
   // o que enviesava a arbitração mesmo sem viés explícito por provider.
   return score;
 }
 
+const LOSSLESS_FORMATS = new Set([
+  'REDACTED', 'REDACTED', 'eac3', 'eac3-joc', 'REDACTED', 'dts', 'dts-hd', 'wav', 'ape'
+]);
+
 function arbitrateTracks(tracks: any[]): any[] {
   const map = new Map<string, any>();
   for (const t of Array.isArray(tracks) ? tracks : []) {
-    if (!t || t.format !== 'REDACTED') continue;
+    if (!t || !LOSSLESS_FORMATS.has(asText(t.format).toLowerCase())) continue;
     const normKey = `${asText(t.title).toLowerCase().replace(/[^a-z0-9]/g, '')}_${asText(t.artist).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
     const existing = map.get(normKey);
     if (!existing) {
@@ -931,6 +949,17 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
             availableQualities: ['LOSSLESS']
           });
         }
+      } catch {}
+    })(),
+
+    // 4. Telegram MTProto (ALAC / FLAC / E-AC-3 Atmos / TrueHD). O serviço
+    //    roda no server.js; em Worker puro ele não existe e nada muda.
+    (async () => {
+      try {
+        const tg = (env as any)?.TELEGRAM;
+        if (!tg?.enabled || typeof tg.search !== 'function') return;
+        const items = await tg.search(q, { limit: 12 });
+        if (Array.isArray(items)) rawTracks.push(...items);
       } catch {}
     })()
   ];
@@ -1273,6 +1302,19 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
   }
   if (dmcaIdsCache.list?.has(trackId)) {
     return { error: 'content_removed', status: 451, message: 'Unavailable For Legal Reasons' };
+  }
+
+  // Telegram: o serviço MTProto devolve uma URL /tg/stream assinada. Sair
+  // antes do probe evita reescrever http->https e evita baixar o arquivo.
+  if (trackId.startsWith('tg_')) {
+    try {
+      const tg = (env as any)?.TELEGRAM;
+      if (tg?.resolveStream) {
+        const resolved = await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL);
+        if (resolved?.url) return resolved;
+      }
+    } catch {}
+    return null;
   }
 
   // Check if Trending Mirror Cache is globally enabled
