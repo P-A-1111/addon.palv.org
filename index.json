@@ -60,19 +60,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams via Anycast mirrors without login.",
+      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams via Anycast mirrors without login.",
       "tags": [
         "NETEASE",
-        "HI-RES",
         "LOSSLESS",
         "FLAC",
         "192KHZ",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/netease.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-08"
+      "lastUpdated": "2026-11-08",
+      "verifiedFormats": {
+        "flac": 47,
+        "mp3": 3,
+        "unknown": 0,
+        "empty": 0,
+        "error": 0
+      }
     },
     {
       "id": "classical",
@@ -81,10 +89,9 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
+      "description": "[Verificado em 50 musicas: 11 FLAC, 0 MP3, 38 vazios, 0 erros] Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
       "tags": [
         "CLASSICAL",
-        "HI-RES",
         "SYMPHONY",
         "LOSSLESS",
         "FLAC",
@@ -94,7 +101,14 @@
       "download": "modules/classical.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-07"
+      "lastUpdated": "2026-11-07",
+      "verifiedFormats": {
+        "flac": 11,
+        "mp3": 0,
+        "unknown": 1,
+        "empty": 38,
+        "error": 0
+      }
     },
     {
       "id": "joox",
@@ -103,7 +117,7 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 16-bit / 44.1 kHz Lossless FLAC streams via JOOX CDN.",
+      "description": "[Verificado em 50 musicas: 19 FLAC, 0 MP3, 0 vazios, 25 erros] Credentialless commercial catalog with authentic 16-bit / 44.1 kHz Lossless FLAC streams via JOOX CDN.",
       "tags": [
         "JOOX",
         "LOSSLESS",
@@ -114,7 +128,14 @@
       "download": "modules/joox.js",
       "trusted": false,
       "featured": true,
-      "lastUpdated": "2026-11-23"
+      "lastUpdated": "2026-11-23",
+      "verifiedFormats": {
+        "flac": 19,
+        "mp3": 0,
+        "unknown": 6,
+        "empty": 0,
+        "error": 25
+      }
     },
     {
       "id": "tlmc",
@@ -123,18 +144,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
+      "description": "[Verificado em 50 musicas: 3 FLAC, 4 MP3, 43 vazios, 0 erros] Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
       "tags": [
         "TLMC",
         "TOUHOU",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/tlmc.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 3,
+        "mp3": 4,
+        "unknown": 0,
+        "empty": 43,
+        "error": 0
+      }
     },
     {
       "id": "hikarinoakari",
@@ -143,18 +173,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
+      "description": "[Verificado em 50 musicas: 9 FLAC, 25 MP3, 4 vazios, 1 erros] Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
       "tags": [
         "HIKARI",
         "J-MUSIC",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/hikarinoakari.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 9,
+        "mp3": 25,
+        "unknown": 11,
+        "empty": 4,
+        "error": 1
+      }
     },
     {
       "id": "georgeblood",
@@ -163,18 +202,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
+      "description": "[Verificado em 50 musicas: 13 FLAC, 0 MP3, 37 vazios, 0 erros] Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
       "tags": [
         "GEORGEBLOOD",
         "PRESERVATION",
-        "HI-RES",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "LOSSLESS"
       ],
       "download": "modules/georgeblood.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 13,
+        "mp3": 0,
+        "unknown": 0,
+        "empty": 37,
+        "error": 0
+      }
     },
     {
       "id": "hifidelity",
@@ -183,18 +229,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
+      "description": "[Verificado em 50 musicas: 1 FLAC, 4 MP3, 39 vazios, 6 erros] Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
       "tags": [
         "HIFIDELITY",
         "PRESERVATION",
-        "HI-RES",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH",
+        "LOSSLESS"
       ],
       "download": "modules/hifidelity.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 1,
+        "mp3": 4,
+        "unknown": 0,
+        "empty": 39,
+        "error": 6
+      }
     },
     {
       "id": "national_jukebox",
@@ -203,18 +258,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
+      "description": "[Verificado em 50 musicas: 9 FLAC, 6 MP3, 33 vazios, 1 erros] Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
       "tags": [
         "NATIONAL_JUKEBOX",
         "PRESERVATION",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/national_jukebox.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 9,
+        "mp3": 6,
+        "unknown": 1,
+        "empty": 33,
+        "error": 1
+      }
     },
     {
       "id": "pianosociety",
@@ -223,18 +287,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 4 MP3, 44 vazios, 2 erros] Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
       "tags": [
         "PIANOSOCIETY",
         "CLASSICAL",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/pianosociety.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 4,
+        "unknown": 0,
+        "empty": 44,
+        "error": 2
+      }
     },
     {
       "id": "imslp_audio",
@@ -243,18 +314,23 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Complete orchestral and chamber studio recordings with full score references in FLAC.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 0 MP3, 50 vazios, 0 erros] Complete orchestral and chamber studio recordings with full score references in FLAC.",
       "tags": [
         "IMSLP_AUDIO",
         "CLASSICAL",
-        "LOSSLESS",
-        "FLAC",
         "NO LOGIN"
       ],
       "download": "modules/imslp_audio.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 0,
+        "unknown": 0,
+        "empty": 50,
+        "error": 0
+      }
     },
     {
       "id": "choral_public_domain",
@@ -263,18 +339,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
+      "description": "[Verificado em 50 musicas: 4 FLAC, 5 MP3, 41 vazios, 0 erros] Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
       "tags": [
         "CHORAL_PUBLIC_DOMAIN",
         "CLASSICAL",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/choral_public_domain.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 4,
+        "mp3": 5,
+        "unknown": 0,
+        "empty": 41,
+        "error": 0
+      }
     },
     {
       "id": "gardner_museum",
@@ -283,18 +368,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
       "tags": [
         "GARDNER_MUSEUM",
         "CLASSICAL",
-        "HI-RES",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/gardner_museum.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 1,
+        "unknown": 0,
+        "empty": 49,
+        "error": 0
+      }
     },
     {
       "id": "blocsonic",
@@ -303,18 +395,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
       "tags": [
         "BLOCSONIC",
         "NETLABEL",
-        "HI-RES",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/blocsonic.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 1,
+        "unknown": 0,
+        "empty": 49,
+        "error": 0
+      }
     },
     {
       "id": "kahvi",
@@ -323,18 +422,23 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 0 MP3, 50 vazios, 0 erros] 16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
       "tags": [
         "KAHVI",
         "NETLABEL",
-        "LOSSLESS",
-        "FLAC",
         "NO LOGIN"
       ],
       "download": "modules/kahvi.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 0,
+        "unknown": 0,
+        "empty": 50,
+        "error": 0
+      }
     },
     {
       "id": "ccmixter_flac",
@@ -343,18 +447,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
       "tags": [
         "CCMIXTER_FLAC",
         "NETLABEL",
-        "HI-RES",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/ccmixter_flac.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 1,
+        "unknown": 0,
+        "empty": 49,
+        "error": 0
+      }
     },
     {
       "id": "thinner_netlabel",
@@ -363,18 +474,25 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Minimal electronic and Dub Techno classics in studio FLAC quality.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 48 vazios, 0 erros] Minimal electronic and Dub Techno classics in studio FLAC quality.",
       "tags": [
         "THINNER_NETLABEL",
         "NETLABEL",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/thinner_netlabel.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 1,
+        "unknown": 1,
+        "empty": 48,
+        "error": 0
+      }
     },
     {
       "id": "bandcamp_free",
@@ -383,18 +501,27 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Independent artist studio albums released for free distribution in FLAC.",
+      "description": "[Verificado em 50 musicas: 2 FLAC, 4 MP3, 39 vazios, 5 erros] Independent artist studio albums released for free distribution in FLAC.",
       "tags": [
         "BANDCAMP_FREE",
         "NETLABEL",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/bandcamp_free.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 2,
+        "mp3": 4,
+        "unknown": 0,
+        "empty": 39,
+        "error": 5
+      }
     },
     {
       "id": "sittingonclouds",
@@ -403,19 +530,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
+      "description": "[Verificado em 50 musicas: 7 FLAC, 7 MP3, 35 vazios, 1 erros] Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
       "tags": [
         "SITTINGONCLOUDS",
         "VGM",
         "OST",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/sittingonclouds.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 7,
+        "mp3": 7,
+        "unknown": 0,
+        "empty": 35,
+        "error": 1
+      }
     },
     {
       "id": "galbadia_hotel",
@@ -424,19 +560,26 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
+      "description": "[Verificado em 50 musicas: 0 FLAC, 6 MP3, 44 vazios, 0 erros] Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
       "tags": [
         "GALBADIA_HOTEL",
         "VGM",
         "OST",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/galbadia_hotel.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 0,
+        "mp3": 6,
+        "unknown": 0,
+        "empty": 44,
+        "error": 0
+      }
     },
     {
       "id": "vgmrips",
@@ -445,19 +588,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
+      "description": "[Verificado em 50 musicas: 7 FLAC, 14 MP3, 27 vazios, 2 erros] 24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
       "tags": [
         "VGMRIPS",
         "VGM",
         "OST",
-        "HI-RES",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH",
+        "LOSSLESS"
       ],
       "download": "modules/vgmrips.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 7,
+        "mp3": 14,
+        "unknown": 0,
+        "empty": 27,
+        "error": 2
+      }
     },
     {
       "id": "snesmusic",
@@ -466,19 +618,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
+      "description": "[Verificado em 50 musicas: 1 FLAC, 2 MP3, 45 vazios, 2 erros] Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
       "tags": [
         "SNESMUSIC",
         "VGM",
         "OST",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/snesmusic.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 1,
+        "mp3": 2,
+        "unknown": 0,
+        "empty": 45,
+        "error": 2
+      }
     },
     {
       "id": "project2612",
@@ -487,19 +648,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
+      "description": "[Verificado em 50 musicas: 3 FLAC, 16 MP3, 30 vazios, 0 erros] Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
       "tags": [
         "PROJECT2612",
         "VGM",
         "OST",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/project2612.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 3,
+        "mp3": 16,
+        "unknown": 1,
+        "empty": 30,
+        "error": 0
+      }
     },
     {
       "id": "hvsc",
@@ -508,19 +678,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
+      "description": "[Verificado em 50 musicas: 5 FLAC, 8 MP3, 35 vazios, 2 erros] Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
       "tags": [
         "HVSC",
         "VGM",
         "OST",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/hvsc.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 5,
+        "mp3": 8,
+        "unknown": 0,
+        "empty": 35,
+        "error": 2
+      }
     },
     {
       "id": "modarchive",
@@ -529,19 +708,28 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
+      "description": "[Verificado em 50 musicas: 6 FLAC, 9 MP3, 31 vazios, 2 erros] Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
       "tags": [
         "MODARCHIVE",
         "VGM",
         "OST",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "MP3",
+        "HIGH"
       ],
       "download": "modules/modarchive.js",
       "trusted": false,
       "featured": false,
-      "lastUpdated": "2026-11-09"
+      "lastUpdated": "2026-11-09",
+      "verifiedFormats": {
+        "flac": 6,
+        "mp3": 9,
+        "unknown": 2,
+        "empty": 31,
+        "error": 2
+      }
     }
   ]
 }
