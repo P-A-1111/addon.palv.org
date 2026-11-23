@@ -37,8 +37,39 @@
   }
 
   function searchTracks(query, limit, context) {
-    // ponytail: JOOX streams unplayable on current mirrors; return empty list to prevent unstreamable results
-    return Promise.resolve({ tracks: [], total: 0 });
+    var text = String(query == null ? '' : query).trim();
+    if (!text) return Promise.resolve({ tracks: [], total: 0 });
+    var count = Math.min(Math.max(Number(limit) || 20, 1), 50);
+    var url = GDSTUDIO_BASE + '?types=search&name=' + encodeURIComponent(text) +
+              '&source=joox&count=' + count;
+    return request(url, 3500).then(function (data) {
+      var list = Array.isArray(data) ? data
+        : (data && (data.data || data.result || data.songs || data.tracks)) || [];
+      var rows = [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var id = it.id || it.url_id || it.songmid || it.mid || it.song_id ||
+          ((it.url || '').match(/[?&]id=([^&]+)/) || [])[1];
+        if (!id) continue;
+        rows.push({
+          id: 'joox:' + String(id),
+          title: String(it.name || it.title || it.songname || 'Untitled Track'),
+          artist: String(it.artist || it.singer || it.artistname || 'JOOX Artist'),
+          album: String(it.album || it.albumname || ''),
+          artworkURL: String(it.pic || it.picUrl || it.album_pic || ''),
+          duration: parseInt(it.duration || it.timelength || '0', 10) || 0,
+          format: 'flac',
+          audioQuality: 'LOSSLESS',
+          audioModes: ['STEREO'],
+          spatialAudio: false,
+          availableQualities: ['LOSSLESS'],
+          source: 'joox'
+        });
+      }
+      return { tracks: rows, total: rows.length };
+    }).catch(function () {
+      return { tracks: [], total: 0 };
+    });
   }
 
   function getTrackStreamUrl(trackId, quality, context) {
