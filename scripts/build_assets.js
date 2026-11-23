@@ -58,6 +58,7 @@ export const STATUS_HTML = ${JSON.stringify(read('public/status.html'))};
 export const SAFELINK_HTML = ${JSON.stringify(read('public/safelink.html'))};
 export const SAFELINK_JS = ${JSON.stringify(read('public/js/safelink.js'))};
 export const ADS_TXT = ${JSON.stringify(read('ads.txt'))};
+export const HI192_JSON = ${JSON.stringify(read('config/hi192.json') || '{"items":[]}')};
 export const MODULES: Record<string, string> = ${JSON.stringify(modules, null, 2)};
 `;
 
