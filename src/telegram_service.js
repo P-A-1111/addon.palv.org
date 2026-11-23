@@ -11,13 +11,14 @@
 const crypto = require('node:crypto');
 
 let TelegramClient;
+let utils;
 let StringSession;
 let Api;
 let Logger;
 let bigInt;
 
 try {
-  ({ TelegramClient } = require('telegram'));
+  ({ TelegramClient, utils } = require('telegram'));
   ({ StringSession } = require('telegram/sessions'));
   ({ Api } = require('telegram/tl'));
   ({ Logger } = require('telegram/extensions'));
@@ -92,8 +93,14 @@ function parseChannels(raw) {
     );
 
     let invite = null;
+    let privateId = null;
+    // Link de post privado: REDACTED -> canal -1001817694048.
+    const privateMatch = ref.match(/(?:^|\/)t\.me\/c\/(\d+)(?:\/\d+)?/i) || ref.match(/^-100(\d+)$/);
     const inviteMatch = ref.match(/(?:^|\/)t\.me\/\+\s*([A-Za-z0-9_-]+)/i) || ref.match(/^\+\s*([A-Za-z0-9_-]+)$/);
-    if (inviteMatch) {
+    if (privateMatch) {
+      privateId = privateMatch[1];
+      ref = `-100${privateId}`;
+    } else if (inviteMatch) {
       invite = inviteMatch[1];
     } else {
       ref = ref
@@ -103,7 +110,7 @@ function parseChannels(raw) {
         .replace(/\/+$/, '');
     }
 
-    return { index, raw: entry, ref, invite, hints, retryAt: 0 };
+    return { index, raw: entry, ref, invite, privateId, hints, retryAt: 0 };
   }).filter(ch => ch.invite || ch.ref);
 }
 
@@ -184,9 +191,8 @@ function formatLabel(format, bitDepth, sampleRate) {
 }
 
 function qualityTier(format, bitDepth, sampleRate) {
-  // Atmos/TrueHD só são afirmados depois que o worker verifica os bytes.
-  if (format === 'eac3') return 'HIGH';
-  if (format === 'REDACTED') return 'LOSSLESS';
+  if (format === 'eac3') return 'DOLBY_ATMOS';
+  if (format === 'REDACTED') return 'HI_RES_LOSSLESS';
   if (format === 'mp3') return 'HIGH';
   const hiRes = (bitDepth && bitDepth > 16) || (sampleRate && sampleRate > 48000);
   return hiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS';
@@ -447,6 +453,7 @@ class TelegramService {
     const format = payload.f || 'REDACTED';
     const bitDepth = payload.b || (format === 'REDACTED' ? 24 : 16);
     const sampleRate = payload.s || (format === 'eac3' ? 48000 : 44100);
+    const REDACTED = format === 'eac3' || format === 'REDACTED';
     return {
       url: `${base}/tg/stream/${token}`,
       format: format === 'eac3' ? 'eac3-joc' : format,
@@ -459,11 +466,11 @@ class TelegramService {
       sampleRate,
       bitDepth,
       duration: payload.d || 0,
-      // Atmos/TrueHD são promovidos pelo worker só após verificação de bytes.
       formatVerified: false,
       codecEvidence: 'extension-or-mime',
-      audioModes: ['STEREO'],
-      spatialAudio: false,
+      audioModes: REDACTED ? ['DOLBY_ATMOS'] : ['STEREO'],
+      spatialAudio: REDACTED,
+      availableAudioModes: REDACTED ? ['DOLBY_ATMOS', 'STEREO'] : ['STEREO'],
       checkValidLossless: 0
     };
   }
@@ -614,6 +621,23 @@ class TelegramService {
 
   async _getEntity(channel) {
     if (this.entities.has(channel.index)) return this.entities.get(channel.index);
+
+    if (channel.privateId) {
+      let entity = null;
+      try { entity = await this.client.getEntity(channel.ref); } catch {}
+      if (!entity) {
+        for await (const dialog of this.client.iterDialogs({ limit: 300 })) {
+          const peerId = utils?.getPeerId?.(dialog.peer)?.toString();
+          if (peerId === channel.ref || peerId === channel.privateId) {
+            entity = dialog.entity || await this.client.getEntity(dialog.peer).catch(() => null);
+            break;
+          }
+        }
+      }
+      if (entity) this.entities.set(channel.index, entity);
+      return entity || null;
+    }
+
     if (channel.invite) {
       if (!this.autoJoin) return null;
       const result = await this.client.invoke(new Api.messages.CheckChatInvite({ hash: channel.invite }));
