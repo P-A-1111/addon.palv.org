@@ -9,6 +9,8 @@
  */
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let TelegramClient;
 let utils;
@@ -31,7 +33,17 @@ try {
 
 // Nenhum canal público é habilitado por padrão. Configure apenas canais
 // próprios, ou grupos privados aos quais você tenha acesso, em TELEGRAM_CHANNELS.
-const DEFAULT_CHANNELS = [];
+const DEFAULT_CHANNELS = [
+  'REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED,REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED',
+  'REDACTED|REDACTED'
+];
 
 const CHANNEL_ERROR_COOLDOWN_MS = 10 * 60 * 1000;
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
@@ -247,6 +259,10 @@ class TelegramService {
     // Bio do perfil com 🟢/🔴. Só muda em startup/shutdown/falha de conexão,
     // nunca por requisição — trocar bio com frequência pode gerar flood.
     this.profileStatus = envBool('TELEGRAM_PROFILE_STATUS', true);
+    // Entrada gradual: no máximo 1 canal/grupo por hora, em ordem de prioridade.
+    this.joinIntervalMs = envInt('TELEGRAM_JOIN_INTERVAL_MS', 3600000, 60000, 86400000);
+    this.joinStatePath = path.join(__dirname, '..', 'data', 'telegram_join_state.json');
+    this.joinInFlight = false;
     this.maxResults = envInt('TELEGRAM_MAX_RESULTS', 12, 1, 40);
     this.perChannelLimit = envInt('TELEGRAM_CHANNEL_LIMIT', 20, 1, 50);
     this.searchTimeoutMs = envInt('TELEGRAM_SEARCH_TIMEOUT_MS', 3500, 500, 15000);
@@ -298,11 +314,75 @@ class TelegramService {
     }
   }
 
-  // Configuração única: entra nos canais em ordem de prioridade (a ordem de
-  // TELEGRAM_CHANNELS), silencia notificações e liga o status verde na bio.
+  _loadJoinState() {
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.joinStatePath, 'utf8'));
+      return { joined: Array.isArray(raw.joined) ? raw.joined : [], lastAt: Number(raw.lastAt) || 0 };
+    } catch {
+      return { joined: [], lastAt: 0 };
+    }
+  }
+
+  _saveJoinState(state) {
+    fs.mkdirSync(path.dirname(this.joinStatePath), { recursive: true });
+    fs.writeFileSync(this.joinStatePath, JSON.stringify(state), 'utf8');
+  }
+
+  // No máximo UM canal/grupo por hora, sempre o próximo da ordem de prioridade.
+  async joinNext() {
+    if (this.joinInFlight) return { status: 'in_flight' };
+    this.joinInFlight = true;
+    try {
+      await this._ensureConnected();
+      const state = this._loadJoinState();
+      const joined = new Set(state.joined);
+      const now = Date.now();
+      if (state.lastAt && now - state.lastAt < this.joinIntervalMs) {
+        return { status: 'waiting', nextAt: state.lastAt + this.joinIntervalMs };
+      }
+      const channel = this.channels.find((_, i) => !joined.has(i));
+      if (!channel) return { status: 'done' };
+
+      const muted = new Api.InputPeerNotifySettings({
+        muteUntil: 0x7fffffff,
+        silent: true,
+        showPreviews: false,
+        storiesMuted: true
+      });
+      let entity = await this._getEntity(channel);
+      if (!entity) return { status: 'unresolved', channel: channel.raw };
+      if (this.autoJoin) {
+        try { entity = await this._join(channel, entity) || entity; }
+        catch (err) {
+          if (!/ALREADY/i.test(String(err?.message || err))) throw err;
+        }
+      }
+      const peer = await this.client.getInputEntity(entity);
+      await this.client.invoke(new Api.account.UpdateNotifySettings({
+        peer: new Api.InputNotifyPeer({ peer }),
+        settings: muted
+      }));
+
+      state.joined = [...joined, channel.index];
+      state.lastAt = now;
+      this._saveJoinState(state);
+      return {
+        status: 'joined',
+        channel: channel.raw,
+        title: entity.title || entity.username || channel.ref,
+        nextAt: now + this.joinIntervalMs
+      };
+    } finally {
+      this.joinInFlight = false;
+    }
+  }
+
+  // Setup inicial: entra no primeiro canal da prioridade, silencia o global
+  // e liga o 🟢. Os demais entram 1 por hora via joinNext() agendado.
   async bootstrap() {
     if (!this.enabled) throw new Error('Telegram desabilitado: credenciais ausentes');
     await this._ensureConnected();
+    const first = await this.joinNext();
 
     const muted = new Api.InputPeerNotifySettings({
       muteUntil: 0x7fffffff,
@@ -310,44 +390,13 @@ class TelegramService {
       showPreviews: false,
       storiesMuted: true
     });
-    const report = [];
-
-    for (const channel of this.channels) {
-      try {
-        let entity = await this._getEntity(channel);
-        if (!entity) { report.push({ channel: channel.raw, status: 'unresolved' }); continue; }
-        if (!channel.invite && this.autoJoin) {
-          try { entity = await this._join(channel, entity) || entity; }
-          catch (err) {
-            if (!/ALREADY/i.test(String(err?.message || err))) throw err;
-          }
-        }
-        const peer = await this.client.getInputEntity(entity);
-        await this.client.invoke(new Api.account.UpdateNotifySettings({
-          peer: new Api.InputNotifyPeer({ peer }),
-          settings: muted
-        }));
-        report.push({
-          channel: channel.raw,
-          status: 'ok',
-          title: entity.title || entity.username || channel.ref
-        });
-      } catch (err) {
-        const wait = floodWaitSeconds(err);
-        if (wait) await new Promise(r => setTimeout(r, wait * 1000 + 500));
-        report.push({ channel: channel.raw, status: 'error', error: String(err?.message || err) });
-      }
-      // Respiro entre canais para não disparar FLOOD_WAIT em massa.
-      await new Promise(r => setTimeout(r, 1500));
-    }
-
     for (const peer of [new Api.InputNotifyChats(), new Api.InputNotifyBroadcasts()]) {
       try {
         await this.client.invoke(new Api.account.UpdateNotifySettings({ peer, settings: muted }));
       } catch {}
     }
     await this.setProfileStatus(true);
-    return report;
+    return [first];
   }
 
   async start() {
