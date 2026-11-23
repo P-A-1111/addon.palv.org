@@ -279,6 +279,43 @@ O projeto adota a prática de **Zero Hardcoded Secrets**. Todas as chaves e cred
 | `DISCORD_CLIENT_SECRET` | Sim | — | Segredo OAuth2 da aplicação registrado no Discord Developer Portal. |
 | `BITCHORD_AUTH_MODE` | Não | `relaxed` | Define a rigidez da validação Ed25519 de hardware (`strict` ou `relaxed`). |
 
+### Telegram MTProto (ALAC / FLAC / Atmos / TrueHD)
+
+O gateway pode buscar e transmitir arquivos de canais Telegram **diretamente do MTProto**, sem download manual, sem indexação em disco e sem serviço extra. É opcional: sem credenciais, o gateway continua servindo apenas as fontes FLAC anteriores.
+
+```bash
+npm install
+npm run telegram-login      # gera TELEGRAM_SESSION (conta de usuário, não bot)
+cp .env.example .env        # preencha API_ID/HASH/SESSION; a lista de canais já vem salva
+npm start
+
+# Confere ao vivo o que os canais estão retornando (formatos/Atmos)
+npm run telegram-probe -- "coldplay"
+```
+
+- `TELEGRAM_CHANNELS` mantém os 8 canais públicos padrão; cada entrada aceita uma dica de formato (`|REDACTED`, `|REDACTED`, `|REDACTED`). Links `t.me/+HASH` habilitam grupos privados de TrueHD.
+- Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.
+- Stream: `/tg/stream/<token HMAC expirável>` com HTTP Range/206, bloco MTProto de 512 KB e no máximo `TELEGRAM_MAX_STREAMS` (padrão 10) simultâneos. Nada é escrito em disco.
+- E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway apenas repassa o bitstream original.
+- Egress: 10 TB/mês no Oracle Always Free. Com ~2 GB/usuário/dia, mantenha o limite de streams e evite canais de 24-bit/192 kHz como padrão.
+
+#### Grupo TrueHD privado
+Se sua conta já está no grupo, pegue o link em **Info do grupo → Links de convite → Copiar link** e acrescente à lista:
+
+```env
+TELEGRAM_CHANNELS=REDACTED|REDACTED,...,REDACTED
+```
+
+Se o grupo tiver `REDACTED`, também serve `REDACTED|REDACTED`. A dica `|REDACTED` força a classificação correta mesmo em arquivos `.mka`/`.thd` sem metadados. Ajuste `TELEGRAM_MAX_FILE_MB` (padrão 4096) — álbuns TrueHD passam fácil de 500 MB e cada reprodução pode custar vários GB de egress.
+
+#### Cloudflare: o que ajuda e o que não ajuda
+- **Não reduz egress da Oracle:** proxy/Tunnel/Argo apenas deslocam o tráfego. Os bytes ainda saem da Oracle até a Cloudflare e contam no limite de 10 TB/mês. Só sairia do custo se ficassem cacheados na borda ou em R2 — e R2 é armazenamento (fora do escopo).
+- **Use o hostname da Cloudflare em `PUBLIC_BASE_URL`** para que as URLs assinadas `/tg/stream/...` já saiam pelo domínio protegido. DNS com proxy laranja, TLS **Full (Strict)**, Always HTTPS e HSTS.
+- **Cache Rule: bypass em `/tg/stream/*`.** Cada token é único, a resposta é 206/Range e o arquivo costuma passar de 512 MB (limite de cache da Cloudflare). Tentar cachear isso não funciona bem e fere os termos dos planos Free/Pro/Business contra streaming de áudio desproporcional.
+- **Cache/Compressão:** mantenha `Cache Everything` + TTL para `/search`, `manifest.json` e páginas estáticas; ative Brotli para JSON. Isso reduz requisições e latência, não o volume de áudio.
+- **WAF/Rate Limit:** aplique limite por IP em `/tg/stream/*` (ex.: 60 req/min) para conter abuso de seeks, já que essa rota é isenta do rate limit interno.
+- Para realmente derrubar o egress, a única saída sem mudar a arquitetura é limitar consumo: menos streams simultâneos (`TELEGRAM_MAX_STREAMS`) e quota diária por usuário. Posso adicionar essa cota se quiser.
+
 ---
 
 ## 🚀 Guia de Deploy & Auto-Hospedagem
@@ -319,6 +356,9 @@ O repositório inclui suíte de testes de auto-validação para assegurar que ne
 ```bash
 # Executa a validação de formato e conformidade de schemas
 python test_contract.py
+
+# Node: contrato do gateway + mocks offline do serviço Telegram (sem credenciais)
+npm test
 ```
 
 Saída esperada:
