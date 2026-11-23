@@ -269,6 +269,14 @@ class TelegramService {
     this.apiHash = String(options.apiHash || process.env.TELEGRAM_API_HASH || '').trim();
     this.sessionString = String(options.session || process.env.TELEGRAM_SESSION || process.env.TELEGRAM_SESSION_STRING || '').trim();
     this.secret = String(options.secret || process.env.TELEGRAM_STREAM_SECRET || process.env.TOKEN_SECRET || '').trim();
+    // Whitelist opcional de IDs Discord autorizados a receber URLs de stream.
+    // Vazia = qualquer portador de URL assinada; preenchida = só esses IDs.
+    this.allowedUserIds = new Set(
+      String(process.env.TELEGRAM_ALLOWED_USER_IDS || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    );
     this.channels = parseChannels(options.channels || process.env.TELEGRAM_CHANNELS);
     this.autoJoin = envBool('TELEGRAM_AUTO_JOIN', true);
     this.useWss = envBool('TELEGRAM_USE_WSS', true);
@@ -505,16 +513,24 @@ class TelegramService {
     })}`;
   }
 
-  async resolveStream(trackId, _quality, publicBaseUrl) {
+  async resolveStream(trackId, _quality, publicBaseUrl, userId) {
     if (!this.enabled || !trackId.startsWith('tg_')) return null;
     const payload = this._verify(trackId.slice(3), { requireExp: false });
     if (!payload || payload.v !== 2 || !Number.isInteger(payload.c) || !Number.isInteger(payload.m)) return null;
     if (!this.channels[payload.c]) return null;
 
+    if (this.allowedUserIds.size && !this.allowedUserIds.has(String(userId || ''))) return null;
+
     const base = String(publicBaseUrl || this.publicBaseUrl || '').replace(/\/+$/, '');
     if (!base) return null;
 
-    const token = this._sign({ v: 1, c: payload.c, m: payload.m, e: Math.floor(Date.now() / 1000) + this.streamTtlSec });
+    const token = this._sign({
+      v: 1,
+      c: payload.c,
+      m: payload.m,
+      u: String(userId || ''),
+      e: Math.floor(Date.now() / 1000) + this.streamTtlSec
+    });
     const format = payload.f || 'alac';
     const bitDepth = payload.b || (format === 'truehd' ? 24 : 16);
     const sampleRate = payload.s || (format === 'eac3' ? 48000 : 44100);
@@ -804,6 +820,9 @@ class TelegramService {
     const payload = this._verify(token);
     if (!payload || payload.v !== 1 || !this.channels[payload.c]) {
       return this._sendError(res, 403, { error: 'invalid_or_expired_token' });
+    }
+    if (this.allowedUserIds.size && !this.allowedUserIds.has(String(payload.u || ''))) {
+      return this._sendError(res, 403, { error: 'user_not_allowed' });
     }
 
     let entry;
