@@ -2547,7 +2547,7 @@ function renderDashboardHtml(
         }
 
         updateFlipStats();
-        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 5000);
+        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 20000);
         loadTrendingTracks();
         setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
 
@@ -3635,7 +3635,7 @@ function renderAdminHtml(
                 if (lt) lt.textContent = 'Reconnecting...';
             }
         }
-        setInterval(fetchLiveTelemetry, 3000);
+        setInterval(fetchLiveTelemetry, 10000);
     </script>
 </body>
 </html>`;
