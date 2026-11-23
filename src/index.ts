@@ -838,6 +838,42 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
           }
         }
       } catch {}
+    })(),
+
+    // 3. JOOX commercial lossless (credentialless GDStudio search index)
+    (async () => {
+      try {
+        const u = `REDACTED)}&source=joox&count=15`;
+        const genericUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+        const r = await fetch(u, {
+          headers: { 'User-Agent': genericUA },
+          signal: AbortSignal.timeout(3500)
+        });
+        if (!r.ok) return;
+        const d = await r.json() as any;
+        const list = Array.isArray(d) ? d : (d?.data || d?.result || d?.songs || d?.tracks || []);
+        for (const it of list) {
+          const id = it?.id || it?.url_id || it?.songmid || it?.mid ||
+            ((it?.url || '').match(/[?&]id=([^&]+)/) || [])[1];
+          if (!id) continue;
+          const title = String(it.name || it.title || it.songname || 'Untitled Track');
+          const artist = String(it.artist || it.singer || it.artistname || 'JOOX Artist');
+          if (!matchesQuery(title, artist, '')) continue;
+          rawTracks.push({
+            id: `joox_${id}`,
+            title,
+            artist,
+            album: String(it.album || it.albumname || ''),
+            duration: parseInt(it.duration || it.timelength || '0', 10) || 0,
+            artworkURL: String(it.pic || it.picUrl || it.album_pic || ''),
+            format: 'REDACTED',
+            audioQuality: 'LOSSLESS',
+            audioModes: ['STEREO'],
+            spatialAudio: false,
+            availableQualities: ['LOSSLESS']
+          });
+        }
+      } catch {}
     })()
   ];
 

@@ -75,28 +75,6 @@
       "lastUpdated": "2026-11-08"
     },
     {
-      "id": "joox",
-      "name": "JOOX Master FLAC (Lossless Commercial)",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "True lossless bit-perfect commercial music streaming in 16-bit / 44.1 kHz FLAC format directly from Tencent JOOX CDN.",
-      "tags": [
-        "JOOX",
-        "HI-RES",
-        "LOSSLESS",
-        "FLAC",
-        "COMMERCIAL",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/joox.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-07"
-    },
-    {
       "id": "classical",
       "name": "Classical Music Hi-Res FLAC (Musopen & Archive)",
       "author": "community",
@@ -119,24 +97,24 @@
       "lastUpdated": "2026-11-07"
     },
     {
-      "id": "deemix_bridge",
-      "name": "Deezer Headless Gateway",
+      "id": "joox",
+      "name": "JOOX Master FLAC (Commercial Lossless)",
       "author": "community",
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Direct search and high fidelity audio resolution from Deezer open catalog without credentials.",
+      "description": "Credentialless commercial catalog with authentic 16-bit / 44.1 kHz Lossless FLAC streams via JOOX CDN.",
       "tags": [
-        "DEEMIX",
-        "DEEZER",
+        "JOOX",
         "LOSSLESS",
         "FLAC",
-        "NO LOGIN"
+        "NO LOGIN",
+        "NO ACCOUNT"
       ],
-      "download": "modules/deemix_bridge.js",
+      "download": "modules/joox.js",
       "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-09"
+      "featured": true,
+      "lastUpdated": "2026-11-23"
     },
     {
       "id": "tlmc",
