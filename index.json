@@ -15,7 +15,7 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "hires",
+      "default": "atmos",
       "options": [
         {
           "value": "atmos",

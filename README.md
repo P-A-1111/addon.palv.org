@@ -291,7 +291,22 @@ npm start
 
 # Confere ao vivo o que os canais estão retornando (formatos/Atmos)
 npm run telegram-probe -- "coldplay"
+
+# Setup único: entra nos canais por prioridade, silencia notificações e
+# deixa APENAS o emoji 🟢 na bio (🔴 em falha/shutdown)
+npm run telegram-setup
 ```
+
+Se o terminal interativo não funcionar, o login pode ser feito por arquivo:
+
+```bash
+TELEGRAM_PHONE=+55... npm run telegram-login-watch
+# escreva o código recebido em %TEMP%/bitchord-telegram-auth/code.txt
+# (2FA: escreva a senha em 2fa.txt)
+```
+
+> A pasta do Telegram (chat folder) não é exposta pela API do GramJS; crie-a manualmente no app se quiser. A ordem de prioridade é a ordem de `TELEGRAM_CHANNELS`.
+> Se o processo for morto com SIGKILL, ele não consegue trocar a bio para 🔴 — use um watchdog externo nesse caso.
 
 - `TELEGRAM_CHANNELS` deve conter **apenas canais seus/privados**; não há lista padrão de terceiros. Cada entrada aceita uma dica (`|alac`, `|flac`, `|atmos`, `|truehd`), usada só na busca. O codec imersivo só é anunciado após verificação dos bytes do arquivo pelo gateway.
 - Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.

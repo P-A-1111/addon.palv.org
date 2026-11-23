@@ -238,6 +238,9 @@ class TelegramService {
     this.channels = parseChannels(options.channels || process.env.TELEGRAM_CHANNELS);
     this.autoJoin = envBool('TELEGRAM_AUTO_JOIN', true);
     this.useWss = envBool('TELEGRAM_USE_WSS', true);
+    // Bio do perfil com 🟢/🔴. Só muda em startup/shutdown/falha de conexão,
+    // nunca por requisição — trocar bio com frequência pode gerar flood.
+    this.profileStatus = envBool('TELEGRAM_PROFILE_STATUS', true);
     this.maxResults = envInt('TELEGRAM_MAX_RESULTS', 12, 1, 40);
     this.perChannelLimit = envInt('TELEGRAM_CHANNEL_LIMIT', 20, 1, 50);
     this.searchTimeoutMs = envInt('TELEGRAM_SEARCH_TIMEOUT_MS', 3500, 500, 15000);
@@ -258,6 +261,8 @@ class TelegramService {
     this.mediaCache = new Map();
     this.searchCache = new Map();
     this.activeStreams = 0;
+    this._lastProfileStatus = '';
+    this._lastProfileChangeAt = 0;
   }
 
   get status() {
@@ -270,14 +275,85 @@ class TelegramService {
     };
   }
 
+  async setProfileStatus(up) {
+    if (!this.profileStatus || !this.client) return false;
+    const about = up ? '🟢' : '🔴';
+    if (this._lastProfileStatus === about) return true;
+    // Evita flapping: no mínimo 60s entre mudanças de bio.
+    if (Date.now() - this._lastProfileChangeAt < 60_000) return false;
+    try {
+      await this.client.invoke(new Api.account.UpdateProfile({ about }));
+      this._lastProfileStatus = about;
+      this._lastProfileChangeAt = Date.now();
+      return true;
+    } catch (err) {
+      this.log.warn?.('[Telegram] não conseguiu atualizar bio:', err.message);
+      return false;
+    }
+  }
+
+  // Configuração única: entra nos canais em ordem de prioridade (a ordem de
+  // TELEGRAM_CHANNELS), silencia notificações e liga o status verde na bio.
+  async bootstrap() {
+    if (!this.enabled) throw new Error('Telegram desabilitado: credenciais ausentes');
+    await this._ensureConnected();
+
+    const muted = new Api.InputPeerNotifySettings({
+      muteUntil: 0x7fffffff,
+      silent: true,
+      showPreviews: false,
+      storiesMuted: true
+    });
+    const report = [];
+
+    for (const channel of this.channels) {
+      try {
+        let entity = await this._getEntity(channel);
+        if (!entity) { report.push({ channel: channel.raw, status: 'unresolved' }); continue; }
+        if (!channel.invite && this.autoJoin) {
+          try { entity = await this._join(channel, entity) || entity; }
+          catch (err) {
+            if (!/ALREADY/i.test(String(err?.message || err))) throw err;
+          }
+        }
+        const peer = await this.client.getInputEntity(entity);
+        await this.client.invoke(new Api.account.UpdateNotifySettings({
+          peer: new Api.InputNotifyPeer({ peer }),
+          settings: muted
+        }));
+        report.push({
+          channel: channel.raw,
+          status: 'ok',
+          title: entity.title || entity.username || channel.ref
+        });
+      } catch (err) {
+        const wait = floodWaitSeconds(err);
+        if (wait) await new Promise(r => setTimeout(r, wait * 1000 + 500));
+        report.push({ channel: channel.raw, status: 'error', error: String(err?.message || err) });
+      }
+      // Respiro entre canais para não disparar FLOOD_WAIT em massa.
+      await new Promise(r => setTimeout(r, 1500));
+    }
+
+    for (const peer of [new Api.InputNotifyChats(), new Api.InputNotifyBroadcasts()]) {
+      try {
+        await this.client.invoke(new Api.account.UpdateNotifySettings({ peer, settings: muted }));
+      } catch {}
+    }
+    await this.setProfileStatus(true);
+    return report;
+  }
+
   async start() {
     if (!this.enabled) return false;
     try {
       await this._ensureConnected();
+      await this.setProfileStatus(true);
       return true;
     } catch (err) {
       this.lastError = err;
       this.log.warn?.('[Telegram] conexão inicial falhou:', err.message);
+      await this.setProfileStatus(false);
       return false;
     }
   }
