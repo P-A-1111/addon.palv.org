@@ -15,6 +15,8 @@
     "test": "node scripts/test_engine.js && node scripts/test_telegram.js",
     "optimize-db": "node scripts/optimize_db.js",
     "telegram-login": "node scripts/telegram_login.js",
+    "telegram-login-watch": "node scripts/telegram_login.js --watch",
+    "telegram-setup": "node scripts/telegram_setup.js",
     "telegram-probe": "node scripts/telegram_probe.js"
   }
 }
