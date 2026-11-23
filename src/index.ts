@@ -950,6 +950,64 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
   return true;
 }
 
+// Confirma o codec real pelos primeiros bytes, sem baixar o arquivo inteiro.
+async function probeAudioCodec(url: string): Promise<{
+  format: string;
+  verified: boolean;
+  sampleRate?: number;
+  bitDepth?: number;
+}> {
+  try {
+    const r = await fetch(url, {
+      headers: { Range: 'bytes=0-63', 'User-Agent': 'Mozilla/5.0 (compatible; BitChordAudioProbe/1.0)' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(1800)
+    });
+    if (r.status !== 200 && r.status !== 206) return { format: 'unknown', verified: false };
+    const reader = r.body?.getReader();
+    if (!reader) return { format: 'unknown', verified: false };
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (total < 64) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      total += value.length;
+    }
+    await reader.cancel().catch(() => {});
+    const b = new Uint8Array(Math.min(total, 64));
+    let off = 0;
+    for (const c of chunks) {
+      const take = Math.min(c.length, b.length - off);
+      if (take <= 0) break;
+      b.set(c.subarray(0, take), off);
+      off += take;
+    }
+    if (b.length < 4) return { format: 'unknown', verified: false };
+    if (b[0] === 0x66 && b[1] === 0x4c && b[2] === 0x61 && b[3] === 0x43) {
+      let sampleRate: number | undefined;
+      let bitDepth: number | undefined;
+      if (b.length >= 32 && b[4] === 0x00) {
+        sampleRate = (b[18] << 12) | (b[19] << 4) | (b[20] >> 4);
+        bitDepth = (((b[20] & 0x01) << 4) | (b[21] >> 4)) + 1;
+        if (!sampleRate) sampleRate = undefined;
+        if (!bitDepth || bitDepth > 32) bitDepth = undefined;
+      }
+      return { format: 'flac', verified: true, sampleRate, bitDepth };
+    }
+    if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) return { format: 'mp3', verified: true };
+    if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return { format: 'mp3', verified: true };
+    if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return { format: 'ogg', verified: true };
+    const head = new TextDecoder().decode(b.subarray(0, 32)).toLowerCase();
+    if (head.includes('<!doctype') || head.includes('<html') || head.trimStart().startsWith('{')) {
+      return { format: 'unknown', verified: false };
+    }
+    return { format: 'unknown', verified: false };
+  } catch {
+    return { format: 'unknown', verified: false };
+  }
+}
+
 // ── Decoupled Trending Tracks Cache (Any Active Hosting Provider - 7-Day Retention) ─
 const urlAliveCache = new Map<string, { alive: boolean; expiresAt: number }>();
 let trendingHealthRunning = false;
@@ -1010,22 +1068,25 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
 
       env.DB.prepare(`UPDATE trending_tracks SET hits = hits + 1 WHERE track_id = ?`).bind(trackId).run().catch(() => {});
       const hostLabel = (row.host_provider || 'CDN').toUpperCase();
-      const isHiRes = row.direct_url.toLowerCase().includes('.flac');
+      const probe = await probeAudioCodec(row.direct_url);
+      const isFlac = probe.format === 'flac';
+      const isHiRes = isFlac && !!probe.sampleRate && probe.sampleRate > 48000 && !!probe.bitDepth && probe.bitDepth > 16;
       return {
         url: row.direct_url,
-        format: isHiRes ? 'flac' : 'mp3',
-        quality: isHiRes
-          ? `Master Hi-Res Lossless · 24-bit / 192 kHz (Trending CDN / ${hostLabel})`
-          : `High Quality · 320 kbps (Trending CDN / ${hostLabel})`,
-        audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'HIGH',
-        codec: isHiRes ? 'flac' : 'mp3',
-        container: isHiRes ? 'flac' : 'mp3',
+        format: probe.verified ? probe.format : 'unknown',
+        quality: isFlac
+          ? `Lossless FLAC${isHiRes ? ' · Hi-Res' : ''} (Trending CDN / ${hostLabel})`
+          : `Formato não verificado (Trending CDN / ${hostLabel})`,
+        audioQuality: isFlac ? (isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS') : 'HIGH',
+        codec: probe.verified ? probe.format : 'unknown',
+        container: probe.verified ? probe.format : 'unknown',
         manifest: 'none',
         encrypted: false,
-        sampleRate: isHiRes ? 192000 : 44100,
-        bitDepth: isHiRes ? 24 : 16,
-        audioModes: ['DOLBY_ATMOS', 'STEREO'],
-        spatialAudio: true,
+        sampleRate: probe.sampleRate || 44100,
+        bitDepth: probe.bitDepth || 16,
+        formatVerified: probe.verified,
+        audioModes: ['STEREO'],
+        spatialAudio: false,
         channelCount: 2,
         checkValidLossless: 0,
         cachedTrending: true,
@@ -1727,6 +1788,24 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
 
   if (result && isValidAudioStreamUrl(result.url)) {
     result.url = result.url.replace(/^http:\/\//, 'https://');
+    const probe = await probeAudioCodec(result.url);
+    result.formatVerified = probe.verified;
+    if (probe.verified) {
+      result.format = probe.format;
+      result.codec = probe.format;
+      result.container = probe.format;
+      if (probe.format === 'flac') {
+        const hiRes = !!probe.sampleRate && probe.sampleRate > 48000 && !!probe.bitDepth && probe.bitDepth > 16;
+        result.audioQuality = hiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS';
+        if (probe.sampleRate) result.sampleRate = probe.sampleRate;
+        if (probe.bitDepth) result.bitDepth = probe.bitDepth;
+      } else {
+        result.audioQuality = 'HIGH';
+      }
+    } else {
+      result.format = 'unknown';
+      result.audioQuality = 'HIGH';
+    }
     if (env?.DB && !opts?.skipTrendingUpload) {
       uploadToTrendingHost(env, trackId, result.url, result.title || trackId, result.artist || '', result.artworkURL || result.coverUrl || '').catch(() => {});
     }
