@@ -293,10 +293,10 @@ npm start
 npm run telegram-probe -- "coldplay"
 ```
 
-- `TELEGRAM_CHANNELS` mantém os 8 canais públicos padrão; cada entrada aceita uma dica de formato (`|REDACTED`, `|REDACTED`, `|REDACTED`). Links `t.me/+HASH` habilitam grupos privados de TrueHD.
+- `TELEGRAM_CHANNELS` deve conter **apenas canais seus/privados**; não há lista padrão de terceiros. Cada entrada aceita uma dica (`|REDACTED`, `|REDACTED`, `|REDACTED`, `|REDACTED`), usada só na busca. O codec imersivo só é anunciado após verificação dos bytes do arquivo pelo gateway.
 - Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.
 - Stream: `/tg/stream/<token HMAC expirável>` com HTTP Range/206, bloco MTProto de 512 KB e no máximo `TELEGRAM_MAX_STREAMS` (padrão 10) simultâneos. Nada é escrito em disco.
-- E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway apenas repassa o bitstream original.
+- E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway apenas repassa o bitstream original, e só marca `DOLBY_ATMOS`/`spatialAudio` depois de confirmar o codec nos bytes.
 - Egress: 10 TB/mês no Oracle Always Free. Com ~2 GB/usuário/dia, mantenha o limite de streams e evite canais de 24-bit/192 kHz como padrão.
 
 #### Grupo TrueHD privado

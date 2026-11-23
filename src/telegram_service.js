@@ -184,8 +184,9 @@ function formatLabel(format, bitDepth, sampleRate) {
 }
 
 function qualityTier(format, bitDepth, sampleRate) {
-  if (format === 'eac3') return 'DOLBY_ATMOS';
-  if (format === 'REDACTED') return 'HI_RES_LOSSLESS';
+  // Atmos/TrueHD só são afirmados depois que o worker verifica os bytes.
+  if (format === 'eac3') return 'HIGH';
+  if (format === 'REDACTED') return 'LOSSLESS';
   if (format === 'mp3') return 'HIGH';
   const hiRes = (bitDepth && bitDepth > 16) || (sampleRate && sampleRate > 48000);
   return hiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS';
@@ -370,8 +371,6 @@ class TelegramService {
     const format = payload.f || 'REDACTED';
     const bitDepth = payload.b || (format === 'REDACTED' ? 24 : 16);
     const sampleRate = payload.s || (format === 'eac3' ? 48000 : 44100);
-    const REDACTED = format === 'eac3' || format === 'REDACTED';
-
     return {
       url: `${base}/tg/stream/${token}`,
       format: format === 'eac3' ? 'eac3-joc' : format,
@@ -384,8 +383,11 @@ class TelegramService {
       sampleRate,
       bitDepth,
       duration: payload.d || 0,
-      audioModes: REDACTED ? ['DOLBY_ATMOS'] : ['STEREO'],
-      spatialAudio: REDACTED,
+      // Atmos/TrueHD são promovidos pelo worker só após verificação de bytes.
+      formatVerified: false,
+      codecEvidence: 'extension-or-mime',
+      audioModes: ['STEREO'],
+      spatialAudio: false,
       checkValidLossless: 0
     };
   }
@@ -508,7 +510,6 @@ class TelegramService {
       const title = cleanTitle(audio?.title) || cleanTitle(fileName);
       if (!title) continue;
       const artist = String(audio?.performer || '').trim() || deriveArtist(fileName, channel.ref);
-      const REDACTED = format === 'eac3' || format === 'REDACTED';
 
       tracks.push({
         id: this.createTrackId(channel.index, msg.id, { format, bitDepth, sampleRate, duration }),
@@ -522,10 +523,12 @@ class TelegramService {
         quality: formatLabel(format, bitDepth, sampleRate),
         sampleRate,
         bitDepth,
-        audioModes: REDACTED ? ['DOLBY_ATMOS'] : ['STEREO'],
-        spatialAudio: REDACTED,
+        formatVerified: false,
+        codecEvidence: 'extension-or-mime',
+        audioModes: ['STEREO'],
+        spatialAudio: false,
         availableQualities: [qualityTier(format, bitDepth, sampleRate)],
-        availableAudioModes: REDACTED ? ['DOLBY_ATMOS'] : ['STEREO'],
+        availableAudioModes: ['STEREO'],
         searchText: captionText.toLowerCase().slice(0, 500),
         sizeBytes: size
       });

@@ -694,11 +694,12 @@ function getTrackScore(t: any): number {
   const q = asText(t.audioQuality).toUpperCase();
   const format = asText(t.format).toLowerCase();
   let score = q === 'HI_RES_LOSSLESS' ? 100 : q === 'LOSSLESS' ? 85 : 70;
-  // Áudio espacial e ALAC vêm de canais Telegram; priorizá-los aqui
-  // mantém a arbitração por qualidade, não por provider.
-  if (format === 'REDACTED') score = Math.max(score, 115);
-  else if (format === 'eac3-joc' || q === 'DOLBY_ATMOS') score = Math.max(score, 110);
-  else if (format === 'REDACTED' || format === 'dts') score = Math.max(score, 95);
+  // Só promove formatos imersivos quando o codec foi verificado nos bytes.
+  if (t.formatVerified === true) {
+    if (format === 'REDACTED') score = Math.max(score, 115);
+    else if (format === 'eac3-joc' || q === 'DOLBY_ATMOS') score = Math.max(score, 110);
+  }
+  if (format === 'REDACTED' || format === 'dts') score = Math.max(score, 95);
   // sampleRate/bitDepth eram constantes injetadas só pelo adapter NetEase,
   // o que enviesava a arbitração mesmo sem viés explícito por provider.
   return score;
@@ -1311,7 +1312,21 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
       const tg = (env as any)?.TELEGRAM;
       if (tg?.resolveStream) {
         const resolved = await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL);
-        if (resolved?.url) return resolved;
+        if (resolved?.url) {
+          const probe = await probeAudioCodec(resolved.url);
+          resolved.formatVerified = probe.verified;
+          resolved.format = probe.verified ? probe.format : 'unknown';
+          if (probe.verified && (probe.format === 'eac3' || probe.format === 'REDACTED' || probe.format === 'mp4-ec3')) {
+            resolved.format = probe.format;
+            resolved.audioModes = ['DOLBY_ATMOS'];
+            resolved.spatialAudio = true;
+            resolved.availableAudioModes = ['DOLBY_ATMOS', 'STEREO'];
+          } else {
+            resolved.audioModes = ['STEREO'];
+            resolved.spatialAudio = false;
+          }
+          return resolved;
+        }
       }
     } catch {}
     return null;
