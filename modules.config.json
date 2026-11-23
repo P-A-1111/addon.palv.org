@@ -886,7 +886,7 @@
         "STEREO"
       ],
       "timeoutMs": 6000
-    }
+    },
     "torrent_stream": {
       "id": "torrent_stream",
       "name": "WebTorrent Sequential Audio Engine",

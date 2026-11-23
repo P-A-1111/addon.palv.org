@@ -17,9 +17,25 @@ const minifyJs = (source) => {
     .join('\n');
 };
 
+// Módulos que entregam MP3/Opus/AAC ficam no disco, mas não são embutidos nem
+// servidos ao cliente: o catálogo só anuncia FLAC lossless/hi-res.
+const EXCLUDED_MODULES = new Set([
+  'audius.js',
+  'audius_REDACTED.js',
+  'deemix_bridge.js',
+  'kugou.js',
+  'kuwo.js',
+  'migu.js',
+  'melon.js',
+  'qq.js',
+  'arweave_audio.js'
+]);
+
 const modulesDir = path.join(ROOT, 'modules');
 const modules = {};
-const moduleFiles = fs.readdirSync(modulesDir).filter(f => f.endsWith('.js')).sort();
+const moduleFiles = fs.readdirSync(modulesDir)
+  .filter(f => f.endsWith('.js') && !EXCLUDED_MODULES.has(f))
+  .sort();
 
 for (const file of moduleFiles) {
   const content = fs.readFileSync(path.join(modulesDir, file), 'utf8');
