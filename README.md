@@ -312,6 +312,7 @@ TELEGRAM_PHONE=+55... npm run telegram-login-watch
 - Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.
 - Stream: `/tg/stream/<token HMAC expirável>` com HTTP Range/206, bloco MTProto de 512 KB e no máximo `TELEGRAM_MAX_STREAMS` (padrão 10) simultâneos. Nada é escrito em disco.
 - E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway apenas repassa o bitstream original, e só marca `DOLBY_ATMOS`/`spatialAudio` depois de confirmar o codec nos bytes.
+- `TELEGRAM_ALLOWED_USER_IDS` restringe quem consegue obter uma URL `/tg/stream` (por enquanto só o ID `1025536084580511865`). O ID também fica assinado dentro do token, então a URL não serve para outro usuário mesmo que vaze.
 - Egress: 10 TB/mês no Oracle Always Free. Com ~2 GB/usuário/dia, mantenha o limite de streams e evite canais de 24-bit/192 kHz como padrão.
 
 #### Grupo TrueHD privado
