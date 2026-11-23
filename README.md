@@ -308,12 +308,26 @@ TELEGRAM_PHONE=+55... npm run telegram-login-watch
 > A pasta do Telegram (chat folder) não é exposta pela API do GramJS; crie-a manualmente no app se quiser. A ordem de prioridade é a ordem de `TELEGRAM_CHANNELS`.
 > Se o processo for morto com SIGKILL, ele não consegue trocar a bio para 🔴 — use um watchdog externo nesse caso.
 
-- `TELEGRAM_CHANNELS` deve conter **apenas canais seus/privados**; não há lista padrão de terceiros. Cada entrada aceita uma dica (`|alac`, `|flac`, `|atmos`, `|truehd`), usada só na busca. O codec imersivo só é anunciado após verificação dos bytes do arquivo pelo gateway.
+- `TELEGRAM_CHANNELS` usa a ordem da lista como prioridade. Cada entrada aceita uma dica (`|alac`, `|flac`, `|atmos`, `|truehd`), usada na busca e no fallback de detecção quando o nome/caption/atributo de áudio não traz o codec.
 - Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.
 - Stream: `/tg/stream/<token HMAC expirável>` com HTTP Range/206, bloco MTProto de 512 KB e no máximo `TELEGRAM_MAX_STREAMS` (padrão 10) simultâneos. Nada é escrito em disco.
-- E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway apenas repassa o bitstream original, e só marca `DOLBY_ATMOS`/`spatialAudio` depois de confirmar o codec nos bytes.
+- E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway repassa o bitstream original e marca `DOLBY_ATMOS`/`spatialAudio` quando o nome, caption, título do áudio ou dica do canal indicam Atmos/TrueHD.
 - `TELEGRAM_ALLOWED_USER_IDS` restringe quem consegue obter uma URL `/tg/stream` (por enquanto só o ID `1025536084580511865`). O ID também fica assinado dentro do token, então a URL não serve para outro usuário mesmo que vaze.
 - Egress: 10 TB/mês no Oracle Always Free. Com ~2 GB/usuário/dia, mantenha o limite de streams e evite canais de 24-bit/192 kHz como padrão.
+
+#### GoFile (upload temporário opcional)
+
+Ferramenta separada do gateway, para arquivos **seus/licenciados**. Faz upload por stream (não carrega o arquivo inteiro em memória), cria uma conta guest na primeira execução e guarda token/estado em `data/gofile_state.json` com permissão `0600`.
+
+```bash
+node scripts/gofile_upload.js status
+node scripts/gofile_upload.js upload /caminho/arquivo.mkv --name="Album.mkv"
+node scripts/gofile_upload.js list
+node scripts/gofile_upload.js maintain --days=7 --source-dir=/caminho/dos/arquivos
+node scripts/gofile_upload.js delete <contentId>
+```
+
+`maintain` reenvia as cópias com mais de N dias e apaga as antigas. A fonte precisa continuar no VPS até o reenvio. Arquivos temporários devem ser removidos depois. Link direto (`directLink`) depende do plano da conta; em conta free a API devolve link web (`downloadPage`/`link`).
 
 #### Grupo TrueHD privado
 Se sua conta já está no grupo, pegue o link em **Info do grupo → Links de convite → Copiar link** e acrescente à lista:
