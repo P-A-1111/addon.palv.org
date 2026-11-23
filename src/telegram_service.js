@@ -309,7 +309,7 @@ class TelegramService {
 
   async setProfileStatus(up) {
     if (!this.profileStatus || !this.client) return false;
-    const about = up ? '🟢' : '🔴';
+    const about = up ? 'palv 🟢' : 'palv 🔴';
     if (this._lastProfileStatus === about) return true;
     // Evita flapping: no mínimo 60s entre mudanças de bio.
     if (Date.now() - this._lastProfileChangeAt < 60_000) return false;
