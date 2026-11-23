@@ -9,6 +9,7 @@ const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const { createTelegramService } = require('./src/telegram_service.js');
 
 // Load .env file (Node 20+ supports --env-file flag, this is fallback)
 function loadEnvFile() {
@@ -219,6 +220,19 @@ const env = {
   })()
 };
 
+// Telegram MTProto: uma sessão de usuário compartilhada, canais via .env.
+// Sem API ID/hash/sessão o serviço fica desabilitado e o gateway segue normal.
+const telegramService = createTelegramService({
+  logger,
+  apiId: process.env.TELEGRAM_API_ID,
+  apiHash: process.env.TELEGRAM_API_HASH,
+  session: process.env.TELEGRAM_SESSION || process.env.TELEGRAM_SESSION_STRING,
+  channels: process.env.TELEGRAM_CHANNELS,
+  secret: process.env.TELEGRAM_STREAM_SECRET || process.env.TOKEN_SECRET,
+  publicBaseUrl: process.env.PUBLIC_BASE_URL || process.env.TELEGRAM_PUBLIC_URL
+});
+env.TELEGRAM = telegramService;
+
 const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
 
 const server = http.createServer(async (req, res) => {
@@ -236,7 +250,9 @@ const server = http.createServer(async (req, res) => {
 
   // Rate limiting (skip for health checks)
   const rawPath = (req.url || '/').split('?')[0].toLowerCase();
-  if (rawPath !== '/health' && rawPath !== '/favicon.ico') {
+  // Streams /tg/stream já são autenticados por HMAC com expiração; não devem
+  // ser limitados por req/min (cada seek do player gera uma nova requisição).
+  if (rawPath !== '/health' && rawPath !== '/favicon.ico' && !rawPath.startsWith('/tg/stream/')) {
     if (!checkRateLimit(clientIp)) {
       logger.warn('Rate limit exceeded', { requestId, ipHash: hashedIp, path: rawPath });
       res.statusCode = 429;
@@ -301,6 +317,26 @@ const server = http.createServer(async (req, res) => {
       init.body = Buffer.concat(chunks);
     }
 
+    // Stream Telegram: rota direta (Range/206) antes do bundle do worker.
+    // A URL é assinada com HMAC e expira, então não passa pelo guard de token.
+    const tgStreamMatch = req.url.match(/^\/tg\/stream\/([^/?#]+)/);
+    if (tgStreamMatch) {
+      await telegramService.handleStreamRequest(req, res, decodeURIComponent(tgStreamMatch[1]));
+      logger.access({
+        requestId,
+        ipHash: hashedIp,
+        method: req.method,
+        path: '/tg/stream/*',
+        status: res.statusCode,
+        latencyMs: Date.now() - startTime
+      });
+      return;
+    }
+
+    // Base pública usada pelo worker para gerar URLs de stream assinadas.
+    env.PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL ||
+      process.env.TELEGRAM_PUBLIC_URL || `${protocol}://${host}`;
+
     const request = new Request(fullUrl, init);
     const response = await worker.fetch(request, env);
 
@@ -356,6 +392,14 @@ server.listen(PORT, HOST, () => {
   console.log(`[BitChord Gateway] Running on http://${HOST}:${PORT}`);
   console.log(`[BitChord Gateway] SQLite Database: ${DB_PATH} (WAL mode enabled)`);
 
+  if (telegramService.enabled) {
+    telegramService.start().then(ok => {
+      if (!ok) console.warn('[Telegram] conexão falhou; buscas Telegram retornarão vazias até reconexão.');
+    });
+  } else {
+    console.warn('[Telegram] desabilitado (defina TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_SESSION e canais em .env).');
+  }
+
   // Trending cache health check: run 2min after boot, then every 8h.
   // Native Node runtime (PM2), so we invoke the worker's scheduled handler ourselves.
   const runTrendingHealth = (reason) => {
@@ -374,11 +418,12 @@ server.listen(PORT, HOST, () => {
 });
 
 // Graceful shutdown
-process.on('SIGINT', () => {
+function shutdown() {
   console.log('Shutting down gracefully...');
-  server.close(() => process.exit(0));
-});
-process.on('SIGTERM', () => {
-  console.log('Shutting down gracefully...');
-  server.close(() => process.exit(0));
-});
+  server.close(async () => {
+    await telegramService.close();
+    process.exit(0);
+  });
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
