@@ -84,7 +84,9 @@
         "LOSSLESS"
       ],
       "audioModes": [
-        "DOLBY_ATMOS",
+        "STEREO"
+      ],
+      "availableAudioModes": [
         "STEREO"
       ],
       "mirrors": [

@@ -12,11 +12,11 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "atmos",
+      "default": "hires",
       "options": [
         {
           "value": "atmos",
-          "label": "Dolby Atmos (Spatial Audio / E-AC-3 JOC & Binaural FLAC)"
+          "label": "Dolby Atmos / E-AC-3 JOC (quando disponível na fonte)"
         },
         {
           "value": "hires",
