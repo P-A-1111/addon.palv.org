@@ -1,4 +1,65 @@
-﻿import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, ADS_TXT, MODULES } from './assets';
+﻿import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, ADS_TXT, HI192_JSON, MODULES } from './assets';
+
+// IDs de faixas do Archive precisam ser seguros em path de URL: base64url,
+// não base64 comum (/ e + quebram o parsing de pathParts do /stream).
+function encodeClassicalId(id: string, file: string): string {
+  const bytes = new TextEncoder().encode(`${id}|${file}`);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeClassicalId(payload: string): string {
+  const norm = payload.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = norm + (norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : '');
+  const bin = atob(padded);
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+
+// Catálogo estático de FLAC 24-bit/192 kHz verificados por STREAMINFO no
+// Archive.org. Gerado por `npm run refresh-hi192` — evita Solr no /search.
+interface Hi192Track { file: string; title: string; duration?: number; sampleRate?: number; bitDepth?: number; }
+interface Hi192Item {
+  id: string; title: string; artist?: string; album?: string;
+  node?: string; dir?: string; artworkURL?: string;
+  sampleRate?: number; bitDepth?: number; tracks: Hi192Track[];
+}
+const HI192_CATALOG: { items: Hi192Item[] } = (() => {
+  try { return JSON.parse(HI192_JSON) as { items: Hi192Item[] }; }
+  catch { return { items: [] }; }
+})();
+
+// Cache de endpoints externos lentos (advancedsearch/metadata do Archive).
+const externalJsonCache = new Map<string, { expiresAt: number; value: any }>();
+const EXTERNAL_JSON_TTL_MS = 6 * 60 * 60 * 1000;
+const EXTERNAL_JSON_MAX = 600;
+
+async function cachedFetchJson(url: string, ttlMs = EXTERNAL_JSON_TTL_MS): Promise<any | null> {
+  const now = Date.now();
+  const hit = externalJsonCache.get(url);
+  if (hit && hit.expiresAt > now) return hit.value;
+  try {
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BitChordGateway/2.5)' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (!r.ok) return null;
+    const value = await r.json().catch(() => null);
+    if (value == null) return null;
+    externalJsonCache.set(url, { expiresAt: now + ttlMs, value });
+    if (externalJsonCache.size > EXTERNAL_JSON_MAX) {
+      for (const [k, v] of externalJsonCache) if (v.expiresAt <= now) externalJsonCache.delete(k);
+      let excess = externalJsonCache.size - EXTERNAL_JSON_MAX;
+      if (excess > 0) for (const k of externalJsonCache.keys()) {
+        if (excess-- <= 0) break;
+        externalJsonCache.delete(k);
+      }
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
 
 export interface Env {
   DB?: D1Database;
@@ -699,8 +760,14 @@ function getTrackScore(t: any): number {
   if (format === 'REDACTED') score = Math.max(score, 115);
   else if (format === 'eac3-joc' || q === 'DOLBY_ATMOS') score = Math.max(score, 110);
   else if (format === 'REDACTED' || format === 'dts') score = Math.max(score, 95);
-  // sampleRate/bitDepth eram constantes injetadas só pelo adapter NetEase,
-  // o que enviesava a arbitração mesmo sem viés explícito por provider.
+  // sampleRate/bitDepth de adapters não verificados eram constantes injetadas
+  // (NetEase dizia 192 kHz e entregava 44,1). Só pontua o que veio verificado
+  // pelo probe do STREAMINFO no catálogo hi192.
+  if (t.verifiedHiRes === true) {
+    const sr = Number(t.sampleRate) || 0;
+    if (sr >= 176400) score += 20;
+    else if (sr >= 96000) score += 8;
+  }
   return score;
 }
 
@@ -790,6 +857,36 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
   }
 
   const fetches = [
+    // 0. Catálogo local de FLAC 24-bit/192 kHz verificados (zero latency)
+    (async () => {
+      try {
+        for (const item of HI192_CATALOG.items || []) {
+          for (const tr of (item.tracks || [])) {
+            const title = tr.title || '';
+            const artist = item.artist || '';
+            const album = item.album || item.title || '';
+            if (!matchesQuery(title, artist, album)) continue;
+            const encodedId = encodeClassicalId(item.id, tr.file);
+            rawTracks.push({
+              id: `classical_${encodedId}`,
+              title,
+              artist: artist || 'Internet Archive',
+              album,
+              duration: tr.duration || 0,
+              artworkURL: item.artworkURL || '',
+              format: 'REDACTED',
+              audioQuality: 'HI_RES_LOSSLESS',
+              audioModes: ['STEREO'],
+              sampleRate: tr.sampleRate || 192000,
+              bitDepth: tr.bitDepth || 24,
+              verifiedHiRes: true,
+              provider: 'archive-192'
+            });
+          }
+        }
+      } catch {}
+    })(),
+
     // 1. Commercial catalog provider (Hi-Res Lossless 24-bit/96kHz FLAC)
     (async () => {
       try {
@@ -815,9 +912,9 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
               duration: Math.round((s.dt || 0) / 1000),
               artworkURL: s.al?.picUrl ? s.al.picUrl.replace(/^http:\/\//, 'https://') : '',
               format: 'REDACTED',
+              // Sample rate real só é conhecido após o probe do STREAMINFO
+              // no /stream. Anunciar 192 kHz aqui seria metadado inventado.
               audioQuality: 'HI_RES_LOSSLESS',
-              sampleRate: 192000,
-              bitDepth: 24,
               audioModes: ['STEREO'],
               spatialAudio: false,
               availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
@@ -860,46 +957,39 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
         if (!isClassical) return;
 
         const classicalQuery = encodeURIComponent(`mediatype:(audio) AND format:(Flac) AND (${q})`);
-        const u = `REDACTED/advancedsearch.php?q=${classicalQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json`;
-        const r = await fetch(u, { signal: AbortSignal.timeout(4500) });
-        if (r.ok) {
-          const d = await r.json() as any;
-          for (const doc of (d?.response?.docs || [])) {
-            if (!doc.identifier) continue;
-            try {
-              const metaRes = await fetch(`REDACTED/metadata/${encodeURIComponent(doc.identifier)}`, {
-                signal: AbortSignal.timeout(2800)
-              });
-              if (metaRes.ok) {
-                const meta = await metaRes.json() as any;
-                const REDACTEDs = (meta.files || []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.REDACTED'));
-                const isHiRes = doc.identifier.toLowerCase().includes('2496');
-                for (const f of REDACTEDs.slice(0, 2)) {
-                  const len = parseFloat(f.length || '0');
-                  if (len > 20) {
-                    const title = (f.title || f.name.replace(/\.REDACTED$/i, '')).replace(/_/g, ' ');
-                    const artist = doc.creator || 'Classical Symphony Orchestra';
-                    const album = doc.title || 'Classical Master Recordings';
-                    if (!matchesQuery(title, artist, album)) continue;
+        const searchUrl = `REDACTED/advancedsearch.php?q=${classicalQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json`;
+        const d = await cachedFetchJson(searchUrl);
+        const docs = (d?.response?.docs || []).slice(0, 4);
+        // Antes: 4 metadata em série (até 4x2,8s). Agora paralelo + cache 6h.
+        await Promise.allSettled(docs.map(async (doc: any) => {
+          if (!doc.identifier) return;
+          const meta = await cachedFetchJson(`REDACTED/metadata/${encodeURIComponent(doc.identifier)}`);
+          if (!meta) return;
+          const REDACTEDs = (meta.files || []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.REDACTED'));
+          const isHiRes = String(doc.identifier).toLowerCase().includes('2496');
+          for (const f of REDACTEDs.slice(0, 2)) {
+            const len = parseFloat(f.length || '0');
+            if (len > 20) {
+              const title = (f.title || f.name.replace(/\.REDACTED$/i, '')).replace(/_/g, ' ');
+              const artist = Array.isArray(doc.creator) ? doc.creator.join(', ') : (doc.creator || 'Classical Symphony Orchestra');
+              const album = doc.title || 'Classical Master Recordings';
+              if (!matchesQuery(title, artist, album)) continue;
 
-                    const encodedId = btoa(`${doc.identifier}|${f.name}`);
-                    rawTracks.push({
-                      id: `classical_${encodedId}`,
-                      title,
-                      artist,
-                      album,
-                      duration: Math.round(len),
-                      artworkURL: `REDACTED/services/img/${encodeURIComponent(doc.identifier)}`,
-                      format: 'REDACTED',
-                      audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
-                      audioModes: ['STEREO']
-                    });
-                  }
-                }
-              }
-            } catch {}
+              const encodedId = encodeClassicalId(doc.identifier, f.name);
+              rawTracks.push({
+                id: `classical_${encodedId}`,
+                title,
+                artist,
+                album,
+                duration: Math.round(len),
+                artworkURL: `REDACTED/services/img/${encodeURIComponent(doc.identifier)}`,
+                format: 'REDACTED',
+                audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
+                audioModes: ['STEREO']
+              });
+            }
           }
-        }
+        }));
       } catch {}
     })(),
 
@@ -995,13 +1085,39 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
   return true;
 }
 
-// Confirma o codec real pelos primeiros bytes, sem baixar o arquivo inteiro.
-async function probeAudioCodec(url: string): Promise<{
+interface AudioProbe {
   format: string;
   verified: boolean;
   sampleRate?: number;
   bitDepth?: number;
-}> {
+}
+
+// Um FLAC não muda: o probe de 64 bytes precisa acontecer uma vez por URL.
+const probeCache = new Map<string, { expiresAt: number; value: AudioProbe }>();
+const PROBE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const PROBE_CACHE_MAX = 1500;
+
+async function probeAudioCodec(url: string): Promise<AudioProbe> {
+  const now = Date.now();
+  const hit = probeCache.get(url);
+  if (hit && hit.expiresAt > now) return hit.value;
+  const value = await probeAudioCodecUncached(url);
+  if (value.verified) {
+    probeCache.set(url, { expiresAt: now + PROBE_CACHE_TTL_MS, value });
+    if (probeCache.size > PROBE_CACHE_MAX) {
+      for (const [k, v] of probeCache) if (v.expiresAt <= now) probeCache.delete(k);
+      let excess = probeCache.size - PROBE_CACHE_MAX;
+      if (excess > 0) for (const k of probeCache.keys()) {
+        if (excess-- <= 0) break;
+        probeCache.delete(k);
+      }
+    }
+  }
+  return value;
+}
+
+// Confirma o codec real pelos primeiros bytes, sem baixar o arquivo inteiro.
+async function probeAudioCodecUncached(url: string): Promise<AudioProbe> {
   try {
     const r = await fetch(url, {
       headers: { Range: 'bytes=0-63', 'User-Agent': 'Mozilla/5.0 (compatible; BitChordAudioProbe/1.0)' },
@@ -1287,7 +1403,7 @@ async function uploadToTrendingHost(env: Env | undefined, trackId: string, direc
 
 // ── Stream Resolvers (Quality-Aware Multi-Resolution Audio Output) ──────────
 const dmcaIdsCache: { list: Set<string> | null; expiresAt: number } = { list: null, expiresAt: 0 };
-async function resolveStream(trackId: string, env?: Env, quality: string = 'hires', opts?: { skipTrendingUpload?: boolean; skipProviderHealth?: boolean }): Promise<any | null> {
+async function resolveStream(trackId: string, env?: Env, quality: string = 'hires', opts?: { skipTrendingUpload?: boolean; skipProviderHealth?: boolean; userId?: string }): Promise<any | null> {
   // DMCA Blocklist check (451 Unavailable For Legal Reasons)
   const blocklist = (env as any)?.DMCA_BLOCKLIST;
   if (blocklist && blocklist.has(trackId)) {
@@ -1310,7 +1426,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     try {
       const tg = (env as any)?.TELEGRAM;
       if (tg?.resolveStream) {
-        const resolved = await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL);
+        const resolved = await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL, (opts as any)?.userId);
         if (resolved?.url) return resolved;
       }
     } catch {}
@@ -1463,7 +1579,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
       let archiveId = '';
       let fileName = '';
       if (trackId.startsWith('classical_')) {
-        const decoded = atob(trackId.slice(10));
+        const decoded = decodeClassicalId(trackId.slice(10));
         [archiveId, fileName] = decoded.split('|');
       } else {
         const decoded = decodeURIComponent(trackId.replace(/^classical[:_]/, ''));
@@ -1471,17 +1587,27 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
       }
       if (archiveId && fileName) {
         const isHiRes = archiveId.toLowerCase().includes('2496');
+        const hiItem = HI192_CATALOG.items.find(i => i.id === archiveId);
+        const hiTrack = hiItem?.tracks?.find(t => t.file === fileName);
+        // Nó direto do Archive evita o 302 de /download/. Metadata em cache 6h.
+        const meta = (hiItem?.node && hiItem?.dir)
+          ? hiItem
+          : await cachedFetchJson(`REDACTED/metadata/${encodeURIComponent(archiveId)}`);
+        let directUrl = `REDACTED/download/${encodeURIComponent(archiveId)}/${encodeURIComponent(fileName)}`;
+        const node = meta?.node || meta?.d1;
+        if (node && meta?.dir) directUrl = `https://${node}${meta.dir}/${encodeURIComponent(fileName)}`;
         result = {
-          url: `REDACTED/download/${encodeURIComponent(archiveId)}/${encodeURIComponent(fileName)}`,
+          url: directUrl,
           format: 'REDACTED',
-          quality: isHiRes ? 'Hi-Res Lossless · 24-bit / 96 kHz (Classical Master)' : 'Lossless · 16-bit / 44.1 kHz (Classical Studio)',
-          audioQuality: isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
+          quality: hiTrack ? 'Hi-Res Lossless · 24-bit / 192 kHz (Archive Master)'
+            : (isHiRes ? 'Hi-Res Lossless · 24-bit / 96 kHz (Classical Master)' : 'Lossless · 16-bit / 44.1 kHz (Classical Studio)'),
+          audioQuality: (hiTrack || isHiRes) ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
           codec: 'REDACTED',
           container: 'REDACTED',
           manifest: 'none',
           encrypted: false,
-          sampleRate: isHiRes ? 96000 : 44100,
-          bitDepth: isHiRes ? 24 : 16,
+          sampleRate: hiTrack?.sampleRate || (isHiRes ? 96000 : 44100),
+          bitDepth: hiTrack?.bitDepth || (isHiRes ? 24 : 16),
           checkValidLossless: 0
         };
       }
@@ -5991,7 +6117,7 @@ export default {
             return cached;
           }
 
-          const resolved = await resolveStream(trackId, env, quality);
+          const resolved = await resolveStream(trackId, env, quality, { userId: validDiscordId });
           if (resolved?.error && resolved.status === 451) {
             return new Response(JSON.stringify(resolved, null, 2), {
               status: 451,
@@ -6013,7 +6139,7 @@ export default {
             return jsonResp;
           }
         } catch {
-          const resolved = await resolveStream(trackId, env, quality);
+          const resolved = await resolveStream(trackId, env, quality, { userId: validDiscordId });
           if (resolved && !resolved.error) {
             if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
               return Response.redirect(resolved.url, 302);

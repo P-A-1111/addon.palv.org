@@ -321,7 +321,9 @@ const server = http.createServer(async (req, res) => {
     // A URL é assinada com HMAC e expira, então não passa pelo guard de token.
     const tgStreamMatch = req.url.match(/^\/tg\/stream\/([^/?#]+)/);
     if (tgStreamMatch) {
-      await telegramService.handleStreamRequest(req, res, decodeURIComponent(tgStreamMatch[1]));
+      let streamToken;
+      try { streamToken = decodeURIComponent(tgStreamMatch[1]); } catch { streamToken = ''; }
+      await telegramService.handleStreamRequest(req, res, streamToken);
       logger.access({
         requestId,
         ipHash: hashedIp,
