@@ -1,0 +1,238 @@
+{
+  "updatedAt": "2026-11-23",
+  "source": "REDACTED",
+  "note": "FLAC 24-bit/192 kHz confirmados por STREAMINFO. Atualizar com npm run refresh-hi192.",
+  "items": [
+    {
+      "id": "carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz",
+      "title": "Carlos Chávez, Henryk Szeryng, OSN - Violin Concerto, Chaconne (1968) [24-Bit/192 kHz]",
+      "artist": "",
+      "album": "Carlos Chávez, Henryk Szeryng, OSN - Violin Concerto, Chaconne (1968) [24-Bit/192 kHz]",
+      "node": "ia902808.us.REDACTED",
+      "dir": "/10/items/carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz",
+      "fallbackUrl": "REDACTED/download/carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz/",
+      "artworkURL": "REDACTED/services/img/carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "01. Concerto for Violin and Orchestra - I. Largo - Allegro moderato (2023 Remastered Version).REDACTED",
+          "title": "Concerto for Violin and Orchestra - I. Largo - Allegro moderato (2023 Remastered Version)",
+          "duration": 889,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "02. Concerto for Violin and Orchestra - II. Poco meno mosso (2023 Remastered Version).REDACTED",
+          "title": "Concerto for Violin and Orchestra - II. Poco meno mosso (2023 Remastered Version)",
+          "duration": 21,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "03. Concerto for Violin and Orchestra - III. Lo stesso tempo (2023 Remastered Version).REDACTED",
+          "title": "Concerto for Violin and Orchestra - III. Lo stesso tempo (2023 Remastered Version)",
+          "duration": 31,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "04. Concerto for Violin and Orchestra - IV. Meno mosso (2023 Remastered Version).REDACTED",
+          "title": "Concerto for Violin and Orchestra - IV. Meno mosso (2023 Remastered Version)",
+          "duration": 37,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    },
+    {
+      "id": "groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192",
+      "title": "Ground Hog Live at Club Metronome on 2017-09-17",
+      "artist": "Ground Hog",
+      "album": "Ground Hog Live at Club Metronome on 2017-09-17",
+      "node": "ia903205.us.REDACTED",
+      "dir": "/34/items/groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192",
+      "fallbackUrl": "REDACTED/download/groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192/",
+      "artworkURL": "REDACTED/services/img/groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "groundhog2017-09-17set1t01.REDACTED",
+          "title": "Goin' Down",
+          "duration": 396,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "groundhog2017-09-17set1t02.REDACTED",
+          "title": "Fame",
+          "duration": 405,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "groundhog2017-09-17set1t03.REDACTED",
+          "title": "The Wind Cries Mary",
+          "duration": 244,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "groundhog2017-09-17set1t04.REDACTED",
+          "title": "Statesboro Blues",
+          "duration": 361,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    },
+    {
+      "id": "05olmanriver",
+      "title": "Fred Waring and the Pennsylvanians in Hi-Fi",
+      "artist": "Fred Waring and the Pennsylvanians",
+      "album": "Fred Waring and the Pennsylvanians in Hi-Fi",
+      "node": "dn601300.us.REDACTED",
+      "dir": "/0/items/05olmanriver",
+      "fallbackUrl": "REDACTED/download/05olmanriver/",
+      "artworkURL": "REDACTED/services/img/05olmanriver",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "01-I Hear Music.REDACTED",
+          "title": "I Hear Music",
+          "duration": 111,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "02-Dry Bones.REDACTED",
+          "title": "Dry Bones",
+          "duration": 120,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "03-In the Still of the Night.REDACTED",
+          "title": "In the Still of the Night",
+          "duration": 255,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "04-Way Back Home.REDACTED",
+          "title": "Way Back Home",
+          "duration": 98,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    },
+    {
+      "id": "MHI.5.9.18",
+      "title": "MHI 5.9.18 +",
+      "artist": "",
+      "album": "MHI 5.9.18 +",
+      "node": "ia601408.us.REDACTED",
+      "dir": "/32/items/MHI.5.9.18",
+      "fallbackUrl": "REDACTED/download/MHI.5.9.18/",
+      "artworkURL": "REDACTED/services/img/MHI.5.9.18",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "180509_0278.REDACTED",
+          "title": "180509 0278",
+          "duration": 389,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180509_0279.REDACTED",
+          "title": "180509 0279",
+          "duration": 810,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180509_0280.REDACTED",
+          "title": "180509 0280",
+          "duration": 392,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180509_0281.REDACTED",
+          "title": "180509 0281",
+          "duration": 901,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    },
+    {
+      "id": "electric-light-orchestra-dont-bring-me-down-2015-remaster",
+      "title": "Electric Light Orchestra - Don't Bring Me Down (2015 Remaster) [24-Bit 192 kHz]",
+      "artist": "Electric Light Orchestra",
+      "album": "Electric Light Orchestra - Don't Bring Me Down (2015 Remaster) [24-Bit 192 kHz]",
+      "node": "dn801307.us.REDACTED",
+      "dir": "/0/items/electric-light-orchestra-dont-bring-me-down-2015-remaster",
+      "fallbackUrl": "REDACTED/download/electric-light-orchestra-dont-bring-me-down-2015-remaster/",
+      "artworkURL": "REDACTED/services/img/electric-light-orchestra-dont-bring-me-down-2015-remaster",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "Electric Light Orchestra - Don't Bring Me Down (2015 Remaster).REDACTED",
+          "title": "Electric Light Orchestra   Don't Bring Me Down (2015 Remaster)",
+          "duration": 243,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    },
+    {
+      "id": "PLF.6.2.18",
+      "title": "PLF 6.2.18",
+      "artist": "",
+      "album": "PLF 6.2.18",
+      "node": "dn600301.us.REDACTED",
+      "dir": "/0/items/PLF.6.2.18",
+      "fallbackUrl": "REDACTED/download/PLF.6.2.18/",
+      "artworkURL": "REDACTED/services/img/PLF.6.2.18",
+      "sampleRate": 192000,
+      "bitDepth": 24,
+      "tracks": [
+        {
+          "file": "180602_0386.REDACTED",
+          "title": "180602 0386",
+          "duration": 593,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180602_0387.REDACTED",
+          "title": "180602 0387",
+          "duration": 1863,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180602_0388.REDACTED",
+          "title": "180602 0388",
+          "duration": 63,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        },
+        {
+          "file": "180602_0389.REDACTED",
+          "title": "180602 0389",
+          "duration": 837,
+          "sampleRate": 192000,
+          "bitDepth": 24
+        }
+      ]
+    }
+  ]
+}
