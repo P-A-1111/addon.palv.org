@@ -54,8 +54,22 @@ const logger = createLogger();
 const RATE_LIMIT = {
   windowMs: 60_000,        // 1 minute window
   maxRequests: 120,        // 120 req/min per IP (adjust as needed)
+  maxBuckets: 2000,        // teto absoluto (antes: 10000 com sweep quase sempre inútil)
   buckets: new Map()
 };
+let rateSweepCounter = 0;
+function sweepRateBuckets(now) {
+  for (const [k, v] of RATE_LIMIT.buckets) {
+    if (now - v.windowStart > RATE_LIMIT.windowMs) RATE_LIMIT.buckets.delete(k);
+  }
+  let excess = RATE_LIMIT.buckets.size - RATE_LIMIT.maxBuckets;
+  if (excess > 0) {
+    for (const [k] of RATE_LIMIT.buckets) {
+      if (excess-- <= 0) break;
+      RATE_LIMIT.buckets.delete(k);
+    }
+  }
+}
 function checkRateLimit(ip) {
   const now = Date.now();
   const bucket = RATE_LIMIT.buckets.get(ip) || { count: 0, windowStart: now };
@@ -65,56 +79,97 @@ function checkRateLimit(ip) {
   }
   bucket.count++;
   RATE_LIMIT.buckets.set(ip, bucket);
-  // Cleanup old buckets periodically
-  if (RATE_LIMIT.buckets.size > 10000) {
-    for (const [k, v] of RATE_LIMIT.buckets.entries()) {
-      if (now - v.windowStart > RATE_LIMIT.windowMs * 2) RATE_LIMIT.buckets.delete(k);
-    }
-  }
+  if (++rateSweepCounter % 256 === 0) sweepRateBuckets(now);
   return bucket.count <= RATE_LIMIT.maxRequests;
 }
 
 // Cache em memória do VPS. O worker normaliza a chave (remove o token do path
 // em getEdgeCacheKey), então buscas iguais de usuários diferentes compartilham
 // a mesma entrada aqui — sem precisar de Worker na Cloudflare.
-// 5000 entradas ~ 100-150 MB: bem abaixo do limite de 512 MB do PM2.
-const MAX_CACHE_ENTRIES = 5000;
+//
+// NÃO guardar Response.clone(): no Node/undici clone() cria um tee da stream,
+// e cada match() clona de novo, prendendo a ponta não consumida no armazenamento
+// (RSS cresce mesmo com poucas entradas). Guardamos bytes+headers e criamos uma
+// Response nova por hit — nenhum tee fica retido no cache.
+const MAX_CACHE_ENTRIES = 500;
+const MAX_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 64 * 1024;
+const MAX_CACHE_TTL_MS = 5 * 60 * 1000;
 const memoryCache = new Map();
+let cacheBytes = 0;
+
+function pruneMemoryCache(now = Date.now()) {
+  for (const [k, v] of memoryCache) {
+    if (now > v.expiresAt) { cacheBytes -= v.bytes; memoryCache.delete(k); }
+  }
+  let excess = memoryCache.size - MAX_CACHE_ENTRIES;
+  if (excess > 0) {
+    for (const [k] of memoryCache) {
+      if (excess-- <= 0) break;
+      cacheBytes -= memoryCache.get(k).bytes;
+      memoryCache.delete(k);
+    }
+  }
+  while (cacheBytes > MAX_CACHE_BYTES && memoryCache.size > 0) {
+    const k = memoryCache.keys().next().value;
+    cacheBytes -= memoryCache.get(k).bytes;
+    memoryCache.delete(k);
+  }
+}
+
 globalThis.caches = {
   default: {
     async delete(req) {
-      if (!req) { memoryCache.clear(); return true; }
+      if (!req) { memoryCache.clear(); cacheBytes = 0; return true; }
       const url = typeof req === 'string' ? req : (req.url || req);
+      const item = memoryCache.get(url);
+      if (!item) return false;
+      cacheBytes -= item.bytes;
       return memoryCache.delete(url);
     },
     async match(req) {
       const url = typeof req === 'string' ? req : (req.url || req);
       const item = memoryCache.get(url);
       if (!item) return null;
-      if (Date.now() > item.expiresAt) { memoryCache.delete(url); return null; }
-      return item.response.clone();
+      if (Date.now() > item.expiresAt) {
+        cacheBytes -= item.bytes;
+        memoryCache.delete(url);
+        return null;
+      }
+      return new Response(new Uint8Array(item.bytes), {
+        status: item.status,
+        headers: item.headers
+      });
     },
     async put(req, res) {
       const url = typeof req === 'string' ? req : (req.url || req);
+      if (res.status === 204 || res.status === 205 || res.status === 304) return false;
       const cc = res.headers.get('cache-control') || '';
-      const match = cc.match(/max-age=(\d+)/);
-      const maxAge = match ? parseInt(match[1], 10) : 5;
-      memoryCache.set(url, { expiresAt: Date.now() + (maxAge * 1000), response: res.clone() });
-      if (memoryCache.size > MAX_CACHE_ENTRIES) {
-        const now = Date.now();
-        // 1) expirados, 2) mais antigos (Map mantém ordem de inserção).
-        for (const [k, v] of memoryCache) { if (now > v.expiresAt) memoryCache.delete(k); }
-        let excess = memoryCache.size - MAX_CACHE_ENTRIES;
-        if (excess > 0) {
-          for (const [k] of memoryCache) {
-            if (excess-- <= 0) break;
-            memoryCache.delete(k);
-          }
-        }
-      }
+      const m = cc.match(/max-age=(\d+)/);
+      const ttlMs = Math.min(m ? parseInt(m[1], 10) * 1000 : 5000, MAX_CACHE_TTL_MS);
+      let buf;
+      try { buf = new Uint8Array(await res.arrayBuffer()); } catch { return false; }
+      if (buf.byteLength > MAX_ENTRY_BYTES) return false;
+      const now = Date.now();
+      pruneMemoryCache(now);
+      const old = memoryCache.get(url);
+      if (old) cacheBytes -= old.bytes;
+      memoryCache.set(url, {
+        expiresAt: now + ttlMs,
+        bytes: buf.byteLength,
+        status: res.status,
+        headers: res.headers,
+        body: buf
+      });
+      cacheBytes += buf.byteLength;
+      pruneMemoryCache(now);
+      return true;
     }
   }
 };
+
+// Sweep periódico independente de tráfego.
+setInterval(() => pruneMemoryCache(), 60_000).unref();
 
 const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
 const workerModule = require('./dist/worker_bundle.js');
@@ -170,8 +225,13 @@ const server = http.createServer(async (req, res) => {
   const startTime = Date.now();
   const requestId = crypto.randomBytes(8).toString('hex');
   
-  // Pass real client IP from reverse proxy
-  const clientIp = req.headers['x-real-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1';
+  // Só confia em headers de proxy quando a conexão vem do proxy local.
+  const directIp = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const isLoopback = directIp === '127.0.0.1' || directIp === '::1';
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  const clientIp = isLoopback
+    ? (String(req.headers['x-real-ip'] || '').trim() || forwarded[forwarded.length - 1] || directIp)
+    : directIp;
   const hashedIp = crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 12);
 
   // Rate limiting (skip for health checks)
