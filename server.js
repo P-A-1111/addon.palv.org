@@ -400,6 +400,19 @@ server.listen(PORT, HOST, () => {
     console.warn('[Telegram] desabilitado (defina TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_SESSION e canais em .env).');
   }
 
+  // Entrada gradual: 1 canal/grupo por hora, em ordem de prioridade.
+  if (telegramService.enabled) {
+    setInterval(() => {
+      telegramService.joinNext()
+        .then(r => {
+          if (r.status === 'joined' || r.status === 'unresolved' || r.status === 'error') {
+            console.log('[Telegram joinNext]', JSON.stringify(r));
+          }
+        })
+        .catch(e => console.warn('[Telegram joinNext] falhou:', e.message));
+    }, telegramService.joinIntervalMs).unref();
+  }
+
   // Trending cache health check: run 2min after boot, then every 8h.
   // Native Node runtime (PM2), so we invoke the worker's scheduled handler ourselves.
   const runTrendingHealth = (reason) => {
