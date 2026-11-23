@@ -34,6 +34,25 @@
     "modarchive"
   ],
   "providers": {
+    "telegram": {
+      "id": "telegram",
+      "name": "Telegram MTProto (ALAC / FLAC / Dolby Atmos / TrueHD)",
+      "priority": 0,
+      "qualities": [
+        "HI_RES_LOSSLESS",
+        "LOSSLESS",
+        "DOLBY_ATMOS"
+      ],
+      "audioModes": [
+        "STEREO",
+        "DOLBY_ATMOS"
+      ],
+      "availableAudioModes": [
+        "STEREO",
+        "DOLBY_ATMOS"
+      ],
+      "note": "Sessão de usuário MTProto; stream via /tg/stream com Range/206; sem gravação em disco."
+    },
     "netease": {
       "id": "netease",
       "name": "NetEase Cloud Music (Master Hi-Res)",
