@@ -46,6 +46,50 @@ async function getHmacSignature(payload: string, secret: string): Promise<string
     .slice(0, 32);
 }
 
+// Constant-time comparisons for secrets and signed values.
+function safeEqual(a: string, b: string): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function safeMatch(candidate: string, secrets: string[]): boolean {
+  if (!candidate) return false;
+  return secrets.some(s => safeEqual(candidate, s));
+}
+
+function escHtml(value: any): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function createAdminSession(secret: string): Promise<string> {
+  const issued = String(Date.now());
+  const nonce = typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+  const payload = `${issued}.${nonce}`;
+  const sig = await getHmacSignature(payload, secret + '|admin-session');
+  return `${payload}.${sig}`;
+}
+
+async function verifyAdminSession(value: string, secret: string): Promise<boolean> {
+  if (!value) return false;
+  const parts = value.split('.');
+  if (parts.length !== 3) return false;
+  const [issued, nonce, sig] = parts;
+  if (!/^\d+$/.test(issued) || !nonce) return false;
+  const age = Date.now() - Number(issued);
+  if (!Number.isFinite(age) || age < 0 || age > 86400000) return false;
+  const expected = await getHmacSignature(`${issued}.${nonce}`, secret + '|admin-session');
+  return safeEqual(expected, sig);
+}
+
 function hexEncode(str: string): string {
   return Array.from(new TextEncoder().encode(str))
     .map(b => b.toString(16).padStart(2, '0'))
@@ -197,11 +241,10 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const discordId = parts[1];
   const exp = parseInt(parts[2], 10);
   const nowSec = Math.floor(Date.now() / 1000);
-  // ponytail: accept up to +43200s grace so existing 12h-stamped tokens remain valid for a full 24h lifespan
-  if (isNaN(exp) || nowSec > (exp + 43200)) return null;
+  if (isNaN(exp) || nowSec > exp) return null;
 
   const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
-  if (expectedSign !== sign) return null;
+  if (!safeEqual(expectedSign, sign)) return null;
 
   const issuedAt = exp - 86400;
 
@@ -289,7 +332,7 @@ async function verifyCheckpointToken(token: string, secret: string): Promise<str
   if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
 
   const expectedSign = await getHmacSignature(payload, secret);
-  if (expectedSign !== sign) return null;
+  if (!safeEqual(expectedSign, sign)) return null;
   return discordId;
 }
 
@@ -2904,7 +2947,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
       <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${u.os || 'Android'}</span></td>
       <td style="font-size:11px;">${u.client || 'BitChord'}</td>
       <td style="font-size:11px; font-weight:600;">${u.requests || 1}</td>
-      <td style="font-size:11px; color:#cbd5e1; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${u.last_search}"` : (u.last_stream ? `[stream] ${u.last_stream}` : '--')}</td>
+      <td style="font-size:11px; color:#cbd5e1; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${escHtml(u.last_search)}"` : (u.last_stream ? `[stream] ${escHtml(u.last_stream)}` : '--')}</td>
       <td>
         ${isBanned ? '<span style="color:#f43f5e; font-weight:bold; font-size:11px;">Banned (ID)</span>' : '<span style="color:#10b981; font-size:11px;">Active</span>'}
         ${isIpBanned ? '<br><span style="color:#f43f5e; font-size:10px; font-weight:bold;">Banned (IP)</span>' : ''}
@@ -3980,11 +4023,11 @@ export default {
     let path = url.pathname.replace(/^\/+|\/+$/g, '');
     // Strip token prefix (50+ hex chars) from path for routing
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
-    console.log('FETCH PATH:', path, '| pathname:', url.pathname, '| href:', url.href);
     const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
     const adminPass = env.ADMIN_PASSWORD || '';
 
-    const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || '127.0.0.1';
+    // cf-connecting-ip is set by server.js from the trusted local proxy hop.
+    const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || '127.0.0.1';
     const country = request.headers.get('cf-ipcountry') || 'US';
     const parts = clientIp.split('.');
     const censoredIp = parts.length === 4 ? `${parts[0]}.${parts[1]}.•••.•••` : clientIp.slice(0, 8) + '•••';
@@ -4082,7 +4125,7 @@ export default {
         await env.DB.prepare(`UPDATE user_tokens SET token = ?, expires_at = ? WHERE discord_id = ? AND token = ?`).bind(newToken, newExp, dId, token).run();
         await env.DB.prepare(`INSERT INTO session_history (discord_id, session_id, created_at, expires_at, user_agent, ip_hash, fingerprint, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'renewed')`).bind(dId, crypto.randomUUID(), Math.floor(Date.now() / 1000), newExp, request.headers.get('user-agent') || 'unknown', await hashIp(clientIp), 'renewed').run();
       }
-      return new Response(JSON.stringify({ success: true, token: newToken }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      return new Response(JSON.stringify({ success: true, token: newToken }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 
     // ── Status Page (Exclusively on addon.palv.org/status) ────────────────────
@@ -4857,7 +4900,7 @@ export default {
     // ── Admin Panel (/admin) ────────────────────────────────────────────────
     if (path === 'admin') {
       const cookies = parseCookies(request.headers.get('cookie'));
-      let adminLogged = cookies.palv_admin === 'true';
+      let adminLogged = await verifyAdminSession(cookies.palv_admin || '', secret);
 
       // Secure cookie only when the request actually arrived over HTTPS.
       // Behind OpenLiteSpeed/Cloudflare the scheme comes from X-Forwarded-Proto;
@@ -4896,7 +4939,7 @@ export default {
                 status: 302,
                 headers: {
                   Location: '/admin',
-                  'Set-Cookie': adminCookie('true', 86400)
+                  'Set-Cookie': adminCookie(await createAdminSession(secret), 86400)
                 }
               });
             } else {
@@ -5609,10 +5652,14 @@ export default {
       }
 
       const turnstileSecret = env.TURNSTILE_SECRET_KEY || '';
+      if (!turnstileSecret) {
+        return new Response(JSON.stringify({ error: 'captcha_not_configured', message: 'Validacao de captcha nao configurada no servidor.' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+        });
+      }
       let turnstilePassed = false;
-      if (turnstileSecret.startsWith('1x')) {
-        turnstilePassed = true;
-      } else {
+      {
         try {
           const cfRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
             method: 'POST',
@@ -5646,6 +5693,7 @@ export default {
 
       const headers = new Headers();
       headers.set('Content-Type', 'application/json; charset=utf-8');
+      headers.set('Cache-Control', 'no-store');
       headers.append('Set-Cookie', `palv_token=${userToken}; Path=/; Max-Age=86400; Secure; SameSite=Lax`);
       headers.append('Set-Cookie', 'palv_cp=; Path=/; Max-Age=0;');
 
@@ -5723,6 +5771,7 @@ export default {
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Retry-After': '300',
             ...corsHeaders
           }
         });
