@@ -82,12 +82,6 @@
           var cover = (s.al && s.al.picUrl) ? String(s.al.picUrl).replace(/^http:\/\//, 'https://') : '';
           var duration = Math.max(0, Math.round((Number(s.dt || s.duration) || 0) / 1000));
 
-          var hasAtmos = !!(
-            (s.name && /REDACTED|spatial|surround|binaural|5\.1|7\.1/i.test(s.name)) ||
-            (s.al && s.al.name && /REDACTED|spatial/i.test(s.al.name)) ||
-            (s.mark && (s.mark & 131072 || s.mark & 262144))
-          );
-
           rows.push({
             id: 'netease:' + s.id,
             title: String(s.name || 'Untitled Track'),
@@ -99,9 +93,9 @@
             format: 'REDACTED',
             sampleRate: 192000,
             bitDepth: 24,
-            audioModes: hasAtmos ? ['DOLBY_ATMOS', 'STEREO'] : ['STEREO'],
+            audioModes: ['STEREO'],
             availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
-            availableAudioModes: ['DOLBY_ATMOS', 'STEREO']
+            availableAudioModes: ['STEREO']
           });
         }
 
@@ -168,8 +162,8 @@
           mimeType: isFlac ? 'audio/REDACTED' : 'audio/mpeg',
           sampleRate: isFlac ? 192000 : 44100,
           bitDepth: isFlac ? 24 : 16,
-          audioModes: ['DOLBY_ATMOS', 'STEREO'],
-          spatialAudio: true
+          audioModes: ['STEREO'],
+          spatialAudio: false
         }
       };
     }

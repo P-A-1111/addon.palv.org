@@ -15,11 +15,11 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "REDACTED",
+      "default": "hires",
       "options": [
         {
           "value": "REDACTED",
-          "label": "Dolby Atmos (Spatial Audio / E-AC-3 JOC & Binaural FLAC)"
+          "label": "Dolby Atmos / E-AC-3 JOC (quando disponível na fonte)"
         },
         {
           "value": "hires",
@@ -55,18 +55,16 @@
   "category:music": [
     {
       "id": "netease",
-      "name": "NetEase Cloud Music (Hi-Res Master & Dolby Atmos)",
+      "name": "NetEase Cloud Music (Hi-Res Master)",
       "author": "community",
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams and Dolby Atmos spatial audio via Anycast mirrors without login.",
+      "description": "Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams via Anycast mirrors without login.",
       "tags": [
         "NETEASE",
         "HI-RES",
         "LOSSLESS",
-        "DOLBY ATMOS",
-        "SPATIAL",
         "FLAC",
         "192KHZ",
         "NO LOGIN"
@@ -566,168 +564,6 @@
       "trusted": false,
       "featured": false,
       "lastUpdated": "2026-11-09"
-    },
-    {
-      "id": "arweave_audio",
-      "name": "Arweave Permaweb Decentralized Audio",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Permanent bit-perfect FLAC audio stored permanently on the Arweave blockweave.",
-      "tags": [
-        "ARWEAVE_AUDIO",
-        "DECENTRALIZED",
-        "P2P",
-        "HI-RES",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/arweave_audio.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-09"
-    },
-    {
-      "id": "audius_REDACTED",
-      "name": "Audius Decentralized Network",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Original studio audio streams directly from independent artists on the Audius network.",
-      "tags": [
-        "AUDIUS_FLAC",
-        "DECENTRALIZED",
-        "P2P",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/audius_REDACTED.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-09"
-    },
-    {
-      "id": "qq",
-      "name": "QQ Music (Tencent Studio Masters)",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Tencent QQ Music commercial catalog with 16-bit / 44.1 kHz FLAC via public Meting mirrors.",
-      "tags": [
-        "QQ",
-        "TENCENT",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/qq.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
-      "id": "kugou",
-      "name": "Kugou Music Studio Lossless",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Kugou commercial catalog with FLAC streams via public Meting mirrors.",
-      "tags": [
-        "KUGOU",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/kugou.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
-      "id": "kuwo",
-      "name": "Kuwo Music Studio Lossless",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Kuwo commercial catalog with FLAC streams via public Meting mirrors.",
-      "tags": [
-        "KUWO",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/kuwo.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
-      "id": "migu",
-      "name": "Migu Music (China Mobile)",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "China Mobile Migu Music catalog with FLAC via public Meting mirrors.",
-      "tags": [
-        "MIGU",
-        "CHINA_MOBILE",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/migu.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
-      "id": "melon",
-      "name": "Melon (Kakao Korean Masters)",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Kakao Melon Korean commercial catalog with FLAC via public Meting mirrors.",
-      "tags": [
-        "MELON",
-        "KAKAO",
-        "KOREAN",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/melon.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
-    },
-    {
-      "id": "audius",
-      "name": "Audius Decentralized Network",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "Independent artist streams directly from the Audius decentralized network.",
-      "tags": [
-        "AUDIUS",
-        "DECENTRALIZED",
-        "P2P",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN"
-      ],
-      "download": "modules/audius.js",
-      "trusted": false,
-      "featured": false,
-      "lastUpdated": "2026-11-12"
     }
   ]
 }

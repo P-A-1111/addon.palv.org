@@ -744,12 +744,6 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
             const album = s.al?.name || '';
             if (!matchesQuery(title, artists, album)) continue;
 
-            const hasAtmos = !!(
-              (title && /REDACTED|spatial|surround|binaural|5\.1|7\.1/i.test(title)) ||
-              (album && /REDACTED|spatial/i.test(album)) ||
-              (s.mark && ((s.mark & 131072) || (s.mark & 262144)))
-            );
-
             rawTracks.push({
               id: `netease_${s.id}`,
               title,
@@ -761,10 +755,10 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
               audioQuality: 'HI_RES_LOSSLESS',
               sampleRate: 192000,
               bitDepth: 24,
-              audioModes: hasAtmos ? ['DOLBY_ATMOS', 'STEREO'] : ['STEREO'],
-              spatialAudio: hasAtmos,
+              audioModes: ['STEREO'],
+              spatialAudio: false,
               availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
-              availableAudioModes: ['DOLBY_ATMOS', 'STEREO']
+              availableAudioModes: ['STEREO']
             });
           }
         }
