@@ -685,7 +685,6 @@ function asText(v: any): string {
 function getTrackScore(t: any): number {
   const q = asText(t.audioQuality).toUpperCase();
   let score = q === 'HI_RES_LOSSLESS' ? 100 : q === 'LOSSLESS' ? 85 : 70;
-  if (asText(t.audioModes).toLowerCase().includes('REDACTED')) score += 15;
   // sampleRate/bitDepth eram constantes injetadas só pelo adapter NetEase,
   // o que enviesava a arbitração mesmo sem viés explícito por provider.
   return score;
@@ -4587,7 +4586,7 @@ export default {
         }
 
         const manifestCacheControl = candToken
-          ? 'public, max-age=60, s-maxage=60, stale-while-revalidate=30'
+          ? 'private, no-store, must-revalidate'
           : 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
 
         return new Response(JSON.stringify(manifestObj, null, 2), {
@@ -4621,7 +4620,7 @@ export default {
         }
 
         const indexCacheControl = candToken
-          ? 'public, max-age=60, s-maxage=60, stale-while-revalidate=30'
+          ? 'private, no-store, must-revalidate'
           : 'public, max-age=300, s-maxage=300, stale-while-revalidate=60';
 
         return new Response(JSON.stringify(indexObj, null, 2), {
