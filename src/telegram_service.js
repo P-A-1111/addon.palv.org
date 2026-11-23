@@ -91,8 +91,18 @@ function envBool(name, fallback) {
 }
 
 function parseChannels(raw) {
-  const source = String(raw || '').trim();
-  const entries = source.split(',').map(s => s.trim()).filter(Boolean);
+  const source = String(raw || '').trim() || DEFAULT_CHANNELS.join(',');
+  // Dicas também usam vírgula (REDACTED|REDACTED,REDACTED): fragmentos que não iniciam
+  // um novo canal são agrupados com a entrada anterior.
+  const pieces = source.split(',').map(s => s.trim()).filter(Boolean);
+  const entries = [];
+  for (const piece of pieces) {
+    if (/^(@|https?:\/\/|t\.me\/|\+|-100\d)/i.test(piece) || entries.length === 0) {
+      entries.push(piece);
+    } else {
+      entries[entries.length - 1] += `,${piece}`;
+    }
+  }
 
   return entries.map((entry, index) => {
     const parts = entry.split('|');
@@ -435,7 +445,7 @@ class TelegramService {
       }
       await this.client.connect();
       this.connected = true;
-      const self = await this.client.getSelf?.().catch(() => null);
+      const self = await (this.client.getMe?.() || this.client.getSelf?.())?.catch?.(() => null);
       this.log.info?.('[Telegram] conectado', {
         user: self ? String(self.username || self.id) : 'unknown',
         channels: this.channels.length
