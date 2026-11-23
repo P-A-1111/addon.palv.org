@@ -727,6 +727,9 @@ const providerHealth: Record<string, ProviderMetrics> = {
   archive_flac:     { consecutiveFails: 0, cooldownUntil: 0, avgLatencyMs: 1400, successCount: 0 }
 };
 
+// GDStudio limita a 50 req/5 min; cachear buscas JOOX evita estourar o limite.
+const jooxSearchCache = new Map<string, { expiresAt: number; items: any[] }>();
+
 function isProviderAvailable(name: string): boolean {
   const p = providerHealth[name];
   return !p || Date.now() >= p.cooldownUntil;
@@ -885,15 +888,28 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
     // 3. JOOX commercial lossless (credentialless GDStudio search index)
     (async () => {
       try {
-        const u = `https://music-api.gdstudio.xyz/api.php?types=search&name=${encodeURIComponent(q)}&source=joox&count=15`;
-        const genericUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
-        const r = await fetch(u, {
-          headers: { 'User-Agent': genericUA },
-          signal: AbortSignal.timeout(3500)
-        });
-        if (!r.ok) return;
-        const d = await r.json() as any;
-        const list = Array.isArray(d) ? d : (d?.data || d?.result || d?.songs || d?.tracks || []);
+        const nowMs = Date.now();
+        const cached = jooxSearchCache.get(q);
+        let list: any[];
+        if (cached && cached.expiresAt > nowMs) {
+          list = cached.items;
+        } else {
+          const u = `https://music-api.gdstudio.xyz/api.php?types=search&name=${encodeURIComponent(q)}&source=joox&count=15`;
+          const genericUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+          const r = await fetch(u, {
+            headers: { 'User-Agent': genericUA },
+            signal: AbortSignal.timeout(3500)
+          });
+          if (!r.ok) return;
+          const d = await r.json() as any;
+          list = Array.isArray(d) ? d : (d?.data || d?.result || d?.songs || d?.tracks || []);
+          jooxSearchCache.set(q, { expiresAt: nowMs + 10 * 60 * 1000, items: list });
+          if (jooxSearchCache.size > 300) {
+            for (const [k, v] of jooxSearchCache) if (v.expiresAt <= nowMs) jooxSearchCache.delete(k);
+            let excess = jooxSearchCache.size - 300;
+            if (excess > 0) for (const [k] of jooxSearchCache) { if (excess-- <= 0) break; jooxSearchCache.delete(k); }
+          }
+        }
         for (const it of list) {
           const id = it?.id || it?.url_id || it?.songmid || it?.mid ||
             ((it?.url || '').match(/[?&]id=([^&]+)/) || [])[1];
