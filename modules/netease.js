@@ -91,8 +91,6 @@
             duration: duration,
             audioQuality: 'HI_RES_LOSSLESS',
             format: 'REDACTED',
-            sampleRate: 192000,
-            bitDepth: 24,
             audioModes: ['STEREO'],
             availableQualities: ['HI_RES_LOSSLESS', 'LOSSLESS'],
             availableAudioModes: ['STEREO']
@@ -160,8 +158,9 @@
           id: raw,
           audioQuality: isFlac ? 'HI_RES_LOSSLESS' : 'LOSSLESS',
           mimeType: isFlac ? 'audio/REDACTED' : 'audio/mpeg',
-          sampleRate: isFlac ? 192000 : 44100,
-          bitDepth: isFlac ? 24 : 16,
+          // QuickJS não tem probe de STREAMINFO; não inventar Hi-Res aqui.
+          sampleRate: 44100,
+          bitDepth: 16,
           audioModes: ['STEREO'],
           spatialAudio: false
         }

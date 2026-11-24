@@ -300,6 +300,7 @@ class TelegramService {
     this.enabled = Boolean(TelegramClient && this.apiId && this.apiHash && this.sessionString && this.secret);
     this.client = null;
     this.connected = false;
+    this.selfUser = null;
     this.connectPromise = null;
     this.lastError = null;
     this.floodUntil = 0;
@@ -315,10 +316,21 @@ class TelegramService {
     return {
       enabled: this.enabled,
       connected: this.connected,
+      user: this.selfUser || '',
       channels: this.channels.length,
       activeStreams: this.activeStreams,
       lastError: this.lastError ? String(this.lastError.message || this.lastError) : null
     };
+  }
+
+  // Estado por canal para o painel admin (qual entidade já foi resolvida).
+  get channelStatus() {
+    return this.channels.map(ch => ({
+      raw: ch.raw,
+      resolved: this.entities.has(ch.index),
+      hints: [...ch.hints],
+      retryInMs: Math.max(0, ch.retryAt - Date.now())
+    }));
   }
 
   async setProfileStatus(up) {
@@ -460,6 +472,7 @@ class TelegramService {
       await this.client.connect();
       this.connected = true;
       const self = await (this.client.getMe?.() || this.client.getSelf?.())?.catch?.(() => null);
+      this.selfUser = self ? String(self.username || self.id) : null;
       this.log.info?.('[Telegram] conectado', {
         user: self ? String(self.username || self.id) : 'unknown',
         channels: this.channels.length
@@ -499,6 +512,17 @@ class TelegramService {
     if (!payload || typeof payload !== 'object') return null;
     if (requireExp && (!payload.e || payload.e < Math.floor(Date.now() / 1000))) return null;
     return payload;
+  }
+
+  // Decodifica um trackId tg_ assinado para localizar o documento no MTProto.
+  // Usado pelo resolvedor de mirror (fuckingfast) no caminho sob demanda.
+  decodeTrackId(trackId) {
+    if (!this.enabled || typeof trackId !== 'string' || !trackId.startsWith('tg_')) return null;
+    const payload = this._verify(trackId.slice(3), { requireExp: false });
+    if (!payload || payload.v !== 2 || !Number.isInteger(payload.c) || !Number.isInteger(payload.m)) return null;
+    const channel = this.channels[payload.c];
+    if (!channel) return null;
+    return { ...payload, channel, key: `${payload.c}:${payload.m}` };
   }
 
   createTrackId(channelIndex, messageId, meta) {
