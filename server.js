@@ -10,6 +10,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { createTelegramService } = require('./src/telegram_service.js');
+const { createFuckingfastResolver } = require('./src/fuckingfast_service.js');
 
 // Load .env file (Node 20+ supports --env-file flag, this is fallback)
 function loadEnvFile() {
@@ -232,6 +233,11 @@ const telegramService = createTelegramService({
   publicBaseUrl: process.env.PUBLIC_BASE_URL || process.env.TELEGRAM_PUBLIC_URL
 });
 env.TELEGRAM = telegramService;
+
+// Mirror Telegram -> fuckingfast. Lista pré-aquecida pelo cron semanal; quando
+// o trackId não está nela, baixa sob demanda e grava para a próxima requisição.
+const ffastResolver = createFuckingfastResolver({ logger, telegram: telegramService });
+env.FFAST = ffastResolver;
 
 const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
 

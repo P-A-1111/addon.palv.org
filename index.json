@@ -23,7 +23,7 @@
         },
         {
           "value": "hires",
-          "label": "Hi-Res Master (24-bit / 192 kHz FLAC)"
+          "label": "Hi-Res Master (24-bit / 192 kHz quando disponível na fonte)"
         },
         {
           "value": "lossless",
@@ -60,7 +60,7 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Credentialless commercial catalog with authentic 24-bit / 192 kHz Hi-Res Lossless FLAC streams via Anycast mirrors without login.",
+      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Credentialless commercial catalog with lossless FLAC via Anycast mirrors without login. Sample rate real é verificado por STREAMINFO; faixas 24-bit/192 kHz vêm do catálogo Archive.",
       "tags": [
         "NETEASE",
         "LOSSLESS",

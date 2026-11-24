@@ -20,7 +20,7 @@
         },
         {
           "value": "hires",
-          "label": "Hi-Res Master (24-bit / 192 kHz FLAC)"
+          "label": "Hi-Res Master (24-bit / 192 kHz quando disponível na fonte)"
         },
         {
           "value": "lossless",
