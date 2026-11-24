@@ -312,22 +312,43 @@ TELEGRAM_PHONE=+55... npm run telegram-login-watch
 - Busca: `messages.search` com filtro de documentos, cache de 5 min e respeito a `FLOOD_WAIT`.
 - Stream: `/tg/stream/<token HMAC expirável>` com HTTP Range/206, bloco MTProto de 512 KB e no máximo `TELEGRAM_MAX_STREAMS` (padrão 10) simultâneos. Nada é escrito em disco.
 - E-AC-3 JOC é Atmos **lossy**; TrueHD é lossless, mas a decodificação depende do player BitChord. O gateway repassa o bitstream original e marca `DOLBY_ATMOS`/`spatialAudio` quando o nome, caption, título do áudio ou dica do canal indicam Atmos/TrueHD.
-- `TELEGRAM_ALLOWED_USER_IDS` restringe quem consegue obter uma URL `/tg/stream` (por enquanto só o ID `1025536084580511865`). O ID também fica assinado dentro do token, então a URL não serve para outro usuário mesmo que vaze.
+- `TELEGRAM_ALLOWED_USER_IDS` define quais IDs Discord recebem o catálogo Telegram. O manifesto gerado em `/:token/manifest.json` carrega `discordUserId` (lido do token HMAC v4, atual ou antigo) e `telegram.enabled` somente para esses IDs; tokens antigos continuam válidos até expirar. As respostas de `/search` e `/stream` com faixas `tg_` são `private, no-store` para esse usuário, e a URL `/tg/stream` leva o ID assinado no payload. Como a URL é um bearer, quem a repassar ainda consegue usá-la até expirar — por isso o TTL curto (`TELEGRAM_STREAM_TTL`). O mesmo vale para o link público do mirror FuckingFast: ele é devolvido só no `/stream` privado do usuário autorizado, mas, uma vez repassado, não tem amarração de usuário.
 - Egress: 10 TB/mês no Oracle Always Free. Com ~2 GB/usuário/dia, mantenha o limite de streams e evite canais de 24-bit/192 kHz como padrão.
 
-#### GoFile (upload temporário opcional)
+#### FuckingFast (mirror semanal do que vem do Telegram)
 
-Ferramenta separada do gateway, para arquivos **seus/licenciados**. Faz upload por stream (não carrega o arquivo inteiro em memória), cria uma conta guest na primeira execução e guarda token/estado em `data/gofile_state.json` com permissão `0600`.
+Rotina separada do gateway: uma vez por semana ela percorre os canais de `TELEGRAM_CHANNELS`, baixa os áudios recentes direto do MTProto e reenvia cada arquivo por upload anônimo para a fuckingfast.net. Como os links anônimos expiram em poucos dias, cada execução gera links novos e atualiza o estado em `data/fuckingfast_state.json` (0600).
 
 ```bash
-node scripts/gofile_upload.js status
-node scripts/gofile_upload.js upload /caminho/arquivo.mkv --name="Album.mkv"
-node scripts/gofile_upload.js list
-node scripts/gofile_upload.js maintain --days=7 --source-dir=/caminho/dos/arquivos
-node scripts/gofile_upload.js delete <contentId>
+npm run fuckingfast-status
+npm run fuckingfast-list
+npm run fuckingfast-run                      # execução manual
+npm run fuckingfast-run -- --dry-run         # só mostra o que seria feito
+npm run fuckingfast-run -- --per-channel=10 --window-days=7 --max-files=40
 ```
 
-`maintain` reenvia as cópias com mais de N dias e apaga as antigas. A fonte precisa continuar no VPS até o reenvio. Arquivos temporários devem ser removidos depois. Link direto (`directLink`) depende do plano da conta; em conta free a API devolve link web (`downloadPage`/`link`).
+Agendamento no VPS (domingo 03h UTC):
+
+```bash
+# 1. ajuste o caminho em scripts/cron/fuckingfast-weekly.cron
+# 2. instale:
+crontab scripts/cron/fuckingfast-weekly.cron
+crontab -l
+# log: data/fuckingfast_cron.log
+```
+
+Na primeira execução os arquivos são descobertos e enviados. Nas seguintes, as entradas já conhecidas são **baixadas de novo do MTProto e reenviadas** (links novos), e novos posts dentro da janela de dias também entram. A ordem de prioridade é a mesma de `TELEGRAM_CHANNELS`. use apenas com arquivos que você tenha direito de redistribuir.
+
+#### Resolução sob demanda no gateway (usuário único)
+
+O mesmo estado é a lista pré-aquecida do addon. Quando `server.js` sobe, ele injeta o resolvedor em `env.FFAST`. Em `GET /{token}/stream/tg_...`:
+
+1. o ID assinado `tg_` é decodificado (canal + mensagem), sem precisar de nova busca textual;
+2. se a faixa estiver na lista e o link não estiver perto de expirar, o link é devolvido na hora;
+3. se não estiver, o gateway baixa o documento do MTProto, envia para a fuckingfast, grava na lista e responde;
+4. o link de arquivo `https://fuckingfast.net/{id}` é sempre guardado. Quando a página pública responde, o link direto de bytes (`ts.fuckingfast.net`) também é salvo e usado, com validade de 12 h.
+
+Só `TELEGRAM_ALLOWED_USER_IDS` (por enquanto o ID `1025536084580511865`) aciona esse caminho; os demais continuam recebendo a URL `/tg/stream` assinada de antes. Se o mirror falhar, o gateway faz fallback para o stream MTProto normal. Use `npm run fuckingfast-list` para conferir a lista e `npm run fuckingfast-status` para ver o estado do resolvedor.
 
 #### Grupo TrueHD privado
 Se sua conta já está no grupo, pegue o link em **Info do grupo → Links de convite → Copiar link** e acrescente à lista:

@@ -77,7 +77,19 @@ export interface Env {
   TELEGRAM?: {
     enabled: boolean;
     search(query: string, opts?: { limit?: number }): Promise<any[]>;
-    resolveStream(trackId: string, quality?: string, publicBaseUrl?: string): Promise<any | null>;
+    resolveStream(trackId: string, quality?: string, publicBaseUrl?: string, userId?: string): Promise<any | null>;
+  };
+  // Mirror Telegram -> fuckingfast, resolvido no runtime Node (server.js).
+  FFAST?: {
+    enabled: boolean;
+    status: any;
+    list(): any[];
+    isAllowedUser(userId?: string): boolean;
+    get(trackId: string): any | null;
+    ensureByTrackId(trackId: string): Promise<any | null>;
+    checkByKey(key: string): Promise<any>;
+    resolveByKey(key: string): Promise<any>;
+    refreshByKey(key: string): Promise<any>;
   };
   PUBLIC_BASE_URL?: string;
 }
@@ -279,7 +291,7 @@ async function setSystemSetting(env: Env | undefined, key: string, value: string
   }
 }
 
-async function getEdgeCacheKey(url: URL, request: Request, env?: Env): Promise<Request> {
+async function getEdgeCacheKey(url: URL, request: Request, env?: Env, userId?: string | null): Promise<Request> {
   const cv = await getSystemSetting(env, 'cache_version', '1');
   const u = new URL(url.toString());
   // Normalize cache key across all users by stripping user-specific tokens
@@ -287,7 +299,24 @@ async function getEdgeCacheKey(url: URL, request: Request, env?: Env): Promise<R
   u.searchParams.delete('token');
   u.searchParams.delete('key');
   u.searchParams.set('_cv', cv);
+  // Streams podem conter dados por usuário (URL do mirror FFAST). Sem o ID do
+  // Discord na chave, uma resposta autorizada vazaria para outro portador de token.
+  if (userId) u.searchParams.set('_u', String(userId));
   return new Request(u.toString(), request);
+}
+
+// O manifesto gerado para o usuário carrega o Discord ID; o acesso ao catálogo
+// Telegram deriva desse mesmo ID, lido da whitelist do serviço no server.js.
+function canUseTelegram(userId: string | null | undefined, env?: Env): boolean {
+  const tg = (env as any)?.TELEGRAM;
+  if (!tg?.enabled) return false;
+  const allowed = tg.allowedUserIds as Set<string> | undefined;
+  if (!allowed || allowed.size === 0) return true;
+  return allowed.has(String(userId || ''));
+}
+
+function isTelegramTrackId(trackId: string): boolean {
+  return String(trackId || '').startsWith('tg_');
 }
 
 async function generateDiscordToken(discordId: string, secret: string): Promise<string> {
@@ -839,7 +868,7 @@ function reportProviderSuccess(name: string, latencyMs: number): void {
 }
 
 // ── Audio Search Engines (100% FLAC & Strict Token Accuracy) ────────────────
-async function executeSearch(query: string, env?: Env): Promise<any[]> {
+async function executeSearch(query: string, env?: Env, userId?: string | null): Promise<any[]> {
   const q = query.trim();
   if (!q) return [];
   const rawTracks: any[] = [];
@@ -1048,6 +1077,7 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
       try {
         const tg = (env as any)?.TELEGRAM;
         if (!tg?.enabled || typeof tg.search !== 'function') return;
+        if (!canUseTelegram(userId, env)) return;
         const items = await tg.search(q, { limit: 12 });
         if (Array.isArray(items)) rawTracks.push(...items);
       } catch {}
@@ -1425,10 +1455,39 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
   if (trackId.startsWith('tg_')) {
     try {
       const tg = (env as any)?.TELEGRAM;
-      if (tg?.resolveStream) {
-        const resolved = await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL, (opts as any)?.userId);
-        if (resolved?.url) return resolved;
+      let resolved = tg?.resolveStream
+        ? await tg.resolveStream(trackId, quality, (env as any)?.PUBLIC_BASE_URL, (opts as any)?.userId)
+        : null;
+
+      // Usuário único: usa o mirror da fuckingfast. A lista pré-aquecida pelo
+      // cron responde na hora; se o trackId não estiver nela, o resolvedor faz
+      // o download MTProto e o upload uma vez e grava na lista.
+      const ff = (env as any)?.FFAST;
+      if (ff?.enabled && canUseTelegram((opts as any)?.userId, env) && ff.isAllowedUser((opts as any)?.userId)) {
+        const mirror = (await ff.ensureByTrackId(trackId)) || ff.get(trackId);
+        if (mirror?.url) {
+          // O campo `url` tem que ser bytes de áudio, nunca a página do host.
+          // Sem o link direto da ffast, mantém o /tg/stream assinado (que toca)
+          // e guarda a URL da página apenas como referência administrativa.
+          const playableUrl = mirror.directUrl && /^https:\/\//.test(mirror.directUrl)
+            ? mirror.directUrl
+            : (resolved?.url || mirror.url);
+          resolved = {
+            ...(resolved || {}),
+            url: playableUrl,
+            format: resolved?.format || 'REDACTED',
+            quality: resolved?.quality || 'Lossless',
+            audioQuality: resolved?.audioQuality || 'LOSSLESS',
+            audioModes: resolved?.audioModes || ['STEREO'],
+            spatialAudio: Boolean(resolved?.spatialAudio),
+            formatVerified: Boolean(resolved?.formatVerified),
+            mirror: 'fuckingfast',
+            mirrorUrl: mirror.shareUrl,
+            mirrorExpiry: mirror.expiry || ''
+          };
+        }
       }
+      if (resolved?.url) return resolved;
     } catch {}
     return null;
   }
@@ -3323,6 +3382,10 @@ function renderAdminHtml(
     trendingList?: any[];
     mirrorCaches?: any[];
     trendingCacheActive?: boolean;
+    telegramStatus?: any;
+    telegramChannels?: any[];
+    ffastStatus?: any;
+    ffastCache?: any[];
     registrationClosed?: boolean;
     dmcaIds?: string[];
     tokensRevokedAt?: number;
@@ -3380,6 +3443,10 @@ function renderAdminHtml(
   const dmcaIdsPreview: string[] = (analytics as any)?.dmcaIds || [];
   const trendingCacheActive = analytics?.trendingCacheActive !== false;
   const trendingItems = analytics?.trendingList || [];
+  const tgStatus = analytics?.telegramStatus || null;
+  const tgChannels = analytics?.telegramChannels || [];
+  const ffStatus = analytics?.ffastStatus || null;
+  const ffCache = analytics?.ffastCache || [];
 
   // OS Distribution calculation
   const osCount: Record<string, number> = analytics?.osStats || {};
@@ -3650,6 +3717,62 @@ function renderAdminHtml(
         <div style="padding:0 12px 12px; font-size:11px; color:#64748b;">
             Only engines wired into the gateway appear here. Client-side QuickJS modules are served at /modules/* and run on the device.
         </div>
+    </div>
+
+    <!-- Telegram connection + connected servers + FFAST mirror cache -->
+    <div class="chart-box" style="margin:1rem 0;">
+        <div class="chart-head">
+            <span class="chart-title">Telegram &amp; Mirror Connections</span>
+            <span class="stat-label">MTProto · canais · cache fuckingfast</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; padding:12px;">
+            ${(() => {
+              if (!tgStatus) return '<span class="pill" style="color:#f59e0b;">Telegram indisponível neste runtime</span>';
+              const tgColor = !tgStatus.enabled ? '#64748b' : tgStatus.connected ? '#10b981' : '#ef4444';
+              const tgLabel = !tgStatus.enabled ? 'disabled' : tgStatus.connected ? 'connected' : 'offline';
+              const ffColor = !ffStatus?.enabled ? '#64748b' : '#38bdf8';
+              return `
+                <span class="pill" style="color:${tgColor}; border:1px solid ${tgColor}55;">telegram: ${tgLabel}</span>
+                <span class="pill" style="color:#38bdf8; border:1px solid rgba(56,189,248,0.3);">conta: ${tgStatus.user || 'n/d'}</span>
+                <span class="pill" style="color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">canais: ${tgStatus.channels || 0} · streams ativos: ${tgStatus.activeStreams || 0}</span>
+                <span class="pill" style="color:${ffColor}; border:1px solid ${ffColor}55;">mirror ffast: ${ffStatus?.enabled ? 'on' : 'off'} · ${ffStatus?.files || 0} arquivos</span>
+                ${tgStatus.lastError ? `<span class="pill" style="color:#ef4444; border:1px solid rgba(239,68,94,0.4);" title="${String(tgStatus.lastError).slice(0, 180)}">último erro: ${String(tgStatus.lastError).slice(0, 70)}</span>` : ''}
+              `;
+            })()}
+        </div>
+        <div style="padding:0 12px 12px; font-size:11px; color:#94a3b8;">
+            Servidores conectados agora:
+            ${tgChannels.length ? tgChannels.map(c => `<span class="pill" style="margin:2px 4px 2px 0; color:${c.resolved ? '#10b981' : '#f59e0b'}; border:1px solid ${c.resolved ? '#10b98155' : '#f59e0b55'};">${c.raw}${c.hints && c.hints.length ? ' [' + c.hints.join(',') + ']' : ''} · ${c.resolved ? 'ativo' : c.retryInMs > 0 ? 'aguardando ' + Math.ceil(c.retryInMs / 1000) + 's' : 'não resolvido'}</span>`).join('') : '<span style="color:#64748b;">nenhum canal configurado</span>'}
+        </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin:1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.6rem;">
+        <div>
+            <h3 style="margin:0; font-size:1.05rem;">Cache Telegram &rarr; fuckingfast</h3>
+            <span style="font-size:11px; color:#94a3b8;">${ffCache.length} faixas espelhadas &bull; reenvio semanal &bull; checagem de link sob demanda</span>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th>Faixa</th><th>Origem (canal:mensagem)</th><th>Link no FFast</th><th>Expira</th><th>Check</th>
+            </tr></thead>
+            <tbody>
+                ${ffCache.length ? ffCache.map(r => `
+                    <tr>
+                        <td style="max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${String(r.name || '').replace(/"/g, '&quot;')}">${String(r.name || '-').slice(0, 60)}</td>
+                        <td style="font-size:11px; color:#94a3b8;">${String(r.channel || r.source || '-')} <br/>${r.channelIndex ?? '-'}:${r.messageId ?? '-'}</td>
+                        <td><a href="${String(r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? r.directUrl : r.url)}" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:none; font-size:11px;">${r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? 'direto' : 'arquivo'}</a></td>
+                        <td style="font-size:11px; color:#94a3b8;">${r.expiry ? new Date(r.expiry).toLocaleString('pt-BR') : '-'}</td>
+                        <td style="white-space:nowrap;">
+                            <a href="/admin?action=ffast_resolve&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.35); color:#a855f7; font-weight:700; font-size:11px; text-decoration:none;">Resolver</a>
+                            <a href="/admin?action=ffast_check&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; font-weight:700; font-size:11px; text-decoration:none;">Check</a>
+                            <a href="/admin?action=ffast_refresh&key=${encodeURIComponent(r.key)}" onclick="return confirm('Rebaixar do MTProto e reenviar esta faixa para o FFast?')" style="padding:4px 8px; border-radius:5px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#10b981; font-weight:700; font-size:11px; text-decoration:none;">Renovar</a>
+                        </td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#64748b;">Nenhuma faixa no cache. Rode npm run fuckingfast-run ou faça um request de stream.</td></tr>'}
+            </tbody>
+        </table>
     </div>
 
     <!-- YouTube-Style Analytics Panels -->
@@ -4815,13 +4938,20 @@ export default {
       }
 
       let candToken = '';
-      // 2. Check 24-hour Discord Token
+      let verifiedDiscordId: string | null = null;
+      // 2. Check 24-hour Discord Token (o ID já está no payload v4 do token).
       if (!authorized) {
         candToken = (pathToken.length >= 50 ? pathToken : '') || queryToken || headerToken || bearerVal || cookieToken;
         if (candToken && candToken.length >= 50 && /^[a-f0-9]+$/i.test(candToken)) {
-          const verifiedDiscordId = await verifyDiscordToken(candToken, secret, env);
-          if (verifiedDiscordId) {
-            authorized = true;
+          // Mesma lista de segredos das rotas de API: token antigo assinado com
+          // TOKEN_SECRET_LEGACY continua gerando manifesto com o Discord ID.
+          const manifestSecrets = [secret, (env as any)?.TOKEN_SECRET_LEGACY].filter(Boolean);
+          for (const sk of manifestSecrets) {
+            verifiedDiscordId = await verifyDiscordToken(candToken, sk, env);
+            if (verifiedDiscordId) {
+              authorized = true;
+              break;
+            }
           }
         }
       }
@@ -4839,6 +4969,20 @@ export default {
         if (authorized && timeStr) {
           manifestObj.name = `prodpwh addon [${timeStr}]`;
           manifestObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
+          // Liga o JSON ao usuário que o está usando. O ID vem do token HMAC
+          // (v4) atual ou antigo — nenhum token existente é invalidado.
+          if (verifiedDiscordId) {
+            manifestObj.discordUserId = verifiedDiscordId;
+            if (canUseTelegram(verifiedDiscordId, env)) {
+              manifestObj.telegram = { enabled: true };
+              // O manifesto é pessoal: só declara o mirror FFAST quando o ID
+              // verificado pelo HMAC do token está na whitelist do servidor.
+              const ff = (env as any)?.FFAST;
+              if (ff?.enabled && ff.isAllowedUser(verifiedDiscordId)) {
+                manifestObj.ffast = { enabled: true, mirror: 'fuckingfast' };
+              }
+            }
+          }
         } else if (candToken && !authorized) {
           // Token is present in path or query but expired or invalid
           manifestObj.name = `prodpwh addon [SESSÃO EXPIRADA]`;
@@ -5542,6 +5686,32 @@ export default {
           } catch {}
         }
         return redirectAdmin(`Cached mirror track ${tid} renewed for +7 days.`);
+      } else if (action === 'ffast_resolve') {
+        const key = (url.searchParams.get('key') || '').trim();
+        let detail = '';
+        try {
+          const r = await (env as any).FFAST?.resolveByKey(key);
+          detail = r?.ok ? `Link direto resolvido: ${r.direct}` : 'Cloudflare bloqueou a resolução; tente de novo ou use o stream MTProto.';
+        } catch (err: any) { detail = `Erro: ${err?.message || err}`; }
+        return redirectAdmin(`FFast ${key}: ${detail}`);
+      } else if (action === 'ffast_check') {
+        const key = (url.searchParams.get('key') || '').trim();
+        let detail = '';
+        try {
+          const result = await (env as any).FFAST?.checkByKey(key);
+          detail = result?.ok
+            ? `Link OK (${result.status}, ${result.kind}, via ${result.used}).`
+            : `Link falhou (${result?.status ?? 'sem resposta'}): ${result?.error || result?.contentType || 'desconhecido'}.`;
+        } catch (err: any) { detail = `Erro no check: ${err?.message || err}`; }
+        return redirectAdmin(`FFast ${key}: ${detail}`);
+      } else if (action === 'ffast_refresh') {
+        const key = (url.searchParams.get('key') || '').trim();
+        let detail = '';
+        try {
+          const rec = await (env as any).FFAST?.refreshByKey(key);
+          detail = rec?.url ? `Reenviado: ${rec.url}` : 'Nenhum registro devolvido.';
+        } catch (err: any) { detail = `Erro: ${err?.message || err}`; }
+        return redirectAdmin(`FFast ${key}: ${detail}`);
       } else if (action === 'toggle_trending_cache') {
         const current = (await getSystemSetting(env, 'trending_cache_enabled', 'true')) !== 'false';
         const nextVal = current ? 'false' : 'true';
@@ -5611,6 +5781,10 @@ export default {
           trendingList: data.trendingList,
           mirrorCaches: data.mirrorCaches,
           trendingCacheActive: data.trendingCacheActive,
+          telegramStatus: (env as any).TELEGRAM?.status || null,
+          telegramChannels: (env as any).TELEGRAM?.channelStatus || [],
+          ffastStatus: (env as any).FFAST?.status || null,
+          ffastCache: (env as any).FFAST?.list ? (env as any).FFAST.list() : [],
           registrationClosed: data.registrationClosed,
           tokensRevokedAt: data.tokensRevokedAt,
           kpis: data.kpis,
@@ -6046,28 +6220,49 @@ export default {
         const q = url.searchParams.get('q') || '';
         if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'search', q, userAgent, referrer, 'search');
 
+        // Quem tem o catálogo Telegram não pode dividir cache com outros
+        // usuários: as respostas incluem IDs tg_ que só o manifesto dele libera.
+        const privateSearch = canUseTelegram(validDiscordId, env);
+        const searchCacheControl = privateSearch
+          ? 'private, no-store, must-revalidate'
+          : 'public, max-age=21600, s-maxage=21600';
+
         try {
           const cache = (caches as any).default;
           const cacheKey = await getEdgeCacheKey(url, request, env);
-          const cached = await cache.match(cacheKey);
-          if (cached) return cached;
+          const cached = privateSearch ? null : await cache.match(cacheKey);
+          if (cached) {
+            // Entradas antigas do cache público podem conter faixas tg_ de
+            // antes desta versão: nunca devolvê-las a quem não tem o manifesto.
+            try {
+              const j = await cached.clone().json();
+              if (Array.isArray(j?.tracks)) {
+                const tracks = j.tracks.filter((t: any) => !isTelegramTrackId(String(t?.id || '')));
+                return new Response(JSON.stringify({ ...j, tracks }, null, 2), {
+                  status: cached.status,
+                  headers: cached.headers
+                });
+              }
+            } catch {}
+            return cached;
+          }
 
-          const tracks = await executeSearch(q, env);
+          const tracks = await executeSearch(q, env, validDiscordId);
           const resp = new Response(JSON.stringify({ tracks }, null, 2), {
             headers: {
               'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'public, max-age=21600, s-maxage=21600',
+              'Cache-Control': searchCacheControl,
               ...corsHeaders
             }
           });
-          await cache.put(cacheKey, resp.clone());
+          if (!privateSearch) await cache.put(cacheKey, resp.clone());
           return resp;
         } catch {
-          const tracks = await executeSearch(q, env);
+          const tracks = await executeSearch(q, env, validDiscordId);
           return new Response(JSON.stringify({ tracks }, null, 2), {
             headers: {
               'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'public, max-age=21600, s-maxage=21600',
+              'Cache-Control': searchCacheControl,
               ...corsHeaders
             }
           });
@@ -6078,12 +6273,18 @@ export default {
       if (isIsrcRoute) {
         const isrc = url.searchParams.get('isrc') || pathParts[1] || pathParts[2] || '';
         if (isrc) {
-          const results = await executeSearch(isrc, env);
-          if (results.length > 0) {
-            return new Response(JSON.stringify({ trackId: results[0].id, id: results[0].id, track: results[0] }), {
+          const results = await executeSearch(isrc, env, validDiscordId);
+          const isrcTelegram = canUseTelegram(validDiscordId, env);
+          const visible = isrcTelegram
+            ? results
+            : results.filter(t => !isTelegramTrackId(String(t?.id || '')));
+          if (visible.length > 0) {
+            return new Response(JSON.stringify({ trackId: visible[0].id, id: visible[0].id, track: visible[0] }), {
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+                'Cache-Control': isrcTelegram
+                  ? 'private, no-store, must-revalidate'
+                  : 'public, max-age=86400, s-maxage=86400',
                 ...corsHeaders
               }
             });
@@ -6103,10 +6304,17 @@ export default {
         const quality = url.searchParams.get('quality') || 'hires';
         if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'stream', trackId, userAgent, referrer, platform);
 
+        // A URL /tg/stream é um bearer ligado ao Discord ID do manifesto.
+        // Nunca pode entrar no cache compartilhado entre usuários.
+        const privateStream = isTelegramTrackId(trackId);
+        const streamCacheControl = privateStream
+          ? 'private, no-store, must-revalidate'
+          : 'public, max-age=600, s-maxage=600';
+
         try {
           const cache = (caches as any).default;
-          const cacheKey = await getEdgeCacheKey(url, request, env);
-          const cached = await cache.match(cacheKey);
+          const cacheKey = await getEdgeCacheKey(url, request, env, validDiscordId);
+          const cached = privateStream ? null : await cache.match(cacheKey);
           if (cached) {
             if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
               try {
@@ -6128,11 +6336,11 @@ export default {
             const jsonResp = new Response(JSON.stringify(resolved, null, 2), {
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Cache-Control': 'public, max-age=600, s-maxage=600',
+                'Cache-Control': streamCacheControl,
                 ...corsHeaders
               }
             });
-            await cache.put(cacheKey, jsonResp.clone());
+            if (!privateStream) await cache.put(cacheKey, jsonResp.clone());
             if (url.searchParams.get('redirect') === '1' || request.headers.get('accept')?.includes('audio/')) {
               return Response.redirect(resolved.url, 302);
             }
@@ -6147,7 +6355,7 @@ export default {
             return new Response(JSON.stringify(resolved, null, 2), {
               headers: {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Cache-Control': 'public, max-age=600, s-maxage=600',
+                'Cache-Control': streamCacheControl,
                 ...corsHeaders
               }
             });
