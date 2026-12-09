@@ -297,7 +297,7 @@ class TelegramService {
     this.maxFileBytes = envInt('TELEGRAM_MAX_FILE_MB', 4096, 1, 4096) * 1024 * 1024;
     this.publicBaseUrl = String(options.publicBaseUrl || process.env.PUBLIC_BASE_URL || process.env.TELEGRAM_PUBLIC_URL || '').replace(/\/+$/, '');
 
-    this.enabled = Boolean(TelegramClient && this.apiId && this.apiHash && this.sessionString && this.secret);
+    this.enabled = process.env.TELEGRAM_ENABLED !== 'false' && Boolean(TelegramClient && this.apiId && this.apiHash && this.sessionString && this.secret);
     this.client = null;
     this.connected = false;
     this.selfUser = null;
