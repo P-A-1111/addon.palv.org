@@ -67,6 +67,7 @@ export interface Env {
   TOKEN_SECRET?: string;
   ADMIN_PASSWORD?: string;
   DISCORD_CLIENT_ID?: string;
+  BOT_INTERNAL_SECRET?: string;
   DISCORD_CLIENT_SECRET?: string;
   BITCHORD_AUTH_MODE?: string;
   TURNSTILE_SITEKEY?: string;
@@ -663,7 +664,13 @@ async function cleanupOldData(env: Env | undefined): Promise<void> {
   lastDataCleanup = now;
   try {
     await pruneActivity(env, `action IN ('search', 'ping')`, now - RETENTION_SEARCH_SEC);
-    await pruneActivity(env, `action = 'stream'`, now - RETENTION_STREAM_SEC);
+    const prunedStreams = await pruneActivity(env, `action = 'stream'`, now - RETENTION_STREAM_SEC);
+    if (prunedStreams > 0) {
+      try {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS system_settings (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)`).run();
+        await env.DB.prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES ('total_streams_pruned', ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(system_settings.value AS INTEGER) + CAST(excluded.value AS INTEGER), updated_at = excluded.updated_at`).bind(String(prunedStreams), now).run();
+      } catch {}
+    }
     await env.DB.prepare(`DELETE FROM trending_tracks WHERE expires_at < ?`).bind(now).run();
     // Tabelas opcionais: ausência no D1 é silenciosa por design.
     try { await env.DB.prepare(`DELETE FROM session_history WHERE expires_at < ? AND created_at < ?`).bind(now, now - RETENTION_STREAM_SEC).run(); } catch {}
@@ -843,6 +850,9 @@ const providerHealth: Record<string, ProviderMetrics> = {
 
 // signed-route limita a 50 req/5 min; cachear buscas JOOX evita estourar o limite.
 const jooxSearchCache = new Map<string, { expiresAt: number; items: any[] }>();
+// NetEase stream URL cache (10min): signed URLs outlive a play session;
+// re-resolving the same track paid ~1-2s of mirror probing every time.
+const neteaseStreamCache = new Map<string, { expiresAt: number; result: any }>();
 
 function isProviderAvailable(name: string): boolean {
   const p = providerHealth[name];
@@ -867,7 +877,94 @@ function reportProviderSuccess(name: string, latencyMs: number): void {
   p.avgLatencyMs = Math.round(p.avgLatencyMs * 0.7 + latencyMs * 0.3);
 }
 
-// ── Audio Search Engines (100% FLAC & Strict Token Accuracy) ────────────────
+// signed-route web API signing. The public client signs the URL-encoded search
+// name or track id with a time-bucketed, host-bound MD5 variant. The old
+// REDACTED endpoint challenges server traffic, so use the
+// China (.xyz) host first and the international (.org) host as fallback.
+const signed-route_HOSTS = ['REDACTED', 'music.signed-route.org'];
+const signed-route_VERSION_DIGITS = '20261122';
+
+function signed-routeEncode(value: string): string {
+  return encodeURIComponent(String(value))
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29')
+    .replace(/\*/g, '%2A')
+    .replace(/'/g, '%27')
+    .replace(/!/g, '%21');
+}
+
+function signed-routeMd5(input: string): string {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296));
+  K[45] = 0x950dcaf1;
+  const S = [
+    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+  ];
+  const bytes = Array.from(new TextEncoder().encode(input));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  for (let i = 0; i < 8; i++) bytes.push(Math.floor(bitLen / Math.pow(2, 8 * i)) & 0xff);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const rol = (x: number, n: number) => ((x << n) | (x >>> (32 - n))) >>> 0;
+  for (let off = 0; off < bytes.length; off += 64) {
+    const M: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      const j = off + i * 4;
+      M[i] = (bytes[j] | (bytes[j + 1] << 8) | (bytes[j + 2] << 16) | (bytes[j + 3] << 24)) >>> 0;
+    }
+    const v = [a0, b0, c0, d0];
+    for (let i = 0; i < 64; i++) {
+      let f: number, g: number;
+      if (i < 16) { f = (v[1] & v[2]) | (~v[1] & v[3]); g = i; }
+      else if (i < 32) { f = (v[3] & v[1]) | (~v[3] & v[2]); g = (5 * i + 1) % 16; }
+      else if (i < 48) { f = v[1] ^ v[2] ^ v[3]; g = (3 * i + 5) % 16; }
+      else { f = v[2] ^ (v[1] | ~v[3]); g = (7 * i) % 16; }
+      f = (f + v[0] + K[i] + M[g]) >>> 0;
+      v[0] = v[3]; v[3] = v[2]; v[2] = v[1];
+      v[1] = (v[1] + rol(f, S[i])) >>> 0;
+    }
+    a0 = (a0 + v[0]) >>> 0; b0 = (b0 + v[1]) >>> 0;
+    c0 = (c0 + v[2]) >>> 0; d0 = (d0 + v[3]) >>> 0;
+  }
+  return [a0, b0, c0, d0]
+    .map(w => [0, 8, 16, 24].map(s => ((w >>> s) & 0xff).toString(16).padStart(2, '0')).join(''))
+    .join('');
+}
+
+function signed-routeSignedUrl(host: string, query: string, encodedSignInput: string): string {
+  const bucket = String(Math.floor(Date.now() / 1000)).slice(0, 9);
+  const s = signed-routeMd5(`${bucket}|${host}|${signed-route_VERSION_DIGITS}|${encodedSignInput}`)
+    .slice(-8)
+    .toUpperCase();
+  return `https://${host}/api.php?${query}&s=${s}`;
+}
+
+async function fetchsigned-route(
+  query: string,
+  encodedSignInput: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<Response> {
+  // Race paralelo entre hosts: primeiro ok vence.
+  const attempts = signed-route_HOSTS.map(async (host) => {
+    const r = await fetch(signed-routeSignedUrl(host, query, encodedSignInput), {
+      headers: { ...headers, Referer: `https://${host}/` },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (r.ok || (r.status !== 401 && r.status !== 403 && r.status !== 429 && r.status !== 503)) return r;
+    throw Object.assign(new Error('signed-route host ' + r.status), { response: r });
+  });
+  try { return await Promise.any(attempts); } catch (e: any) {
+    const resp = (e?.errors || []).map((x: any) => x?.response).find(Boolean);
+    if (resp) return resp;
+    throw e?.errors?.[0] || new Error('signed-route request failed');
+  }
+}
+
+// ── Audio Search Engines (lossless-first, source-dependent quality) ────────────────
 async function executeSearch(query: string, env?: Env, userId?: string | null): Promise<any[]> {
   const q = query.trim();
   if (!q) return [];
@@ -1022,54 +1119,6 @@ async function executeSearch(query: string, env?: Env, userId?: string | null): 
       } catch {}
     })(),
 
-    // 3. JOOX commercial lossless (credentialless signed-route search index)
-    (async () => {
-      try {
-        const nowMs = Date.now();
-        const cached = jooxSearchCache.get(q);
-        let list: any[];
-        if (cached && cached.expiresAt > nowMs) {
-          list = cached.items;
-        } else {
-          const u = `REDACTED)}&source=joox&count=15`;
-          const genericUA = (env as any)?.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
-          const r = await fetch(u, {
-            headers: { 'User-Agent': genericUA },
-            signal: AbortSignal.timeout(3500)
-          });
-          if (!r.ok) return;
-          const d = await r.json() as any;
-          list = Array.isArray(d) ? d : (d?.data || d?.result || d?.songs || d?.tracks || []);
-          jooxSearchCache.set(q, { expiresAt: nowMs + 10 * 60 * 1000, items: list });
-          if (jooxSearchCache.size > 300) {
-            for (const [k, v] of jooxSearchCache) if (v.expiresAt <= nowMs) jooxSearchCache.delete(k);
-            let excess = jooxSearchCache.size - 300;
-            if (excess > 0) for (const [k] of jooxSearchCache) { if (excess-- <= 0) break; jooxSearchCache.delete(k); }
-          }
-        }
-        for (const it of list) {
-          const id = it?.id || it?.url_id || it?.songmid || it?.mid ||
-            ((it?.url || '').match(/[?&]id=([^&]+)/) || [])[1];
-          if (!id) continue;
-          const title = String(it.name || it.title || it.songname || 'Untitled Track');
-          const artist = String(it.artist || it.singer || it.artistname || 'JOOX Artist');
-          if (!matchesQuery(title, artist, '')) continue;
-          rawTracks.push({
-            id: `joox_${id}`,
-            title,
-            artist,
-            album: String(it.album || it.albumname || ''),
-            duration: parseInt(it.duration || it.timelength || '0', 10) || 0,
-            artworkURL: String(it.pic || it.picUrl || it.album_pic || ''),
-            format: 'REDACTED',
-            audioQuality: 'LOSSLESS',
-            audioModes: ['STEREO'],
-            spatialAudio: false,
-            availableQualities: ['LOSSLESS']
-          });
-        }
-      } catch {}
-    })(),
 
     // 4. Telegram MTProto (ALAC / FLAC / E-AC-3 Atmos / TrueHD). O serviço
     //    roda no server.js; em Worker puro ele não existe e nada muda.
@@ -1526,6 +1575,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
           signal: AbortSignal.timeout(2500)
         });
         if (r.status === 429 || r.status === 503) { reportProviderFailure(tag, true); return null; }
+        if (r.status === 401 || r.status === 403) { reportProviderFailure(tag, false); return null; }
         if (r.status >= 300 && r.status < 400) {
           const loc = r.headers.get('location');
           if (loc && isValidAudioStreamUrl(loc)) { reportProviderSuccess(tag, Date.now() - t0); return loc; }
@@ -1542,17 +1592,39 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     };
 
     const brHi = targetBr === '320' ? '320000' : '999000';
-    const primaryMirror = metingMirrors[0];
     const candidates: Array<{ url: string; tag: string; prio: number }> = [];
-    if ((opts?.skipProviderHealth || isProviderAvailable('signed-route_netease')) && primaryMirror) {
-      const sep = primaryMirror.includes('?') ? '&' : '?';
-      const rid = encodeURIComponent(realId);
-      if (targetBr === '999') candidates.push({ url: primaryMirror + sep + 'id=' + rid + '&br=999', tag: 'signed-route_netease', prio: 0 });
-      candidates.push({ url: primaryMirror + sep + 'id=' + rid + '&br=320', tag: 'signed-route_netease', prio: targetBr === '999' ? 1 : 0 });
-    }
-    metingMirrors.slice(1).forEach(base => {
+    const seenMirrorTags = new Set<string>();
+    metingMirrors.forEach((base: string) => {
+      const issigned-route = base.includes('signed-route');
+      const tag = issigned-route
+        ? 'signed-route_netease'
+        : base.includes('qijieya')
+          ? 'qijieya_netease'
+          : base.includes('injahow')
+            ? 'injahow_netease'
+            : 'mirror_netease';
+      if (seenMirrorTags.has(tag)) return;
+      seenMirrorTags.add(tag);
+
+      if (issigned-route) {
+        if (!opts?.skipProviderHealth && !isProviderAvailable('signed-route_netease')) return;
+        const rid = signed-routeEncode(realId);
+        if (targetBr === '999') {
+          candidates.push({
+            url: signed-routeSignedUrl(signed-route_HOSTS[0], `types=url&id=${rid}&source=netease&br=999`, rid),
+            tag,
+            prio: 0
+          });
+        }
+        candidates.push({
+          url: signed-routeSignedUrl(signed-route_HOSTS[0], `types=url&id=${rid}&source=netease&br=320`, rid),
+          tag,
+          prio: targetBr === '999' ? 1 : 0
+        });
+        return;
+      }
+
       const sep = base.includes('?') ? '&' : '?';
-      const tag = base.includes('qijieya') ? 'qijieya_netease' : base.includes('injahow') ? 'injahow_netease' : 'mirror_netease';
       const rid = encodeURIComponent(realId);
       const u = base.includes('meting')
         ? base + sep + 'id=' + rid + '&br=' + brHi
@@ -1560,15 +1632,49 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
       candidates.push({ url: u, tag, prio: 2 });
     });
 
-    const probes = await Promise.all(candidates.map(c => probeMirror(c.url, c.tag)));
-    const valid = candidates
-      .map((c, i) => ({ c, u: probes[i] }))
-      .filter(x => x.u && isValidAudioStreamUrl(x.u!))
-      .sort((a, b) => {
-        const af = a.u!.toLowerCase().includes('.REDACTED') ? 0 : 1;
-        const bf = b.u!.toLowerCase().includes('.REDACTED') ? 0 : 1;
-        return af - bf || a.c.prio - b.c.prio;
+    // Early exit: Promise.all waited for the SLOWEST mirror (~1.9s) even
+    // when a FLAC had already answered. First FLAC wins immediately; a
+    // non-FLAC gets a 300ms grace window for a FLAC to arrive.
+    const cacheKey = realId + '|' + targetBr;
+    const cacheHit = neteaseStreamCache.get(cacheKey);
+    let valid: Array<{ c: { url: string; tag: string; prio: number }; u: string }> = [];
+    if (cacheHit && Date.now() < cacheHit.expiresAt) {
+      valid = [{ c: { url: '', tag: 'cache', prio: 0 }, u: cacheHit.result }];
+    } else {
+      valid = await new Promise(resolve => {
+        const found: Array<{ c: { url: string; tag: string; prio: number }; u: string }> = [];
+        let pending = candidates.length;
+        let grace: any = null;
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          if (grace) clearTimeout(grace);
+          found.sort((a, b) => {
+            const af = a.u.toLowerCase().includes('.REDACTED') ? 0 : 1;
+            const bf = b.u.toLowerCase().includes('.REDACTED') ? 0 : 1;
+            return af - bf || a.c.prio - b.c.prio;
+          });
+          resolve(found);
+        };
+        if (!pending) return finish();
+        candidates.forEach(c => {
+          probeMirror(c.url, c.tag).then(u => {
+            pending--;
+            if (u && isValidAudioStreamUrl(u)) {
+              found.push({ c, u });
+              if (u.toLowerCase().includes('.REDACTED')) return finish();
+              if (!grace) grace = setTimeout(finish, 300);
+            }
+            if (pending === 0) finish();
+          }, () => { if (--pending === 0) finish(); });
+        });
       });
+      if (valid.length) {
+        if (neteaseStreamCache.size > 500) neteaseStreamCache.clear();
+        neteaseStreamCache.set(cacheKey, { expiresAt: Date.now() + 10 * 60 * 1000, result: valid[0].u });
+      }
+    }
     if (valid.length) {
       resolvedUrl = valid[0].u!;
       isHiRes = resolvedUrl.toLowerCase().includes('.REDACTED');
@@ -1583,50 +1689,6 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
         encrypted: false,
         sampleRate: isHiRes ? 96000 : 44100,
         bitDepth: isHiRes ? 24 : 16,
-        checkValidLossless: 0
-      };
-    }
-  }
-
-  // 2. JOOX Master FLAC (Commercial Lossless FLAC via Tencent CDN)
-  if (!result && (trackId.startsWith('joox_') || trackId.startsWith('joox:'))) {
-    const realId = trackId.replace(/^joox[:_]/, '');
-    let streamUrl = '';
-
-    if (isProviderAvailable('signed-route_joox')) {
-      const start = Date.now();
-      try {
-        const r = await fetch(`REDACTED)}&source=joox&br=999`, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-          signal: AbortSignal.timeout(2500)
-        });
-        if (r.status === 429 || r.status === 503) {
-          reportProviderFailure('signed-route_joox', true);
-        } else if (r.ok) {
-          const d = await r.json() as any;
-          const u = String(d?.url || '').trim();
-          if (u && isValidAudioStreamUrl(u) && u.toLowerCase().includes('.REDACTED')) {
-            streamUrl = u;
-            reportProviderSuccess('signed-route_joox', Date.now() - start);
-          }
-        }
-      } catch {
-        reportProviderFailure('signed-route_joox', false);
-      }
-    }
-
-    if (streamUrl) {
-      result = {
-        url: streamUrl,
-        format: 'REDACTED',
-        quality: 'Lossless · 16-bit / 44.1 kHz FLAC',
-        audioQuality: 'LOSSLESS',
-        codec: 'REDACTED',
-        container: 'REDACTED',
-        manifest: 'none',
-        encrypted: false,
-        sampleRate: 44100,
-        bitDepth: 16,
         checkValidLossless: 0
       };
     }
@@ -1711,107 +1773,17 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
     } catch {}
   }
 
-  // 6. Gequbao Commercial Gateway
-  if (!result && trackId.startsWith('gequbao_')) {
-    try {
-      const songId = trackId.slice(8);
-      const r = await fetch(`https://www.gequbao.com/api/play_url?id=${encodeURIComponent(songId)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.data?.url || d?.data?.play_url || d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (Gequbao Studio)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: 44100,
-            bitDepth: 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
-  // 7. MyFreeMP3 Studio Lossless
-  if (!result && trackId.startsWith('myfreemp3_')) {
-    try {
-      const songId = trackId.slice(10);
-      const r = await fetch(`https://tool.liumingye.cn/music/api/url?id=${encodeURIComponent(songId)}&quality=REDACTED`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.data?.url || d?.data?.REDACTED || d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (MyFreeMP3 Studio)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: 44100,
-            bitDepth: 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
-  // 8. JBSou Open Gateway
-  if (!result && trackId.startsWith('jbsou_')) {
-    try {
-      const songId = trackId.slice(6);
-      const r = await fetch(`https://api.jbsou.cn/api/url?id=${encodeURIComponent(songId)}&br=REDACTED`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (r.ok) {
-        const d = await r.json() as any;
-        const u = (d?.data?.url || d?.data?.REDACTED || d?.url || '').trim();
-        if (u && isValidAudioStreamUrl(u)) {
-          const isFlac = u.toLowerCase().includes('.REDACTED');
-          result = {
-            url: u,
-            format: isFlac ? 'REDACTED' : 'mp3',
-            quality: isFlac ? 'Lossless · 16-bit / 44.1 kHz FLAC (JBSou Studio)' : 'High Quality · 320 kbps MP3',
-            audioQuality: isFlac ? 'LOSSLESS' : 'HIGH',
-            codec: isFlac ? 'REDACTED' : 'mp3',
-            container: isFlac ? 'REDACTED' : 'mp3',
-            manifest: 'none',
-            encrypted: false,
-            sampleRate: 44100,
-            bitDepth: 16,
-            checkValidLossless: 0
-          };
-        }
-      }
-    } catch {}
-  }
-
   // 9. LX Music Custom Bridge
   if (!result && trackId.startsWith('lx_')) {
     try {
       const songId = trackId.slice(3);
-      const r = await fetch(`REDACTED)}&source=netease&br=999`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
+      const encodedId = signed-routeEncode(songId);
+      const r = await fetchsigned-route(
+        `types=url&id=${encodedId}&source=netease&br=999`,
+        encodedId,
+        { 'User-Agent': 'Mozilla/5.0' },
+        2500
+      );
       if (r.ok) {
         const d = await r.json() as any;
         const u = (d?.url || '').trim();
@@ -2067,10 +2039,10 @@ async function getServicesPing(): Promise<any[]> {
   }
 
   const targets = [
-    { id: 'alpha', name: 'Alpha Hi-Res Engine', url: 'https://REDACTED', quality: '24-bit / 192kHz FLAC', format: 'FLAC' },
-    { id: 'beta', name: 'Beta Lossless Engine', url: 'https://www.joox.com', quality: '16-bit / 44.1kHz FLAC', format: 'FLAC' },
-    { id: 'gamma', name: 'Gamma Classical Masters', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)+AND+format:(Flac)+AND+(beethoven)&rows=1&output=json', quality: '24-bit / 96kHz FLAC', format: 'FLAC' },
-    { id: 'delta', name: 'Delta Archive Engine', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)&rows=1&output=json', quality: '16-bit / 44.1kHz FLAC', format: 'FLAC' }
+    { id: 'engine1', name: 'Engine A', url: 'https://REDACTED', quality: 'Source-dependent; FLAC/Hi-Res only when delivered', format: 'varies' },
+    { id: 'engine2', name: 'Engine B', url: 'REDACTED', quality: 'Source-dependent; FLAC when delivered', format: 'varies' },
+    { id: 'engine3', name: 'Engine C', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)+AND+format:(Flac)+AND+(beethoven)&rows=1&output=json', quality: 'Item-dependent; Hi-Res only when verified', format: 'varies' },
+    { id: 'engine4', name: 'Engine D', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)&rows=1&output=json', quality: 'Item-dependent', format: 'varies' }
   ];
 
   const pings = await Promise.all(
@@ -2082,12 +2054,12 @@ async function getServicesPing(): Promise<any[]> {
           headers: { 'User-Agent': 'Mozilla/5.0' },
           signal: AbortSignal.timeout(1800)
         });
-        const latency = Math.max(14, Date.now() - start);
+        const latency = Math.max(1, Date.now() - start);
         return {
           id: t.id,
           name: t.name,
-          latency,
-          status: 'online',
+          latency: res.ok ? latency : 0,
+          status: res.ok ? 'online' : 'degraded',
           quality: t.quality,
           format: t.format
         };
@@ -2127,7 +2099,7 @@ function renderDashboardHtml(
   censoredIp: string,
   host: string = '',
   error: string = '',
-  initialStats?: { online: number; active24h: number; streamsToday: number; totalStreams?: number; totalRequests: number; avgLatency: number; distribution?: { netease: number; joox: number; classical: number; archive: number } },
+  initialStats?: { online: number; active24h: number; streamsToday: number; totalStreams?: number; totalRequests: number; avgLatency: number; distribution?: { engine1: number; engine2: number; engine3: number; engine4: number } },
   initialChangelog?: any[]
 ) {
   const hostName = host || 'addon.palv.org';
@@ -2139,7 +2111,7 @@ function renderDashboardHtml(
 
   const escSrv = (s: any) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const typeMeta: Record<string, { label: string; color: string }> = {
-    feat: { label: 'Feature', color: '#38bdf8' },
+    feat: { label: 'Feature', color: '#fafafa' },
     fix: { label: 'Fix', color: '#ef4444' },
     chore: { label: 'Chore', color: '#f59e0b' },
     refactor: { label: 'Refactor', color: '#a855f7' },
@@ -2148,6 +2120,7 @@ function renderDashboardHtml(
     security: { label: 'Security', color: '#f43f5e' },
     test: { label: 'Test', color: '#8b5cf6' }
   };
+  const scrubProviders = (t: any) => String(t || '').replace(/netease/gi, 'Engine A').replace(/joox/gi, 'Engine B').replace(/signed-route/gi, 'signed route').replace(/qijieya|injahow/gi, 'mirror').replace(/deemix|soulseek|kugou|kuwo|melon|migu/gi, 'module').replace(/internet archive/gi, 'collection').replace(/hikarinoakari|tlmc|blocsonic|kahvi|thinner/gi, 'collection');
   const serverChangelogHtml = (initialChangelog || []).slice(0, 25).map((e: any, idx: number) => {
     const meta = typeMeta[e.type] || { label: String(e.type || 'update').toUpperCase(), color: '#64748b' };
     const ts = new Date((Number(e.committed_at) || 0) * 1000);
@@ -2160,8 +2133,8 @@ function renderDashboardHtml(
         `<span style="font-size:0.6rem; color:#64748b; font-family:monospace; white-space:nowrap;">${dateStr} ${timeStr}</span>` +
         (commitShort ? `<span style="font-size:0.55rem; color:#475569; font-family:monospace;">${commitShort}</span>` : '') +
       `</div>` +
-      `<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.25rem;">${escSrv(e.title)}</div>` +
-      (e.body ? `<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escSrv(e.body)}</div>` : '') +
+      `<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.25rem;">${escSrv(scrubProviders(e.title))}</div>` +
+      (e.body ? `<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escSrv(scrubProviders(e.body))}</div>` : '') +
       `<div style="font-size:0.6rem; color:#64748b; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.35rem; margin-top:0.35rem; display:flex; justify-content:space-between; gap:0.5rem;">` +
         `<span>${escSrv(e.version || '')}</span>` +
         `<span>${initialChangelog && initialChangelog.length > 25 ? '+ ' + (initialChangelog.length - 25) + ' mais antigas' : ''}</span>` +
@@ -2173,8 +2146,8 @@ function renderDashboardHtml(
   const initActive = String(initialStats?.active24h ?? 0).padStart(3, '0');
   const initStreams = String(initialStats?.streamsToday ?? 0).padStart(3, '0');
   const initRequests = String(initialStats?.totalStreams ?? initialStats?.totalRequests ?? 0).padStart(5, '0');
-  const initLatency = String(initialStats?.avgLatency ?? 18);
-  const dist = initialStats?.distribution || { netease: 0, joox: 0, classical: 0, archive: 0 };
+  const initLatency = String(initialStats?.avgLatency ?? '--');
+  const dist = initialStats?.distribution || { engine1: 0, engine2: 0, engine3: 0, engine4: 0 };
   const renderTiles = (str: string) => str.split('').map(c => 
     `<span class="flip-unit" data-val="${c}"><span class="half top"><span>${c}</span></span><span class="half bottom"><span>${c}</span></span></span>`
   ).join('');
@@ -2185,22 +2158,23 @@ function renderDashboardHtml(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>palv addon ${timeLabel} | BitChord Streaming Gateway</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+    <meta name="description" content="palv addon for BitChord: Discord session, personal manifest, search/stream/isrc resources, and source-dependent audio quality.">
+    <meta name="theme-color" content="#09090b">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
-    <link href="REDACTED" rel="stylesheet">
+    <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     <style>
         /* Real-Time Flip-Clock Counter (Authentic Split-Flap) */
         .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
         .flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem 0.4rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); overflow: hidden; min-width: 0; }
         .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; vertical-align: middle; flex-wrap: nowrap; }
-        .flip-unit { position: relative; width: 20px; height: 32px; display: inline-block; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); user-select: none; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #38bdf8; background: #090e17; perspective: 300px; transform-style: preserve-3d; flex-shrink: 0; }
+        .flip-unit { position: relative; width: 20px; height: 32px; display: inline-block; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); user-select: none; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #fafafa; background: #090e17; perspective: 300px; transform-style: preserve-3d; flex-shrink: 0; }
         .flip-unit::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.95); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 10; pointer-events: none; }
         .flip-unit .half { position: absolute; left: 0; right: 0; height: 16px; overflow: hidden; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
         .flip-unit .half.top { top: 0; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #152033 0%, #0e1624 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: none; transform-origin: 50% 100%; }
-        .flip-unit .half.bottom { top: 16px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #0b111c 0%, #070b12 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-top: none; transform-origin: 50% 0%; }
+        .flip-unit .half.bottom { top: 16px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #0b111c 0%, #09090b 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-top: none; transform-origin: 50% 0%; }
         .flip-unit .half span { position: absolute; left: 0; right: 0; height: 32px; line-height: 32px; text-align: center; }
         .flip-unit .half.top span { top: 0; }
         .flip-unit .half.bottom span { top: -16px; }
@@ -2219,7 +2193,7 @@ function renderDashboardHtml(
         /* Trending Masters Section */
         .trending-wrap { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 480px; overflow-y: auto; padding-right: 4px; }
         .trending-item { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; transition: background 0.2s, border-color 0.2s; }
-        .trending-item:hover { background: rgba(56, 189, 248, 0.04); border-color: rgba(56, 189, 248, 0.2); }
+        .trending-item:hover { background: rgba(255,255,255,0.05); border-color: rgba(56, 189, 248, 0.2); }
         .trending-rank { font-size: 0.85rem; font-weight: 800; color: #f59e0b; width: 24px; text-align: center; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; }
         .trending-cover { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex-shrink: 0; margin-left: 0.4rem; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
         .trending-meta { flex: 1; margin: 0 0.65rem; min-width: 0; }
@@ -2232,10 +2206,10 @@ function renderDashboardHtml(
     <div class="container">
         <header class="top-bar">
             <div class="badge-bar">
-                <div class="pulse" id="pingPulse"></div>
-                <span>Edge Latency:</span>
-                <span class="mono" id="pingMs">24 ms</span>
-                <span id="pingQuality" style="color: var(--emerald); border-left: 1px solid var(--border); padding-left: 0.5rem">Optimal</span>
+                <div class="pulse pulse-warn" id="pingPulse"></div>
+                <span>Gateway ping:</span>
+                <span class="mono" id="pingMs">-- ms</span>
+                <span id="pingQuality" style="color: var(--muted); border-left: 1px solid var(--border); padding-left: 0.5rem">Checking</span>
             </div>
             <nav class="nav-links">
                 <a href="/docs">Docs</a>
@@ -2243,18 +2217,18 @@ function renderDashboardHtml(
                 <a href="/status">Status</a>
                 <a href="/about">About</a>
                 <a href="/contact">Contact</a>
-                <span class="pill pill-emerald">100% FLAC</span>
+                <span class="pill pill-emerald">Quality varies by source</span>
             </nav>
         </header>
 
         <section class="hero">
             <div class="hero-tags">
                 <span class="pill pill-accent">palv addon</span>
-                <span class="pill pill-emerald">Bit-Perfect Audio</span>
+                <span class="pill pill-emerald">Lossless-first</span>
             </div>
             <h1>palv addon</h1>
-            <div class="credits">Lossless FLAC &bull; 12-Hour Auth Session &bull; BitChord Gateway</div>
-            <p class="lead">Credential-free lossless audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest.</p>
+            <div class="credits">Lossless-first &bull; 24-Hour Auth Session &bull; BitChord Gateway</div>
+            <p class="lead">Lossless-first audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest; Atmos, Hi-Res and Lossless depend on the source and track.</p>
         </section>
 
         ${error ? `
@@ -2268,9 +2242,9 @@ function renderDashboardHtml(
         <section class="card" style="border: 1px solid rgba(56, 189, 248, 0.3); background: rgba(56, 189, 248, 0.03);">
             <div class="card-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                Personal Streaming Endpoint (12-Hour Session)
+                Personal Streaming Endpoint (24-Hour Session)
             </div>
-            <p class="card-desc">Authenticate to issue your 24-hour manifest. Stream requests route directly through lossless edge mirrors.</p>
+            <p class="card-desc">Authenticate to issue your 24-hour manifest. The manifest exposes search, stream and isrc resources; downloads are allowed by the manifest, but availability still depends on BitChord and the source.</p>
             
             ${!user ? `
                 <div style="text-align: center; padding: 2.25rem 1rem">
@@ -2283,7 +2257,7 @@ function renderDashboardHtml(
                         </svg>
                         <span>Login with Discord</span>
                     </a>
-                    <p style="margin-top:1rem; font-size:0.85rem; color:var(--muted)">100% Free &bull; Used strictly to prevent bot abuse and maintain service uptime</p>
+                    <p style="margin-top:1rem; font-size:0.85rem; color:var(--muted)">Free with a Discord session &bull; checkpoint/ad steps may apply &bull; used to limit abuse</p>
                 </div>
             ` : `
                 <div class="token-meta">
@@ -2306,7 +2280,7 @@ function renderDashboardHtml(
 
                 ${activeToken ? `
                 <div class="addon-box" id="tokenLockBox">
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:#38bdf8; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
+                    <label style="font-size:0.75rem; text-transform:uppercase; color:#fafafa; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
                     <div class="url-display" id="tokenUrl" data-url="${tokenUrl}">${tokenUrl}</div>
 
                     <div class="btn-row" style="margin-top:0.75rem;">
@@ -2340,10 +2314,10 @@ function renderDashboardHtml(
                     </div>
                 ` : `
                 <div class="addon-box" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.03);">
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:#ef4444; font-weight:700; letter-spacing:0.04em;">12-Hour Session Inactive / Revoked</label>
+                    <label style="font-size:0.75rem; text-transform:uppercase; color:#ef4444; font-weight:700; letter-spacing:0.04em;">24-Hour Session Inactive / Revoked</label>
                     <p style="color:#94a3b8; font-size:0.85rem; margin: 8px 0 14px 0; line-height:1.5;">Your streaming session has expired or was revoked. Re-authenticate to renew access for 24 hours.</p>
                     <a href="/login" class="discord-btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px;">
-                        <span>⚡ Re-activate 12-Hour Access</span>
+                        <span>Re-activate 24-Hour Access</span>
                     </a>
                 </div>
                 `}
@@ -2353,7 +2327,7 @@ function renderDashboardHtml(
                         1. Open the <strong>BitChord</strong> app on your device.<br>
                         2. Tap <strong>Settings</strong> &rarr; <strong>Addons / Sources</strong>.<br>
                         3. Select <strong>Add Addon</strong> and paste your copied Addon URL (or Repository URL).<br>
-                        4. BitChord will instantly load your lossless and high-quality streaming library!
+                        4. BitChord will load the addon. Results and quality vary by source and track.
                     </div>
                 </div>
             `}
@@ -2386,10 +2360,10 @@ function renderDashboardHtml(
                 </div>
                 <div class="flip-card">
                     <div style="display:inline-flex; align-items:baseline; justify-content:center; gap:2px; height:34px; line-height:34px; margin-bottom:0.25rem;">
-                        <span id="flip-latency" style="font-size:1.35rem; font-weight:800; color:#38bdf8; font-family:'JetBrains Mono', monospace;">${initLatency}</span>
+                        <span id="flip-latency" style="font-size:1.35rem; font-weight:800; color:#fafafa; font-family:'JetBrains Mono', monospace;">${initLatency}</span>
                         <span style="font-size:0.75rem; color:#94a3b8; font-family:'JetBrains Mono', monospace; font-weight:700;">ms</span>
                     </div>
-                    <div class="flip-title">Edge Latency</div>
+                    <div class="flip-title">Gateway Ping</div>
                 </div>
             </div>
         </section>
@@ -2398,7 +2372,7 @@ function renderDashboardHtml(
         <section class="card" id="changelog-section" style="border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(56, 189, 248, 0.02);">
             <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
                 <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
                     <span style="font-weight:700;">Changelog</span>
                 </div>
                 <span class="pill pill-accent mono" id="changelog-badge" style="display:none; font-size:0.6rem;">Novo</span>
@@ -2408,274 +2382,95 @@ function renderDashboardHtml(
             </div>
         </section>
 
-        <!-- Trending on Addon (Live Edge Stream Telemetry) - Compact -->
-        <section class="card" id="trending-section" style="border: 1px solid rgba(245, 158, 11, 0.25); background: rgba(245, 158, 11, 0.02);">
-            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-                    <span style="font-weight:700;">Trending on Addon</span>
-                </div>
-                <span class="pill pill-accent mono" style="font-size:0.6rem;">7 dias</span>
-            </div>
-            <div class="trending-wrap" id="trending-container" style="max-height:380px;">
-                <div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem;">Loading trending tracks...</div>
-            </div>
-        </section>
-
-        <!-- Supported Providers with Live Latency Metrics (Every 3s) -->
-        <section class="card">
-            <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        <!-- Supported Providers -->
+        <section class="card" aria-labelledby="providers-title">
+            <div class="card-title" id="providers-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
                 Active Streaming Engines (BitChord Modules)
             </div>
-            <p class="card-desc">Dynamic multi-engine audio routing with bit-perfect lossless delivery and real-time edge telemetry:</p>
+            <p class="card-desc">Dynamic multi-engine audio routing with live sampled latency. Quality is per source and track, not a blanket guarantee:</p>
             <div class="provider-grid">
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-alpha"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Alpha Master Engine</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-alpha">${dist.netease}% traffic</span>
-                            <span class="pill pill-accent mono" id="lat-alpha">28 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine1"></div><strong style="color:#fff; font-size:0.95rem;">Engine A</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine1">${dist.engine1}% traffic</span><span class="pill pill-accent mono" id="lat-engine1">-- ms</span></div>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">24-bit / 192kHz FLAC</span>
-                        <span class="pill pill-accent">Spatial Audio</span>
-                    </div>
-                    <p class="provider-desc">Commercial studio masters, hi-res multi-channel spatial audio and anycast redundancy.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">FLAC when delivered</span><span class="pill">multi-route</span></div>
+                    <p class="provider-desc">Primary catalog route. Hi-Res is only claimed when the returned file supports it.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-beta"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Beta Lossless Engine</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-beta">${dist.joox}% traffic</span>
-                            <span class="pill pill-accent mono" id="lat-beta">46 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine2"></div><strong style="color:#fff; font-size:0.95rem;">Engine B</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine2">${dist.engine2}% traffic</span><span class="pill pill-accent mono" id="lat-engine2">-- ms</span></div>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">16-bit / 44.1kHz FLAC</span>
-                        <span class="pill">Anycast CDN</span>
-                    </div>
-                    <p class="provider-desc">Direct bit-perfect commercial music delivery uncompressed from edge mirrors.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">FLAC when delivered</span><span class="pill">signed route</span></div>
+                    <p class="provider-desc">Search and stream use the current signed format, with a fallback host.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-gamma"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Gamma Global Engine</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;">Lossless CDN</span>
-                            <span class="pill pill-accent mono">34 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine3"></div><strong style="color:#fff; font-size:0.95rem;">Engine C</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine3">${dist.engine3}% traffic</span><span class="pill pill-accent mono" id="lat-engine3">-- ms</span></div>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">Lossless FLAC</span>
-                        <span class="pill">Open Gateway</span>
-                    </div>
-                    <p class="provider-desc">Global open catalog streaming studio quality CD audio with rapid ISRC resolution.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Item-dependent</span><span class="pill">collection route</span></div>
+                    <p class="provider-desc">Collection items vary a lot. Verified hi-res items are separated from ordinary lossless or lossy files.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-classical"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Classical Hi-Res</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-classical">${dist.classical}% traffic</span>
-                            <span class="pill pill-accent mono" id="lat-classical">58 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine4"></div><strong style="color:#fff; font-size:0.95rem;">Engine D</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine4">${dist.engine4}% traffic</span><span class="pill pill-accent mono" id="lat-engine4">-- ms</span></div>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">24-bit / 96kHz FLAC</span>
-                        <span class="pill">Musopen & Archive</span>
-                    </div>
-                    <p class="provider-desc">Symphonic studio masters, concert hall recitals and complete Petrucci music libraries.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Repository modules</span><span class="pill">quality varies</span></div>
+                    <p class="provider-desc">The module repository includes several collections. Some are niche, empty for many queries, or not hi-res.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-tlmc"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Touhou & Doujin Vault</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;">4% traffic</span>
-                            <span class="pill pill-accent mono">42 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse"></div><strong style="color:#fff; font-size:0.95rem;">Collection Vault</strong></div>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Module</span>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">16-bit FLAC Rips</span>
-                        <span class="pill">TLMC Studio</span>
-                    </div>
-                    <p class="provider-desc">Verified lossless CD rips of Touhou Project circles and independent doujin productions.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Collection module</span><span class="pill">quality varies</span></div>
+                    <p class="provider-desc">Specialty collection route. Availability and format depend on the item.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-hikari"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Hikari J-Music CD Vault</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;">2% traffic</span>
-                            <span class="pill pill-accent mono">65 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse"></div><strong style="color:#fff; font-size:0.95rem;">Regional Collection</strong></div>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Module</span>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">Lossless CD Masters</span>
-                        <span class="pill">Hikari Akari</span>
-                    </div>
-                    <p class="provider-desc">Japanese anime soundtracks, vocaloid masters and rock singles ripped straight from physical CD.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Regional module</span><span class="pill">quality varies</span></div>
+                    <p class="provider-desc">Regional music collection route. Lossless or Hi-Res is only claimed when the file supports it.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-analog"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Analog Tape & Vinyl</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;">1% traffic</span>
-                            <span class="pill pill-accent mono">88 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse"></div><strong style="color:#fff; font-size:0.95rem;">Historical Collection</strong></div>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Module</span>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">24-bit / 96kHz</span>
-                        <span class="pill">15/30 ips Reels</span>
-                    </div>
-                    <p class="provider-desc">Audiophile analog reel-to-reel master tapes and 180g virgin vinyl transfers.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Collection module</span><span class="pill">item-dependent</span></div>
+                    <p class="provider-desc">Historical recordings and preservation collections. Transfer quality varies by item.</p>
                 </div>
-
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;">
-                            <div class="pulse" id="pulse-archive"></div>
-                            <strong style="color:#fff; font-size:0.95rem;">Archive Preservation</strong>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;">
-                            <span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-archive">${dist.archive}% traffic</span>
-                            <span class="pill pill-accent mono" id="lat-archive">72 ms</span>
-                        </div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse"></div><strong style="color:#fff; font-size:0.95rem;">Independent Modules</strong></div>
+                        <span class="pill pill-accent" style="font-size:0.65rem;">Modules</span>
                     </div>
-                    <div class="provider-tags">
-                        <span class="pill pill-emerald">Studio Master FLAC</span>
-                        <span class="pill">George Blood 78s</span>
-                    </div>
-                    <p class="provider-desc">Bit-perfect historical recordings, Library of Congress and early disc preservation.</p>
+                    <div class="provider-tags"><span class="pill pill-emerald">Independent collections</span><span class="pill">quality varies</span></div>
+                    <p class="provider-desc">Independent and repository modules. Some collections are niche or empty for many queries.</p>
                 </div>
             </div>
+            <p class="quality-note">Removed dead routes are not listed as active providers. Telegram and the trending job are currently disabled, so they are not promised here.</p>
         </section>
 
-        <!-- Anycast Global Edge Network & Real PoP Locations -->
-        <section class="card">
-            <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                Primary Anycast Edge PoP Locations
-            </div>
-            <p class="card-desc">Direct low-latency routing through major Tier-1 Anycast points of presence across North America, South America, Europe and Asia:</p>
-            <div class="pop-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.75rem;">
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">GRU &bull; São Paulo</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">Brazil &bull; South America Hub</div>
-                    </div>
-                    <span class="pill pill-emerald mono" style="font-size: 0.75rem;">12 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">GIG &bull; Rio de Janeiro</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">Brazil &bull; Regional Edge</div>
-                    </div>
-                    <span class="pill pill-emerald mono" style="font-size: 0.75rem;">16 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">MIA &bull; Miami, FL</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">United States &bull; NAP Americas</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">48 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">IAD &bull; Ashburn, VA</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">United States &bull; US East Core</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">52 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">FRA &bull; Frankfurt</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">Germany &bull; DE-CIX Central EU</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">85 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">LHR &bull; London</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">United Kingdom &bull; LINX Transit</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">82 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">NRT &bull; Tokyo</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">Japan &bull; JPNAP East Asia</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">135 ms</span>
-                </div>
-                <div class="pop-card" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-weight: 700; color: #fff; font-size: 0.9rem;">SIN &bull; Singapore</div>
-                        <div style="font-size: 0.7rem; color: #94a3b8;">Singapore &bull; SGIX Southeast Asia</div>
-                    </div>
-                    <span class="pill pill-accent mono" style="font-size: 0.75rem;">142 ms</span>
-                </div>
-            </div>
-        </section>
-        </section>
-
-        <!-- Platform Capabilities & Engineering Highlights -->
-        <section class="card" style="border: 1px solid rgba(16, 185, 129, 0.25); background: rgba(16, 185, 129, 0.02);">
-            <div class="card-title">
+        <section class="card" aria-labelledby="quality-title">
+            <div class="card-title" id="quality-title">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                Core Architecture & Gateway Performance
+                Core Architecture & Quality
             </div>
-            <p class="card-desc">Engineered for authentic bit-perfect streaming with edge security and multi-proxy redundancy:</p>
-
-            <div class="benefits-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Bit-Perfect Passthrough</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">Zero Transcode</span>
-                    </div>
-                    <p class="benefit-desc">Audio payloads stream untouched in raw FLAC without lossy re-encoding or downsampling, preserving original acoustic dynamics.</p>
-                </div>
-
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Anycast Failover Pool</span>
-                        <span class="pill pill-accent" style="font-size:0.65rem;">Sub-Second Race</span>
-                    </div>
-                    <p class="benefit-desc">Concurrent mirror dispatch races queries across Anycast endpoints, automatically switching routes if upstream delays occur.</p>
-                </div>
-
-                <div class="benefit-card">
-                    <div class="benefit-header">
-                        <span class="benefit-title">Edge Rate Limiting</span>
-                        <span class="pill pill-emerald" style="font-size:0.65rem;">100 Req/Min</span>
-                    </div>
-                    <p class="benefit-desc">Cloudflare edge rate limiting and D1 telemetry safeguard network capacity so human listeners stream with zero congestion.</p>
-                </div>
+            <p class="card-desc">Engineered for BitChord with source-aware ranking, session limits and provider health checks:</p>
+            <div class="benefits-grid">
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Atmos / Hi-Res</span><span class="pill pill-emerald" style="font-size:0.65rem;">When delivered</span></div><p class="benefit-desc">Shown only when the source returns that format for the track. It is not guaranteed for every search result.</p></div>
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Lossless-first ranking</span><span class="pill pill-accent" style="font-size:0.65rem;">Per track</span></div><p class="benefit-desc">FLAC and verified hi-res candidates are preferred, with fallbacks when a source only returns a lower format.</p></div>
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Session and limits</span><span class="pill pill-emerald" style="font-size:0.65rem;">24h token</span></div><p class="benefit-desc">Discord login issues a personal 24-hour manifest. Rate limits and checkpoint steps protect the gateway from abuse.</p></div>
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Search / Stream / ISRC</span><span class="pill pill-accent" style="font-size:0.65rem;">Manifest</span></div><p class="benefit-desc">One personal manifest exposes the three BitChord resources used by the addon.</p></div>
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Provider health</span><span class="pill pill-emerald" style="font-size:0.65rem;">Dead routes removed</span></div><p class="benefit-desc">Main routes are sampled live, and confirmed dead providers are not listed as active.</p></div>
+                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Disabled jobs stay disabled</span><span class="pill pill-amber" style="font-size:0.65rem;">Not promised</span></div><p class="benefit-desc">Telegram and the trending job are currently disabled, so the landing does not announce them as active.</p></div>
             </div>
         </section>
 
@@ -2724,9 +2519,9 @@ function renderDashboardHtml(
             <!-- Device Fingerprint Card -->
             <div style="margin-top:1rem; padding:1rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px;">
                 <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                     <strong style="color:#fff;">Device Fingerprint</strong>
-                    <span class="pill" style="font-size:0.6rem; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#38bdf8;">Único por dispositivo</span>
+                    <span class="pill" style="font-size:0.6rem; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#fafafa;">Único por dispositivo</span>
                 </div>
                 <div style="font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:#94a3b8; word-break:break-all;" id="device-fingerprint">Gerando...</div>
             </div>
@@ -2813,7 +2608,7 @@ function renderDashboardHtml(
             }
         }
 
-        var userLatency = 18;
+        var userLatency = 0;
         function updateFlipStats() {
             var t0 = performance.now();
             fetch('/api/stats')
@@ -2827,19 +2622,10 @@ function renderDashboardHtml(
                     if (pingEl) pingEl.textContent = userLatency + ' ms';
                     if (pingQual) {
                         if (userLatency < 45) { pingQual.textContent = 'Optimal'; pingQual.style.color = 'var(--emerald)'; }
-                        else if (userLatency < 100) { pingQual.textContent = 'Good'; pingQual.style.color = '#38bdf8'; }
+                        else if (userLatency < 100) { pingQual.textContent = 'Good'; pingQual.style.color = '#fafafa'; }
                         else { pingQual.textContent = 'Degraded'; pingQual.style.color = '#f59e0b'; }
                     }
 
-                    // Dynamically set provider pings based on user's live connection
-                    var setLat = function(id, offset) {
-                        var el = document.getElementById(id);
-                        if (el) el.textContent = Math.max(12, userLatency + offset) + ' ms';
-                    };
-                    setLat('lat-alpha', 4);
-                    setLat('lat-beta', 14);
-                    setLat('lat-classical', 24);
-                    setLat('lat-archive', 36);
 
                     // Update provider distribution percentages with real telemetry
                     if (d && d.distribution) {
@@ -2847,10 +2633,10 @@ function renderDashboardHtml(
                             var el = document.getElementById(id);
                             if (el) el.textContent = (val !== undefined ? val : 0) + '% traffic';
                         };
-                        setDist('dist-alpha', d.distribution.netease);
-                        setDist('dist-beta', d.distribution.joox);
-                        setDist('dist-classical', d.distribution.classical);
-                        setDist('dist-archive', d.distribution.archive);
+                        setDist('dist-engine1', d.distribution.engine1);
+                        setDist('dist-engine2', d.distribution.engine2);
+                        setDist('dist-engine3', d.distribution.engine3);
+                        setDist('dist-engine4', d.distribution.engine4);
                     }
 
                     if (window.ACTIVE_TOKEN && !window._initialPingReported) {
@@ -2873,47 +2659,8 @@ function renderDashboardHtml(
             return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
-        function loadTrendingTracks() {
-            fetch('/api/trending')
-                .then(function(r) { return r.json(); })
-                .then(function(d) {
-                    var container = document.getElementById('trending-container');
-                    if (!container) return;
-                    if (!d.tracks || d.tracks.length === 0) {
-                        container.innerHTML = '<div style="text-align:center; padding:0.75rem; color:#94a3b8; font-size:0.8rem;">No stream activity recorded yet. Play tracks in BitChord to populate the ranking!</div>';
-                        return;
-                    }
-                    var html = '';
-                    for (var i = 0; i < d.tracks.length; i++) {
-                        var t = d.tracks[i];
-                        var listeners = t.live_listeners || 1;
-                        var coverImg = t.artwork_url 
-                            ? '<img class="trending-cover" src="' + esc(t.artwork_url) + '" alt="cover" loading="lazy" onerror="this.remove()">'
-                            : '<div class="trending-cover" style="display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#64748b;">&#9835;</div>';
-                        html += '<div class="trending-item">' +
-                            '<div class="trending-rank">#' + (i + 1) + '</div>' +
-                            coverImg +
-                            '<div class="trending-meta">' +
-                                '<div class="trending-name">' + esc(t.title || 'Studio Master Track') + '</div>' +
-                                '<div class="trending-sub">' + esc(t.artist || 'BitChord Lossless') + ' &bull; <span style="font-family:monospace; color:#64748b;">' + esc(t.track_id) + '</span></div>' +
-                            '</div>' +
-                            '<div class="trending-badges">' +
-                                '<span class="pill pill-emerald" style="font-size:0.65rem;">' + (t.is_REDACTED ? '24-bit FLAC' : '320k') + '</span>' +
-                                '<span class="pill pill-accent" style="font-size:0.65rem;">' + esc(t.host_provider || 'CDN') + '</span>' +
-                                '<span class="pill" style="font-size:0.65rem; background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3); font-weight:700;">&#128308; ' + listeners + ' listening</span>' +
-                                '<span style="font-size:0.75rem; font-weight:700; color:#10b981; font-family:monospace;">' + t.hits + ' hits</span>' +
-                            '</div>' +
-                        '</div>';
-                    }
-                    container.innerHTML = html;
-                })
-                .catch(function() {});
-        }
-
         updateFlipStats();
         setInterval(function() { if (!document.hidden) updateFlipStats(); }, 20000);
-        loadTrendingTracks();
-        setInterval(function() { if (!document.hidden) loadTrendingTracks(); }, 60000);
 
         // Changelog Timeline (Horizontal Cards)
         function loadChangelog() {
@@ -2939,7 +2686,7 @@ function renderDashboardHtml(
                         var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
                         var timeStr = ts.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
                         var typeLabel = e.type === 'feat' ? 'Feature' : (e.type === 'fix' ? 'Fix' : (e.type === 'chore' ? 'Chore' : (e.type === 'refactor' ? 'Refactor' : (e.type === 'docs' ? 'Docs' : (e.type === 'perf' ? 'Perf' : e.type)))));
-                        var typeColor = e.type === 'feat' ? '#38bdf8' : (e.type === 'fix' ? '#ef4444' : (e.type === 'chore' ? '#f59e0b' : (e.type === 'refactor' ? '#a855f7' : (e.type === 'docs' ? '#10b981' : (e.type === 'perf' ? '#14b8a6' : '#64748b')))));
+                        var typeColor = e.type === 'feat' ? '#fafafa' : (e.type === 'fix' ? '#ef4444' : (e.type === 'chore' ? '#f59e0b' : (e.type === 'refactor' ? '#a855f7' : (e.type === 'docs' ? '#10b981' : (e.type === 'perf' ? '#14b8a6' : '#64748b')))));
                         var commitShort = e.commit_hash ? e.commit_hash.slice(0, 7) : '';
                         var isNew = e.committed_at > parseInt(lastSeen);
                         if (isNew) hasNew = true;
@@ -3016,7 +2763,7 @@ function renderDashboardHtml(
                 var statusBadge = document.getElementById('session-status-badge');
                 if (countdownEl) countdownEl.textContent = formatDuration(remaining);
                 if (remainingEl) remainingEl.textContent = formatDuration(remaining);
-                var totalSec = 12 * 3600;
+                var totalSec = 24 * 3600;
                 var pct = Math.max(0, Math.min(100, (remaining / totalSec) * 100));
                 var circumference = 2 * Math.PI * 54;
                 var offset = circumference * (1 - pct / 100);
@@ -3192,7 +2939,7 @@ function renderDashboardHtml(
             loadChangelog();
         }
     </script>
-    <script src="/js/index.min.js?v=2.3"></script>
+    <script src="/js/index.min.js?v=4.0"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>`;
@@ -3222,7 +2969,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
 
     let avatarHtml = '';
     if (isAdminGenerated) {
-      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #38bdf8; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
+      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #fafafa; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
     } else {
       let avatarUrl = u.avatar;
       if (!avatarUrl || !avatarUrl.startsWith('http')) {
@@ -3233,7 +2980,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
     }
 
     const displayUser = (u.username && u.username !== u.id) ? u.username : (isAdminGenerated ? 'Link Sem Auth' : `@user_${(u.id || '').slice(0, 6)}`);
-    const displayId = isAdminGenerated ? `<span style="color:#38bdf8; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
+    const displayId = isAdminGenerated ? `<span style="color:#fafafa; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
     const realPing = u.latest_latency || (u.latency_ms && u.latency_ms > 0 ? u.latency_ms : null);
     const pingText = realPing ? `${realPing}ms` : '--';
 
@@ -3264,7 +3011,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
         <span style="font-size:11px; font-weight:700; color:${renewColor}; font-family:monospace;">${renewText}</span>
       </td>
       <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="font-family:monospace; font-size:11px; font-weight:700; color:#38bdf8;">${ipv4}</td>
+      <td style="font-family:monospace; font-size:11px; font-weight:700; color:#fafafa;">${ipv4}</td>
       <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${u.os || 'Android'}</span></td>
       <td style="font-size:11px;">${u.client || 'BitChord'}</td>
       <td style="font-size:11px; font-weight:600;">${u.requests || 1}</td>
@@ -3309,14 +3056,14 @@ function renderAdminTrendingRows(trendingItems: any[], now: number): string {
     const timeAgo = agoMin < 1 ? 'just now' : agoMin < 60 ? `${agoMin}m ago` : `${Math.round(agoMin / 60)}h ago`;
     const listeners = Number(item.listeners) || 0;
     const userBadges = (item.users || []).slice(0, 4).map((uid: string) => `<span style="font-family:monospace; font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; color:#94a3b8; margin-right:4px;">${esc(uid.slice(0, 6))}...</span>`).join('');
-    const moreUsers = listeners > 4 ? `<span style="font-size:11px; color:#38bdf8;">+${listeners - 4} more</span>` : '';
+    const moreUsers = listeners > 4 ? `<span style="font-size:11px; color:#fafafa;">+${listeners - 4} more</span>` : '';
     const title = esc(item.title || item.trackId);
     const artist = esc(item.artist);
     const artistLine = artist
       ? `<div style="font-size:11px; color:#94a3b8; margin-top:2px;">${artist} · <span style="font-family:monospace;">${esc(item.trackId)}</span></div>`
       : `<div style="font-family:monospace; font-size:11px; color:#94a3b8; margin-top:2px;">${esc(item.trackId)}</div>`;
     return `<tr>
-      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
+      <td style="font-weight:700; color:#fafafa;">#${idx + 1}</td>
       <td><div style="font-weight:600; color:#fff; font-size:13px;">${title}</div>${artistLine}</td>
       <td style="font-weight:700; color:#10b981; white-space:nowrap;">${item.playCount} streams</td>
       <td style="color:#94a3b8; font-size:12px; white-space:nowrap;">${timeAgo}</td>
@@ -3341,7 +3088,7 @@ function renderAdminIpAuditRows(users: any[], ipBans: string[]): string {
       <td style="font-size:11px; color:#94a3b8;">#${idx + 1}</td>
       <td style="font-weight:600; color:#fff; font-size:12px;">${dispUser} <span style="font-family:monospace; color:#64748b; font-size:10px;">(${u.id})</span></td>
       <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#38bdf8;">${ipv4}</td>
+      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#fafafa;">${ipv4}</td>
       <td>
         <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;">
           ${isIpBanned ? 'Unban IP' : 'Ban IP'}
@@ -3408,13 +3155,14 @@ function renderAdminHtml(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - BitChord Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; box-sizing: border-box; }
-        .box { background: #0f1726; padding: 2rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); width: 100%; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; box-sizing: border-box; }
+        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); padding: 2rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); width: 100%; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         input { width: 100%; box-sizing: border-box; padding: 12px 14px; margin: 12px 0; background: #040711; border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; font-size: 0.95rem; }
-        input:focus { outline: none; border-color: #38bdf8; }
-        button { width: 100%; padding: 12px; background: #38bdf8; color: #040711; border: none; font-weight: 700; cursor: pointer; border-radius: 8px; font-size: 0.95rem; }
-        button:hover { background: #7dd3fc; }
+        input:focus { outline: none; border-color: #fafafa; }
+        button { width: 100%; padding: 12px; background: #fafafa; color: #040711; border: none; font-weight: 700; cursor: pointer; border-radius: 8px; font-size: 0.95rem; }
+        button:hover { background: #e4e4e7; }
     </style>
 </head>
 <body>
@@ -3425,6 +3173,7 @@ function renderAdminHtml(
         <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
         <button type="submit">Sign In</button>
     </form>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`;
   }
@@ -3458,14 +3207,14 @@ function renderAdminHtml(
     if (Object.keys(osCount).length === 0) osCount['Android'] = 1;
   }
   const totalOs = Object.values(osCount).reduce((a, b) => a + b, 0) || 1;
-  const osColors: Record<string, string> = { Android: '#10b981', Windows: '#38bdf8', iOS: '#f59e0b', Linux: '#a855f7', macOS: '#ec4899' };
+  const osColors: Record<string, string> = { Android: '#10b981', Windows: '#fafafa', iOS: '#f59e0b', Linux: '#a855f7', macOS: '#ec4899' };
 
   // Engine Stream Distribution
   const engineCount: Record<string, number> = analytics?.platformStats || {};
   const totalEngines = Object.values(engineCount).reduce((a, b) => a + b, 0);
   const engineColors: Record<string, string> = {
-    'Alpha Master': '#10b981',
-    'Beta Lossless': '#38bdf8',
+    'NetEase': '#10b981',
+    'JOOX': '#fafafa',
     'Internet Archive': '#94a3b8',
     'Classical Hi-Res': '#f59e0b',
     'Other Engines': '#a855f7'
@@ -3481,7 +3230,7 @@ function renderAdminHtml(
   }
   const totalClients = Object.values(clientCount).reduce((a, b) => a + b, 0);
   const clientColors: Record<string, string> = {
-    'BitChord': '#38bdf8',
+    'BitChord': '#fafafa',
     'Mobile Browser': '#10b981',
     'Browser': '#a855f7',
     'Script/Bot': '#ef4444',
@@ -3494,7 +3243,7 @@ function renderAdminHtml(
     const barHeight = Math.max(cnt > 0 ? 6 : 2, Math.round((cnt / maxHourly) * 75));
     const y = 90 - barHeight;
     const x = h * 22 + 8;
-    return `<rect x="${x}" y="${y}" width="16" height="${barHeight}" rx="3" fill="#38bdf8" opacity="${cnt > 0 ? '0.85' : '0.2'}"><title>${String(h).padStart(2, '0')}:00 - ${cnt} requests</title></rect>`;
+    return `<rect x="${x}" y="${y}" width="16" height="${barHeight}" rx="3" fill="#fafafa" opacity="${cnt > 0 ? '0.85' : '0.2'}"><title>${String(h).padStart(2, '0')}:00 - ${cnt} requests</title></rect>`;
   }).join('');
 
   const rows = renderAdminUserRows(users, bans, ipBans, now);
@@ -3515,13 +3264,13 @@ function renderAdminHtml(
     if (prov === 'catbox' || rawUrl.includes('files.catbox.moe')) {
       badgeHtml = '<span class="pill pill-emerald" style="font-weight:700;">🐱 Catbox Mirror</span>';
     } else if (prov === 'litterbox' || rawUrl.includes('litter.catbox.moe')) {
-      badgeHtml = '<span class="pill" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); font-weight:700;">📦 Litterbox (72h)</span>';
+      badgeHtml = '<span class="pill" style="background:rgba(56,189,248,0.15); color:#fafafa; border:1px solid rgba(56,189,248,0.35); font-weight:700;">📦 Litterbox (72h)</span>';
     }
 
     const listeners7d = Number(c.listeners_7d) || 0;
 
     return `<tr>
-      <td style="font-weight:700; color:#38bdf8;">#${idx + 1}</td>
+      <td style="font-weight:700; color:#fafafa;">#${idx + 1}</td>
       <td>
         <div style="font-weight:700; color:#fff;">${c.title || 'Master Audio Track'}</div>
         <div style="color:#94a3b8; font-size:10px;">${c.artist || 'BitChord Lossless'} &bull; <span style="font-family:monospace; color:#64748b;">${c.track_id}</span></div>
@@ -3532,7 +3281,7 @@ function renderAdminHtml(
           <a href="${c.direct_url}" target="_blank" rel="noopener" style="font-family:monospace; font-size:10px; text-decoration:none; color:#94a3b8;" title="${c.direct_url}">Open Stream Link &#8599;</a>
         </div>
       </td>
-      <td style="font-weight:700; color:#38bdf8; font-family:monospace;">${listeners7d} ${listeners7d === 1 ? 'pessoa' : 'pessoas'}</td>
+      <td style="font-weight:700; color:#fafafa; font-family:monospace;">${listeners7d} ${listeners7d === 1 ? 'pessoa' : 'pessoas'}</td>
       <td style="font-weight:700; color:#10b981; font-family:monospace;">${c.hits || 1} hits</td>
       <td style="font-family:monospace; font-size:11px; color:#cbd5e1;">${remText}</td>
       <td>
@@ -3551,27 +3300,28 @@ function renderAdminHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
-        .stat-card { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.85rem 1rem; }
+        .stat-card { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.85rem 1rem; }
         .stat-num { font-size: 1.5rem; font-weight: 800; color: #fff; margin-top: 0.15rem; }
         .stat-label { font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; font-weight: 600; }
         .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.85rem; margin-bottom: 1.5rem; }
-        .chart-box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 1rem; }
+        .chart-box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 1rem; }
         .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
         .chart-title { font-size: 0.85rem; font-weight: 700; color: #fff; }
         .progress-bar-wrap { margin-bottom: 0.5rem; }
         .progress-bar-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 0.2rem; }
         .progress-track { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
         .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
-        .table-wrap { overflow-x: auto; width: 100%; margin-top: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: #0f1726; }
+        .table-wrap { overflow-x: auto; width: 100%; margin-top: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); }
         table { width: 100%; border-collapse: collapse; min-width: 720px; }
         th, td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 11px; text-align: left; }
-        th { color: #94a3b8; background: #070b12; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+        th { color: #94a3b8; background: #09090b; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
         tbody tr:nth-child(even) { background: rgba(255,255,255,0.015); }
-        tbody tr:hover { background: rgba(56,189,248,0.05); }
-        a { color: #38bdf8; }
+        tbody tr:hover { background: rgba(255,255,255,0.05); }
+        a { color: #fafafa; }
         .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; }
         .pill-emerald { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
     </style>
@@ -3587,7 +3337,7 @@ function renderAdminHtml(
                 <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
                 <span id="live-text">Live Telemetry (3s)</span>
             </div>
-            <a href="/" style="color:#38bdf8; text-decoration:none; font-size:11px; font-weight:600;">Home</a>
+            <a href="/" style="color:#fafafa; text-decoration:none; font-size:11px; font-weight:600;">Home</a>
             <a href="/status" style="color:#10b981; text-decoration:none; font-size:11px; font-weight:600;">Status</a>
             <a href="/admin?action=logout" style="color:#f43f5e; text-decoration:none; font-weight:700; font-size:11px; padding:4px 10px; border:1px solid rgba(244,63,94,0.3); border-radius:5px;">Sign Out</a>
         </div>
@@ -3605,8 +3355,8 @@ function renderAdminHtml(
           const deepLink = rawUrl.replace('https://', 'bitchord://');
           return `
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-              <input type="text" id="genLinkUrl" value="${rawUrl}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#38bdf8; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
-              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copiado!';" style="padding:7px 12px; background:#38bdf8; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Link</button>
+              <input type="text" id="genLinkUrl" value="${rawUrl}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
+              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copiado!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Link</button>
               <button onclick="navigator.clipboard.writeText('${deepLink}'); this.innerText='Deep Link Copiado!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Deep Link</button>
             </div>
           `;
@@ -3639,7 +3389,7 @@ function renderAdminHtml(
     </div>
 
     <!-- Management Action Controls -->
-    <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: #0f1726; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
+    <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
         <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Controls:</span>
         <span style="padding:4px 8px; border-radius:5px; font-weight:700; font-size:11px; background:${isRegClosed ? '#ef4444' : '#10b981'}; color:#fff;">
             Modo Manutenção: ${isRegClosed ? 'ON' : 'OFF'}
@@ -3687,7 +3437,7 @@ function renderAdminHtml(
         </div>
         <div class="stat-card">
             <div class="stat-label">Active users (24h)</div>
-            <div class="stat-num" id="kpi-active-24h" style="color: #38bdf8;">${active24h}</div>
+            <div class="stat-num" id="kpi-active-24h" style="color: #fafafa;">${active24h}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Streams Today / Total</div>
@@ -3695,7 +3445,7 @@ function renderAdminHtml(
         </div>
         <div class="stat-card">
             <div class="stat-label">Average Edge Latency</div>
-            <div class="stat-num" id="kpi-avg-latency" style="color: #38bdf8;">${avgLatency} ms</div>
+            <div class="stat-num" id="kpi-avg-latency" style="color: #fafafa;">${avgLatency} ms</div>
         </div>
     </div>
 
@@ -3712,7 +3462,7 @@ function renderAdminHtml(
                 const status = cooling ? 'cooldown' : m.consecutiveFails > 0 ? 'degraded' : 'healthy';
                 return `<span class="pill" style="background:rgba(255,255,255,0.04); color:${color}; border:1px solid ${color}55;" title="fails=${m.consecutiveFails}, ok=${m.successCount}">${name}: ${status} · ${m.avgLatencyMs}ms</span>`;
             }).join('')}
-            ${Object.entries(analytics?.platformStats || {}).map(([name, cnt]) => `<span class="pill" style="background:rgba(56,189,248,0.1); color:#38bdf8; border:1px solid rgba(56,189,248,0.3);">${name}: ${cnt} streams</span>`).join('')}
+            ${Object.entries(analytics?.platformStats || {}).map(([name, cnt]) => `<span class="pill" style="background:rgba(56,189,248,0.1); color:#fafafa; border:1px solid rgba(56,189,248,0.3);">${name}: ${cnt} streams</span>`).join('')}
         </div>
         <div style="padding:0 12px 12px; font-size:11px; color:#64748b;">
             Only engines wired into the gateway appear here. Client-side QuickJS modules are served at /modules/* and run on the device.
@@ -3730,10 +3480,10 @@ function renderAdminHtml(
               if (!tgStatus) return '<span class="pill" style="color:#f59e0b;">Telegram indisponível neste runtime</span>';
               const tgColor = !tgStatus.enabled ? '#64748b' : tgStatus.connected ? '#10b981' : '#ef4444';
               const tgLabel = !tgStatus.enabled ? 'disabled' : tgStatus.connected ? 'connected' : 'offline';
-              const ffColor = !ffStatus?.enabled ? '#64748b' : '#38bdf8';
+              const ffColor = !ffStatus?.enabled ? '#64748b' : '#fafafa';
               return `
                 <span class="pill" style="color:${tgColor}; border:1px solid ${tgColor}55;">telegram: ${tgLabel}</span>
-                <span class="pill" style="color:#38bdf8; border:1px solid rgba(56,189,248,0.3);">conta: ${tgStatus.user || 'n/d'}</span>
+                <span class="pill" style="color:#fafafa; border:1px solid rgba(56,189,248,0.3);">conta: ${tgStatus.user || 'n/d'}</span>
                 <span class="pill" style="color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">canais: ${tgStatus.channels || 0} · streams ativos: ${tgStatus.activeStreams || 0}</span>
                 <span class="pill" style="color:${ffColor}; border:1px solid ${ffColor}55;">mirror ffast: ${ffStatus?.enabled ? 'on' : 'off'} · ${ffStatus?.files || 0} arquivos</span>
                 ${tgStatus.lastError ? `<span class="pill" style="color:#ef4444; border:1px solid rgba(239,68,94,0.4);" title="${String(tgStatus.lastError).slice(0, 180)}">último erro: ${String(tgStatus.lastError).slice(0, 70)}</span>` : ''}
@@ -3762,11 +3512,11 @@ function renderAdminHtml(
                     <tr>
                         <td style="max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${String(r.name || '').replace(/"/g, '&quot;')}">${String(r.name || '-').slice(0, 60)}</td>
                         <td style="font-size:11px; color:#94a3b8;">${String(r.channel || r.source || '-')} <br/>${r.channelIndex ?? '-'}:${r.messageId ?? '-'}</td>
-                        <td><a href="${String(r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? r.directUrl : r.url)}" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:none; font-size:11px;">${r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? 'direto' : 'arquivo'}</a></td>
+                        <td><a href="${String(r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? r.directUrl : r.url)}" target="_blank" rel="noopener" style="color:#fafafa; text-decoration:none; font-size:11px;">${r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? 'direto' : 'arquivo'}</a></td>
                         <td style="font-size:11px; color:#94a3b8;">${r.expiry ? new Date(r.expiry).toLocaleString('pt-BR') : '-'}</td>
                         <td style="white-space:nowrap;">
                             <a href="/admin?action=ffast_resolve&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.35); color:#a855f7; font-weight:700; font-size:11px; text-decoration:none;">Resolver</a>
-                            <a href="/admin?action=ffast_check&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#38bdf8; font-weight:700; font-size:11px; text-decoration:none;">Check</a>
+                            <a href="/admin?action=ffast_check&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#fafafa; font-weight:700; font-size:11px; text-decoration:none;">Check</a>
                             <a href="/admin?action=ffast_refresh&key=${encodeURIComponent(r.key)}" onclick="return confirm('Rebaixar do MTProto e reenviar esta faixa para o FFast?')" style="padding:4px 8px; border-radius:5px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#10b981; font-weight:700; font-size:11px; text-decoration:none;">Renovar</a>
                         </td>
                     </tr>
@@ -3844,7 +3594,7 @@ function renderAdminHtml(
             </div>
             ${Object.entries(clientCount).map(([client, count]) => {
               const pct = totalClients > 0 ? Math.round((count / totalClients) * 100) : 0;
-              const color = clientColors[client] || '#38bdf8';
+              const color = clientColors[client] || '#fafafa';
               return `
                 <div class="progress-bar-wrap">
                     <div class="progress-bar-label">
@@ -3924,7 +3674,7 @@ function renderAdminHtml(
             <h3 style="margin:0; font-size:1.05rem;">Connected Users & Telemetry</h3>
             <span style="font-size:11px; color:#94a3b8;">Status atualizado em tempo real (telemetria ao vivo a cada 3s) &bull; IPs censurados por padrão</span>
         </div>
-        <button type="button" onclick="toggleIpModal()" style="padding:5px 12px; background:#1e293b; color:#38bdf8; border:1px solid rgba(56,189,248,0.3); border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+        <button type="button" onclick="toggleIpModal()" style="padding:5px 12px; background:#1e293b; color:#fafafa; border:1px solid rgba(56,189,248,0.3); border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
             <span>🛡️</span> <span>Ver IPs (Painel de Auditoria)</span>
         </button>
     </div>
@@ -3933,8 +3683,8 @@ function renderAdminHtml(
     <div id="ipAuditBlock" style="display:none; margin: 0.75rem 0 1.25rem 0; padding: 1rem; background: #0b1120; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px;">
             <div style="display:flex; align-items:center; gap:8px;">
-                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span>
-                <span style="font-weight:700; font-size:12px; color:#38bdf8; text-transform:uppercase; letter-spacing:0.04em;">Auditoria de Rede &bull; IPs Desmascarados (Formato IPv4 Limpo)</span>
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#fafafa; box-shadow:0 0 8px #fafafa;"></span>
+                <span style="font-weight:700; font-size:12px; color:#fafafa; text-transform:uppercase; letter-spacing:0.04em;">Auditoria de Rede &bull; IPs Desmascarados (Formato IPv4 Limpo)</span>
             </div>
             <button onclick="toggleIpModal()" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:13px; font-weight:700;" title="Fechar">✕ Fechar</button>
         </div>
@@ -4065,6 +3815,7 @@ function renderAdminHtml(
         }
         setInterval(fetchLiveTelemetry, 10000);
     </script>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`;
 }
@@ -4097,11 +3848,11 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <title>Verification Checkpoint (12h) | palv addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <title>Verification Checkpoint (24h) | palv addon</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
-    <link href="REDACTED" rel="stylesheet">
+    <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     ${isStep2 ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : ''}
 </head>
@@ -4117,7 +3868,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                 <a href="/docs">Docs</a>
                 <a href="/help">Help & FAQ</a>
                 <a href="/about">About</a>
-                <span class="pill pill-emerald">100% FLAC</span>
+                <span class="pill pill-emerald">Quality varies by source</span>
             </nav>
         </header>
 
@@ -4213,7 +3964,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                             Verification Completed Successfully!
                         </div>
                         <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
-                            Please wait <span id="finalCount" class="mono" style="font-weight: 700; color: #fff;">10</span>s while the 12-hour manifest is cryptographically signed.
+                            Please wait <span id="finalCount" class="mono" style="font-weight: 700; color: #fff;">10</span>s while the 24-hour manifest is cryptographically signed.
                         </p>
                         <button id="btnFinalSubmit" disabled class="btn btn-emerald" style="opacity: 0.45; cursor: not-allowed; width: 100%; padding: 1rem; font-size: 1rem; font-weight: 700;" onclick="submitVerification()">
                             Releasing in 10s...
@@ -4241,7 +3992,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                           btn.disabled = false;
                           btn.style.opacity = '1';
                           btn.style.cursor = 'pointer';
-                          btn.textContent = 'Unlock my BitChord Addon (12 Hours)';
+                          btn.textContent = 'Unlock my BitChord Addon (24 Hours)';
                         }
                       }
                     }, 1000);
@@ -4251,7 +4002,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
                     var btn = document.getElementById('btnFinalSubmit');
                     if (btn) {
                       btn.disabled = true;
-                      btn.textContent = 'Signing 12-hour session token...';
+                      btn.textContent = 'Signing 24-hour session token...';
                     }
                     fetch('/checkpoint/verify', {
                       method: 'POST',
@@ -4283,10 +4034,11 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         </section>
 
         <footer class="footer">
-            <p>palv addon gateway &bull; 100% FLAC Streaming &bull; BitChord High-Fidelity Gateway</p>
+            <p>palv addon gateway &bull; quality depends on source and track</p>
         </footer>
     </div>
-    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGYXKCr8QDZfv6oBL6wtbiJM2YZnSPegUhyQ36UtvLE9cf8ClAzNeDxW"></script>
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`;
 }
@@ -4305,10 +4057,10 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>Session Activated &bull; BitChord Addon Gateway</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
-    <link href="REDACTED" rel="stylesheet">
+    <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 </head>
 <body class="dark-theme">
@@ -4332,14 +4084,14 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
                 &#10003;
             </div>
             <div class="hero-tags" style="justify-content: center; margin-bottom: 1rem;">
-                <span class="pill pill-emerald">12-Hour Session Active</span>
-                <span class="pill pill-accent">Hi-Res Lossless</span>
+                <span class="pill pill-emerald">24-Hour Session Active</span>
+                <span class="pill pill-accent">Quality varies by source</span>
             </div>
             <h1 style="font-size: 1.85rem; font-weight: 800; color: #fff; margin: 0 0 0.75rem 0;">
                 Verification Completed
             </h1>
             <p style="color: var(--muted); font-size: 1rem; max-width: 540px; margin: 0 auto 1.75rem;">
-                Your session is activated for the next 12 hours. Install or paste your personal Addon URL into BitChord to stream pure Lossless and Master Hi-Res audio.
+                Your session is activated for the next 24 hours. Install or paste your personal Addon URL into BitChord. Atmos, Hi-Res and Lossless depend on what each source delivers for that track.
             </p>
 
             <!-- Discord Identity Card -->
@@ -4360,8 +4112,8 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
                     <span>Open in BitChord Player</span>
                 </a>
                 <div style="position: relative;">
-                    <input type="text" id="manifestInput" readonly value="${manifestUrl}" style="width: 100%; box-sizing: border-box; padding: 0.85rem 5rem 0.85rem 1rem; background: #040711; border: 1px solid rgba(255,255,255,0.15); color: #38bdf8; border-radius: 8px; font-family: monospace; font-size: 0.85rem;" onclick="this.select();">
-                    <button id="copyBtn" onclick="copyManifestUrl()" style="position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; background: #38bdf8; color: #040711; border: none; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                    <input type="text" id="manifestInput" readonly value="${manifestUrl}" style="width: 100%; box-sizing: border-box; padding: 0.85rem 5rem 0.85rem 1rem; background: #040711; border: 1px solid rgba(255,255,255,0.15); color: #fafafa; border-radius: 8px; font-family: monospace; font-size: 0.85rem;" onclick="this.select();">
+                    <button id="copyBtn" onclick="copyManifestUrl()" style="position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; background: #fafafa; color: #040711; border: none; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">
                         Copy
                     </button>
                 </div>
@@ -4370,7 +4122,7 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
         </section>
 
         <footer class="footer">
-            <p>BitChord Addon Gateway &bull; 100% FLAC Streaming &bull; Native HTTP Addon Protocol</p>
+            <p>BitChord Addon Gateway &bull; search, stream and ISRC resources</p>
         </footer>
     </div>
 
@@ -4388,7 +4140,7 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
                 btn.style.color = '#fff';
                 setTimeout(function() {
                     btn.textContent = prevText;
-                    btn.style.background = '#38bdf8';
+                    btn.style.background = '#fafafa';
                     btn.style.color = '#040711';
                 }, 2000);
             }).catch(function() {
@@ -4396,7 +4148,8 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
             });
         }
     </script>
-    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiCGYXKCr8QDZfv6oBL6wtbiJM2YZnSPegUhyQ36UtvLE9cf8ClAzNeDxW"></script>
+    <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`;
 }
@@ -4592,7 +4345,7 @@ export default {
         let totalStreams = 0;
         let totalRequests = 0;
         let avgLatency = 24;
-        let dist = { netease: 0, joox: 0, classical: 0, archive: 0 };
+        let dist = { engine1: 0, engine2: 0, engine3: 0, engine4: 0 };
 
         if (env?.DB) {
           try {
@@ -4603,7 +4356,7 @@ export default {
                 (SELECT COUNT(CASE WHEN last_active >= ? - 900 THEN 1 END) FROM users) as online_cnt,
                 (SELECT COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) FROM users) as active_cnt,
                 (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= ? - 86400) as streams_today,
-                (SELECT COUNT(*) FROM user_activity WHERE action = 'stream') as total_streams,
+                ((SELECT COUNT(*) FROM user_activity WHERE action = 'stream') + COALESCE((SELECT CAST(value AS INTEGER) FROM system_settings WHERE key = 'total_streams_pruned'), 0)) as total_streams,
                 (SELECT COALESCE(SUM(requests), 0) FROM users) as req_sum
             `).bind(now, now, now).first() as any;
 
@@ -4650,10 +4403,10 @@ export default {
               }
               if (total > 0) {
                 dist = {
-                  netease: Math.round(((counts.netease || 0) / total) * 100),
-                  joox: Math.round(((counts.joox || 0) / total) * 100),
-                  classical: Math.round(((counts.classical || 0) / total) * 100),
-                  archive: Math.round(((counts.archive || 0) / total) * 100),
+                  engine1: Math.round(((counts.netease || 0) / total) * 100),
+                  engine2: Math.round(((counts.joox || 0) / total) * 100),
+                  engine3: Math.round(((counts.classical || 0) / total) * 100),
+                  engine4: Math.round(((counts.archive || 0) / total) * 100),
                 };
               }
             }
@@ -5108,7 +4861,7 @@ export default {
               (SELECT COUNT(*) FROM users) as total_users,
               (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 86400) as active_24h,
               (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 180) as online_now,
-              (SELECT COUNT(*) FROM user_activity WHERE action = 'stream') as total_streams,
+              ((SELECT COUNT(*) FROM user_activity WHERE action = 'stream') + COALESCE((SELECT CAST(value AS INTEGER) FROM system_settings WHERE key = 'total_streams_pruned'), 0)) as total_streams,
               (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= unixepoch() - 86400) as streams_today,
               (SELECT COALESCE(SUM(requests), 0) FROM users) as total_requests,
               (SELECT COALESCE(MIN(500, MAX(8, ROUND(AVG(latency_ms)))), 24) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 86400) as avg_latency
@@ -5184,8 +4937,8 @@ export default {
           const platformRows = await env.DB.prepare(`
             SELECT 
               CASE 
-                WHEN platform LIKE 'netease%' THEN 'Alpha Master'
-                WHEN platform LIKE 'joox%' THEN 'Beta Lossless'
+                WHEN platform LIKE 'netease%' THEN 'NetEase'
+                WHEN platform LIKE 'joox%' THEN 'JOOX'
                 WHEN platform LIKE 'archive%' THEN 'Internet Archive'
                 WHEN platform LIKE 'classical%' OR platform LIKE 'musopen%' THEN 'Classical Hi-Res'
                 ELSE 'Other Engines'
@@ -5340,6 +5093,15 @@ export default {
           const formData = await request.formData();
           const pass = formData.get('admin_pass') as string;
           if (pass !== null && pass !== undefined) {
+            const rlKey = 'admin_login_rl:' + clientIp;
+            let rlCount = 0;
+            try { rlCount = parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
+            if (rlCount >= 5) {
+              return new Response(renderAdminHtml([], [], [], 'Too many attempts. Try again in 15 minutes.', false), {
+                status: 429,
+                headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' }
+              });
+            }
             if (pass === adminPass) {
               return new Response(null, {
                 status: 302,
@@ -5349,6 +5111,7 @@ export default {
                 }
               });
             } else {
+              try { await env.BITCHORD_KV?.put(rlKey, String(rlCount + 1), { expirationTtl: 900 }); } catch {}
               return new Response(renderAdminHtml([], [], [], 'Incorrect password.', false), {
                 headers: {
                   'Content-Type': 'text/html; charset=utf-8',
@@ -5728,7 +5491,7 @@ export default {
                 (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 180) as online_now,
                 (SELECT COUNT(*) FROM users WHERE last_active >= unixepoch() - 86400) as active_24h,
                 (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= unixepoch() - 86400) as streams_today,
-                (SELECT COUNT(*) FROM user_activity WHERE action = 'stream') as total_streams,
+                ((SELECT COUNT(*) FROM user_activity WHERE action = 'stream') + COALESCE((SELECT CAST(value AS INTEGER) FROM system_settings WHERE key = 'total_streams_pruned'), 0)) as total_streams,
                 (SELECT COALESCE(MIN(500, MAX(8, ROUND(AVG(latency_ms)))), 24) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 86400) as avg_latency
             `).first();
             if (r) {
@@ -5838,14 +5601,15 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VPN or Proxy Detected - BitChord Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
-        .box { background: #0f1726; border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
+        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         h1 { color: #f43f5e; font-size: 1.4rem; margin: 0 0 0.75rem 0; font-weight: 700; }
         p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin: 0 0 1.5rem 0; }
         .reason { background: #040711; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 0.6rem 0.8rem; font-family: monospace; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 1.5rem; }
-        .btn { display: inline-block; padding: 0.75rem 1.5rem; background: #38bdf8; color: #040711; font-weight: 700; border-radius: 8px; text-decoration: none; font-size: 0.95rem; }
-        .btn:hover { background: #7dd3fc; }
+        .btn { display: inline-block; padding: 0.75rem 1.5rem; background: #fafafa; color: #040711; font-weight: 700; border-radius: 8px; text-decoration: none; font-size: 0.95rem; }
+        .btn:hover { background: #e4e4e7; }
     </style>
 </head>
 <body>
@@ -5856,6 +5620,7 @@ export default {
         <p style="font-size: 0.85rem; margin-bottom: 1.25rem;">Please disconnect your VPN, proxy, or relay and retry signing in.</p>
         <a href="/login" class="btn">Try Again</a>
     </div>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`, {
           status: 403,
@@ -5941,12 +5706,13 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manutenção &bull; BitChord Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #070b12; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
-        .box { background: #0f1726; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
+        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
         h1 { color: #f59e0b; font-size: 1.35rem; margin-bottom: 0.75rem; }
         p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
-        a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+        a { color: #fafafa; text-decoration: none; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -5955,6 +5721,7 @@ export default {
         <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
         <a href="/">&larr; Return to Home</a>
     </div>
+    <script src="/js/index.min.js?v=4.0" defer></script>
 </body>
 </html>`, {
                     status: 403,
@@ -6033,6 +5800,39 @@ export default {
         status: 302,
         headers: { Location: '/' }
       });
+    }
+
+
+    // ── Internal: bot pede ticket de checkpoint (auth por segredo) ──
+    if (path === 'internal/checkpoint-ticket') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      const given = request.headers.get('x-internal-secret') || '';
+      if (!env.BOT_INTERNAL_SECRET || !safeEqual(given, env.BOT_INTERNAL_SECRET)) {
+        return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      let discordId = '';
+      try { discordId = String((await request.json() as any)?.discordId || ''); } catch {}
+      if (!/^\d{17,20}$/.test(discordId)) {
+        return new Response(JSON.stringify({ error: 'invalid_discord_id' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      const nowMs = Date.now();
+      const rlKey = 'ticket_rl:' + discordId;
+      let last = 0;
+      try { last = parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
+      if (nowMs - last < 60000) {
+        return new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      try { await env.BITCHORD_KV?.put(rlKey, String(nowMs), { expirationTtl: 120 }); } catch {}
+      let banned = false;
+      try {
+        if (env.DB) { const ban = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'id' AND target = ?`).bind(discordId).first(); if (ban) banned = true; }
+        if (!banned && env.BITCHORD_KV && await env.BITCHORD_KV.get(`ban:${discordId}`)) banned = true;
+      } catch {}
+      if (banned) {
+        return new Response(JSON.stringify({ error: 'banned' }), { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      const ticket = await generateCheckpointToken(discordId, secret);
+      return new Response(JSON.stringify({ ticket, expiresIn: 1800 }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 
     // ── Checkpoint Routes (/checkpoint, /checkpoint/complete & /checkpoint/verify) ──
@@ -6460,7 +6260,7 @@ export default {
       totalStreams: 0,
       totalRequests: 0,
       avgLatency: 24,
-      distribution: { netease: 0, joox: 0, classical: 0, archive: 0 }
+      distribution: { engine1: 0, engine2: 0, engine3: 0, engine4: 0 }
     };
     if (env?.DB) {
       try {
@@ -6471,7 +6271,7 @@ export default {
             (SELECT COUNT(CASE WHEN last_active >= ? - 86400 THEN 1 END) FROM users) as active_cnt,
             (SELECT COALESCE(SUM(requests), 0) FROM users) as req_sum,
             (SELECT COUNT(*) FROM user_activity WHERE action = 'stream' AND timestamp >= ? - 86400) as streams_today,
-            (SELECT COUNT(*) FROM user_activity WHERE action = 'stream') as total_streams,
+            ((SELECT COUNT(*) FROM user_activity WHERE action = 'stream') + COALESCE((SELECT CAST(value AS INTEGER) FROM system_settings WHERE key = 'total_streams_pruned'), 0)) as total_streams,
             (SELECT COALESCE(MIN(500, MAX(8, ROUND(AVG(latency_ms)))), 24) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 86400) as avg_latency
         `).bind(now, now, now).first() as any;
         if (statsRes) {
@@ -6508,10 +6308,10 @@ export default {
           }
           if (total > 0) {
             initialStats.distribution = {
-              netease: Math.round(((counts.netease || 0) / total) * 100),
-              joox: Math.round(((counts.joox || 0) / total) * 100),
-              classical: Math.round(((counts.classical || 0) / total) * 100),
-              archive: Math.round(((counts.archive || 0) / total) * 100),
+              engine1: Math.round(((counts.netease || 0) / total) * 100),
+              engine2: Math.round(((counts.joox || 0) / total) * 100),
+              engine3: Math.round(((counts.classical || 0) / total) * 100),
+              engine4: Math.round(((counts.archive || 0) / total) * 100),
             };
           }
         }
