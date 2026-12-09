@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <meta name="description" content="About prodpwh's BitChord Addon Gateway. Discover our mission to provide open-source, bit-perfect lossless audio streaming and explore our technical architecture.">
+    <meta name="description" content="About prodpwh's BitChord Addon Gateway. Current architecture and honest quality model for the personal BitChord addon gateway.">
     <meta name="keywords" content="About BitChord addon, lossless audio streaming, FLAC architecture, open source audio player">
     <title>About Us | prodpwh's Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED" rel="stylesheet">
@@ -31,27 +31,27 @@
         <main class="card" style="margin-top:1.5rem; line-height:1.75;">
             <header>
                 <h1>About prodpwh addon</h1>
-                <p class="lead">Open, bit-perfect lossless audio streaming infrastructure for BitChord.</p>
+                <p class="lead">A personal BitChord addon gateway with source-dependent audio quality.</p>
             </header>
 
             <article>
                 <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Our Mission</h2>
-                <p style="color:#cbd5e1; font-size:0.95rem;">In an era dominated by heavily compressed streaming platforms that cap bitrates and resample tracks, our mission is to empower audio enthusiasts with pure, uncompromised Free Lossless Audio Codec (.REDACTED) streams. We believe high-resolution audio should be open, transparent, and accessible to anyone with a compatible digital-to-analog converter (DAC) and high-fidelity headphones or speakers.</p>
+                <p style="color:#cbd5e1; font-size:0.95rem;">The addon tries to prefer lossless and verified hi-res candidates when sources provide them, while being explicit that Atmos, Hi-Res and Lossless depend on the source and track.</p>
 
                 <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">What is BitChord?</h2>
                 <p style="color:#cbd5e1; font-size:0.95rem;">BitChord is a modular, privacy-first audio playback client designed for audiophiles. Rather than locking listeners into proprietary subscription silos, BitChord utilizes an open addon protocol. Users can integrate independent catalogs, streaming gateways, and local modules without sharing personal credentials or browsing history with centralized servers.</p>
 
                 <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Technical Architecture</h2>
-                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway operates entirely at the network edge on Cloudflare Workers across more than 300 locations worldwide. Key architectural decisions include:</p>
+                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway runs as a small personal service behind Cloudflare, with a Discord session and a 24-hour manifest. Key architectural decisions include:</p>
                 <ul style="color:#cbd5e1; font-size:0.925rem; padding-left:1.5rem; margin-top:0.5rem; margin-bottom:1rem;">
-                    <li><strong>Cryptographic Edge Signing:</strong> Stateless HMAC-SHA256 session tokens verified directly in Web Crypto without database latency.</li>
-                    <li><strong>Lossless Audio Arbitration:</strong> Smart ranking algorithms that prioritize 24-bit / 96 kHz studio master recordings over standard 16-bit releases.</li>
-                    <li><strong>Zero Transcoding:</strong> Audio streams are delivered directly in native FLAC containers to guarantee bit-perfect PCM reconstruction at your DAC.</li>
-                    <li><strong>Sub-second Edge Telemetry:</strong> Continuous monitoring of upstream Content Delivery Networks to route requests around congestion and maintenance downtime.</li>
+                    <li><strong>Session tokens:</strong> HMAC-signed 24-hour tokens tied to the Discord session.</li>
+                    <li><strong>Quality ranking:</strong> verified Atmos/Hi-Res and lossless candidates are preferred when delivered.</li>
+                    <li><strong>Honest quality labels:</strong> Atmos, Hi-Res and Lossless depend on what each source delivers for that track.</li>
+                    <li><strong>Provider health:</strong> main routes are monitored, dead routes are removed, and disabled jobs are not announced as active.</li>
                 </ul>
 
-                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Open Source & Community</h2>
-                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway code and module ecosystem are maintained with community contributions, featuring architectural guidance from <strong>Google Antigravity</strong> and independent audio developers. We adhere to open web standards, respect copyright safe harbors, and actively welcome feedback, bug reports, and module improvements from audio engineers.</p>
+                <h2 style="font-size:1.3rem; color:#fff; margin-top:2rem; margin-bottom:0.75rem;">Maintenance</h2>
+                <p style="color:#cbd5e1; font-size:0.95rem;">The gateway and module repository are maintained as a personal project. Provider health, quality labels and disabled jobs are reviewed against the real runtime state.</p>
             </article>
         </main>
 
@@ -71,7 +71,7 @@
             </div>
         </footer>
     </div>
-    <script src="/js/index.min.js?v=2.3"></script>
+    <script src="/js/index.min.js?v=4.0"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>
