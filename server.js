@@ -200,15 +200,16 @@ const env = {
   TOKEN_SECRET: process.env.TOKEN_SECRET,
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
   DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID || '',
+  BOT_INTERNAL_SECRET: process.env.BOT_INTERNAL_SECRET || '',
   DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET || '',
   BITCHORD_AUTH_MODE: process.env.BITCHORD_AUTH_MODE || 'none',
   TURNSTILE_SITEKEY: process.env.TURNSTILE_SITEKEY || '',
   TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || '',
   // Injected config for worker
   METING_MIRRORS: METING_MIRRORS.length ? METING_MIRRORS : [
-    'https://music-api.gdstudio.xyz/api.php?types=url&source=netease',
     'https://api.qijieya.cn/meting/?server=netease&type=url',
-    'https://api.injahow.cn/meting/?server=netease&type=url'
+    'https://api.injahow.cn/meting/?server=netease&type=url',
+    'https://music.gdstudio.xyz/api.php?types=url&source=netease'
   ],
   DMCA_BLOCKLIST,
   // Randomized generic UA to avoid fingerprinting upstream
@@ -227,7 +228,7 @@ const telegramService = createTelegramService({
   logger,
   apiId: process.env.TELEGRAM_API_ID,
   apiHash: process.env.TELEGRAM_API_HASH,
-  session: process.env.TELEGRAM_SESSION || process.env.TELEGRAM_SESSION_STRING,
+  session: process.env.TELEGRAM_ENABLED === 'false' ? '' : (process.env.TELEGRAM_SESSION || process.env.TELEGRAM_SESSION_STRING),
   channels: process.env.TELEGRAM_CHANNELS,
   secret: process.env.TELEGRAM_STREAM_SECRET || process.env.TOKEN_SECRET,
   publicBaseUrl: process.env.PUBLIC_BASE_URL || process.env.TELEGRAM_PUBLIC_URL
@@ -434,8 +435,12 @@ server.listen(PORT, HOST, () => {
       .then(() => worker.scheduled({ cron: '0 */8 * * *', scheduledTime: Date.now() }, env, ctx))
       .catch((e) => console.error('[Trending Health] Failed:', e?.message || e));
   };
-  setTimeout(() => runTrendingHealth('post-boot'), 2 * 60 * 1000).unref();
-  setInterval(() => runTrendingHealth('cron-8h'), 8 * 60 * 60 * 1000).unref();
+  if (process.env.TRENDING_JOB_ENABLED === 'true') {
+    setTimeout(() => runTrendingHealth('post-boot'), 2 * 60 * 1000).unref();
+    setInterval(() => runTrendingHealth('cron-8h'), 8 * 60 * 60 * 1000).unref();
+  } else {
+    console.log('[Trending Health] job desligado (defina TRENDING_JOB_ENABLED=true para religar)');
+  }
 });
 
 // Graceful shutdown
