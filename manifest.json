@@ -2,7 +2,7 @@
   "id": "bitchord-gateway",
   "name": "BitChord Audio Gateway",
   "version": "2.5.0",
-  "description": "High-fidelity BitChord streaming audio gateway",
+  "description": "Personal BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on source and track.",
   "author": "Community",
   "contributors": [],
   "allowDownloads": 1,
@@ -12,7 +12,7 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "atmos",
+      "default": "hires",
       "options": [
         {
           "value": "atmos",
@@ -24,7 +24,7 @@
         },
         {
           "value": "lossless",
-          "label": "CD Lossless (16-bit / 44.1 kHz FLAC)"
+          "label": "CD Lossless (16-bit / 44.1 kHz FLAC, when available from the source)"
         },
         {
           "value": "high",

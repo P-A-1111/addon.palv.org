@@ -3,19 +3,12 @@
   "version": "2.0.0",
   "updatedAt": "2026-11-08",
   "activeModules": [
-    "netease",
-    "joox",
-    "classical",
-    "5sing",
-    "gequbao",
-    "myfreemp3",
-    "jbsou",
-    "lx_source",
-    "tlmc",
-    "hikarinoakari",
-    "georgeblood",
     "hifidelity",
-    "national_jukebox",
+    "georgeblood",
+    "classical",
+    "tlmc",
+    "netease",
+    "hikarinoakari",
     "pianosociety",
     "imslp_audio",
     "choral_public_domain",
@@ -31,7 +24,8 @@
     "snesmusic",
     "project2612",
     "hvsc",
-    "modarchive"
+    "modarchive",
+    "national_jukebox"
   ],
   "providers": {
     "telegram": {
@@ -51,12 +45,14 @@
         "STEREO",
         "DOLBY_ATMOS"
       ],
-      "note": "Sessão de usuário MTProto; stream via /tg/stream com Range/206; sem gravação em disco."
+      "note": "Currently disabled; do not announce as an active provider.",
+      "enabled": false,
+      "status": "disabled"
     },
     "netease": {
       "id": "netease",
       "name": "NetEase Cloud Music (Master Hi-Res)",
-      "priority": 1,
+      "priority": 5,
       "maxBitrate": 999000,
       "qualities": [
         "HI_RES_LOSSLESS",
@@ -71,7 +67,7 @@
       "mirrors": [
         {
           "name": "gdstudio",
-          "url": "https://music-api.gdstudio.xyz/api.php",
+          "url": "https://music.gdstudio.xyz/api.php",
           "type": "gdstudio",
           "timeoutMs": 4000
         },
@@ -87,27 +83,8 @@
           "type": "meting",
           "timeoutMs": 5000
         }
-      ]
-    },
-    "joox": {
-      "id": "joox",
-      "name": "JOOX Master FLAC (Commercial Lossless)",
-      "priority": 2,
-      "maxBitrate": 320000,
-      "qualities": [
-        "LOSSLESS"
       ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "mirrors": [
-        {
-          "name": "gdstudio_joox",
-          "url": "https://music-api.gdstudio.xyz/api.php",
-          "type": "gdstudio",
-          "timeoutMs": 5000
-        }
-      ]
+      "status": "active"
     },
     "classical": {
       "id": "classical",
@@ -120,7 +97,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 5000
+      "timeoutMs": 5000,
+      "status": "active"
     },
     "archive": {
       "id": "archive",
@@ -132,7 +110,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "5sing": {
       "id": "5sing",
@@ -145,46 +125,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
-    },
-    "gequbao": {
-      "id": "gequbao",
-      "name": "Gequbao Commercial Gateway",
-      "priority": 6,
-      "qualities": [
-        "LOSSLESS",
-        "HIGH"
-      ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "timeoutMs": 6000
-    },
-    "myfreemp3": {
-      "id": "myfreemp3",
-      "name": "MyFreeMP3 Studio Lossless",
-      "priority": 7,
-      "qualities": [
-        "LOSSLESS",
-        "HIGH"
-      ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "timeoutMs": 6000
-    },
-    "jbsou": {
-      "id": "jbsou",
-      "name": "JBSou Open Gateway",
-      "priority": 8,
-      "qualities": [
-        "LOSSLESS",
-        "HIGH"
-      ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "lx_source": {
       "id": "lx_source",
@@ -198,7 +140,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "pandacd": {
       "id": "pandacd",
@@ -211,7 +154,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "deemix_bridge": {
       "id": "deemix_bridge",
@@ -224,7 +169,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "hifi_tidal_node": {
       "id": "hifi_tidal_node",
@@ -238,7 +185,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "qobuz_gateway": {
       "id": "qobuz_gateway",
@@ -252,7 +201,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "streetvoice": {
       "id": "streetvoice",
@@ -265,7 +216,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "bilibili_audio": {
       "id": "bilibili_audio",
@@ -278,7 +231,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "douban_artist": {
       "id": "douban_artist",
@@ -291,7 +246,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "taihe_music": {
       "id": "taihe_music",
@@ -304,7 +261,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "missevan_audio": {
       "id": "missevan_audio",
@@ -317,12 +276,14 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "tlmc": {
       "id": "tlmc",
       "name": "Touhou Lossless Music Collection",
-      "priority": 19,
+      "priority": 4,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -330,25 +291,26 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "hikarinoakari": {
       "id": "hikarinoakari",
       "name": "Hikari J-Music CD Vault",
-      "priority": 20,
+      "priority": 6,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "georgeblood": {
       "id": "georgeblood",
       "name": "The Great 78 Project",
-      "priority": 21,
+      "priority": 2,
       "qualities": [
         "HI_RES_LOSSLESS",
         "LOSSLESS",
@@ -357,12 +319,13 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "hifidelity": {
       "id": "hifidelity",
       "name": "Audiophile Reel-to-Reel & Vinyl Masters",
-      "priority": 22,
+      "priority": 1,
       "qualities": [
         "HI_RES_LOSSLESS",
         "LOSSLESS",
@@ -371,7 +334,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "george_blood_lp": {
       "id": "george_blood_lp",
@@ -385,12 +349,14 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "national_jukebox": {
       "id": "national_jukebox",
       "name": "Library of Congress Studio Masters",
-      "priority": 24,
+      "priority": 23,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -398,7 +364,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "gallica_bnf": {
       "id": "gallica_bnf",
@@ -412,7 +379,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "british_library": {
       "id": "british_library",
@@ -425,7 +394,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "dresden_slub": {
       "id": "dresden_slub",
@@ -439,7 +410,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "bavarian_state_audio": {
       "id": "bavarian_state_audio",
@@ -452,7 +425,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "ucsb_cylinders": {
       "id": "ucsb_cylinders",
@@ -465,7 +440,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "musopen_masters": {
       "id": "musopen_masters",
@@ -479,7 +456,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "opengoldberg": {
       "id": "opengoldberg",
@@ -493,60 +472,61 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "pianosociety": {
       "id": "pianosociety",
       "name": "Piano Society Lossless Masters",
-      "priority": 32,
+      "priority": 7,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "imslp_audio": {
       "id": "imslp_audio",
       "name": "IMSLP Petrucci Music Library",
-      "priority": 33,
+      "priority": 8,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "choral_public_domain": {
       "id": "choral_public_domain",
       "name": "CPDL Vocal & Choral Masters",
-      "priority": 34,
+      "priority": 9,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "gardner_museum": {
       "id": "gardner_museum",
       "name": "Calderwood Hall Studio Sessions",
-      "priority": 35,
+      "priority": 10,
       "qualities": [
-        "HI_RES_LOSSLESS",
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "netlabels": {
       "id": "netlabels",
@@ -559,7 +539,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "vaporwave": {
       "id": "vaporwave",
@@ -572,34 +554,35 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "blocsonic": {
       "id": "blocsonic",
       "name": "BlocSonic CC Master Vault",
-      "priority": 38,
+      "priority": 11,
       "qualities": [
-        "HI_RES_LOSSLESS",
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "kahvi": {
       "id": "kahvi",
       "name": "Kahvi Collective Ambient & IDM",
-      "priority": 39,
+      "priority": 12,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "ektoplazm": {
       "id": "ektoplazm",
@@ -613,34 +596,35 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "ccmixter_flac": {
       "id": "ccmixter_flac",
       "name": "ccMixter Studio Stems & Masters",
-      "priority": 41,
+      "priority": 13,
       "qualities": [
-        "HI_RES_LOSSLESS",
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "thinner_netlabel": {
       "id": "thinner_netlabel",
       "name": "Thinner Dub Techno Vault",
-      "priority": 42,
+      "priority": 14,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "bumpfoot": {
       "id": "bumpfoot",
@@ -653,7 +637,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "disquiet_junto": {
       "id": "disquiet_junto",
@@ -667,12 +653,14 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "bandcamp_free": {
       "id": "bandcamp_free",
       "name": "Bandcamp Free Studio Releases",
-      "priority": 45,
+      "priority": 15,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -680,33 +668,34 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "sittingonclouds": {
       "id": "sittingonclouds",
       "name": "Sitting on Clouds OST Vault",
-      "priority": 46,
+      "priority": 16,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "galbadia_hotel": {
       "id": "galbadia_hotel",
       "name": "Galbadia Hotel RPG Vault",
-      "priority": 47,
+      "priority": 17,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "ocremix": {
       "id": "ocremix",
@@ -719,7 +708,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "hcs64": {
       "id": "hcs64",
@@ -733,39 +724,40 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "vgmrips": {
       "id": "vgmrips",
       "name": "VGMRips Arcade Direct Line-Out",
-      "priority": 50,
+      "priority": 18,
       "qualities": [
-        "HI_RES_LOSSLESS",
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "snesmusic": {
       "id": "snesmusic",
       "name": "Super Nintendo SPC700 Vault",
-      "priority": 51,
+      "priority": 19,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "project2612": {
       "id": "project2612",
       "name": "Sega Genesis YM2612 Synthesis",
-      "priority": 52,
+      "priority": 20,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -773,12 +765,13 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "hvsc": {
       "id": "hvsc",
       "name": "High Voltage SID Collection",
-      "priority": 53,
+      "priority": 21,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -786,12 +779,13 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "modarchive": {
       "id": "modarchive",
       "name": "The Mod Archive Tracker Vault",
-      "priority": 54,
+      "priority": 22,
       "qualities": [
         "LOSSLESS",
         "HIGH"
@@ -799,7 +793,8 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "active"
     },
     "amiga_music_preservation": {
       "id": "amiga_music_preservation",
@@ -812,7 +807,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "slskd": {
       "id": "slskd",
@@ -826,20 +823,23 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "qq": {
       "id": "qq",
       "name": "QQ Music (Tencent Studio Masters)",
       "priority": 64,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "kugou": {
       "id": "kugou",
@@ -852,20 +852,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
-    },
-    "kuwo": {
-      "id": "kuwo",
-      "name": "Kuwo Music Studio Lossless",
-      "priority": 66,
-      "qualities": [
-        "LOSSLESS",
-        "HIGH"
-      ],
-      "audioModes": [
-        "STEREO"
-      ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "migu": {
       "id": "migu",
@@ -878,7 +867,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "melon": {
       "id": "melon",
@@ -891,20 +882,23 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "audius": {
       "id": "audius",
       "name": "Audius Decentralized Network",
       "priority": 70,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "torrent_stream": {
       "id": "torrent_stream",
@@ -918,7 +912,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "qbittorrent": {
       "id": "qbittorrent",
@@ -932,7 +928,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "sabnzbd": {
       "id": "sabnzbd",
@@ -946,7 +944,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "amule_bridge": {
       "id": "amule_bridge",
@@ -959,7 +959,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "ipfs_audio": {
       "id": "ipfs_audio",
@@ -973,7 +975,9 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "arweave_audio": {
       "id": "arweave_audio",
@@ -987,29 +991,34 @@
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     },
     "audius_flac": {
       "id": "audius_flac",
       "name": "Audius Decentralized Network",
       "priority": 63,
       "qualities": [
-        "LOSSLESS",
         "HIGH"
       ],
       "audioModes": [
         "STEREO"
       ],
-      "timeoutMs": 6000
+      "timeoutMs": 6000,
+      "status": "inactive",
+      "enabled": false
     }
   },
   "trending": {
     "retentionDays": 7,
     "primary": "catbox",
-    "fallback": "litterbox"
+    "fallback": "litterbox",
+    "enabled": false,
+    "status": "disabled"
   },
   "security": {
-    "tokenTtlSeconds": 43200,
+    "tokenTtlSeconds": 86400,
     "rateLimitPerMinute": 100
   }
 }

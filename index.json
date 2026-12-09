@@ -2,7 +2,7 @@
   "id": "bsm-palv",
   "name": "prodpwh addon",
   "version": "2.5.0",
-  "description": "prodpwh personal high-fidelity BitChord streaming addon gateway",
+  "description": "Personal BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on source and track.",
   "author": "BitChord Addon",
   "contributors": [
     "palv1111",
@@ -15,7 +15,7 @@
       "key": "quality",
       "type": "select",
       "label": "Audio Quality",
-      "default": "atmos",
+      "default": "hires",
       "options": [
         {
           "value": "atmos",
@@ -27,7 +27,7 @@
         },
         {
           "value": "lossless",
-          "label": "CD Lossless (16-bit / 44.1 kHz FLAC)"
+          "label": "CD Lossless (16-bit / 44.1 kHz FLAC, when available from the source)"
         },
         {
           "value": "high",
@@ -60,7 +60,7 @@
       "version": "2.5.0",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Credentialless commercial catalog with lossless FLAC via Anycast mirrors without login. Sample rate real é verificado por STREAMINFO; faixas 24-bit/192 kHz vêm do catálogo Archive.",
+      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Catalog route with source-dependent FLAC/Hi-Res when delivered. Sample rate real é verificado por STREAMINFO; faixas 24-bit/192 kHz vêm do catálogo Archive.",
       "tags": [
         "NETEASE",
         "LOSSLESS",
@@ -108,33 +108,6 @@
         "unknown": 1,
         "empty": 38,
         "error": 0
-      }
-    },
-    {
-      "id": "joox",
-      "name": "JOOX Master FLAC (Commercial Lossless)",
-      "author": "community",
-      "version": "2.5.0",
-      "code": 10,
-      "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 19 FLAC, 0 MP3, 0 vazios, 25 erros] Credentialless commercial catalog with authentic 16-bit / 44.1 kHz Lossless FLAC streams via JOOX CDN.",
-      "tags": [
-        "JOOX",
-        "LOSSLESS",
-        "FLAC",
-        "NO LOGIN",
-        "NO ACCOUNT"
-      ],
-      "download": "modules/joox.js",
-      "trusted": false,
-      "featured": true,
-      "lastUpdated": "2026-11-23",
-      "verifiedFormats": {
-        "flac": 19,
-        "mp3": 0,
-        "unknown": 6,
-        "empty": 0,
-        "error": 25
       }
     },
     {

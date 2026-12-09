@@ -9,7 +9,69 @@
   'use strict';
 
   var SEARCH_BASE = 'https://music.163.com/api/cloudsearch/pc';
-  var GDSTUDIO_BASE = 'https://music-api.gdstudio.xyz/api.php';
+  var GDSTUDIO_HOSTS = ['music.gdstudio.xyz', 'music.gdstudio.org'];
+  var GDSTUDIO_VERSION_DIGITS = '20261122';
+
+  function gdStudioEncode(value) {
+    return encodeURIComponent(String(value))
+      .replace(/\(/g, '%28')
+      .replace(/\)/g, '%29')
+      .replace(/\*/g, '%2A')
+      .replace(/'/g, '%27')
+      .replace(/!/g, '%21');
+  }
+
+  function gdStudioMd5(input) {
+    var K = [];
+    for (var ki = 0; ki < 64; ki++) K.push(Math.floor(Math.abs(Math.sin(ki + 1)) * 4294967296));
+    K[45] = 0x950dcaf1;
+    var S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+    var bytes = [];
+    for (var bi = 0; bi < input.length; bi++) bytes.push(input.charCodeAt(bi) & 0xff);
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    for (var li = 0; li < 8; li++) bytes.push(Math.floor(bitLen / Math.pow(2, 8 * li)) & 0xff);
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    function rol(x, n) { return ((x << n) | (x >>> (32 - n))) >>> 0; }
+    for (var off = 0; off < bytes.length; off += 64) {
+      var M = [];
+      for (var mi = 0; mi < 16; mi++) {
+        var j = off + mi * 4;
+        M.push((bytes[j] | (bytes[j + 1] << 8) | (bytes[j + 2] << 16) | (bytes[j + 3] << 24)) >>> 0);
+      }
+      var v = [a0, b0, c0, d0];
+      for (var i = 0; i < 64; i++) {
+        var f, g;
+        if (i < 16) { f = (v[1] & v[2]) | (~v[1] & v[3]); g = i; }
+        else if (i < 32) { f = (v[3] & v[1]) | (~v[3] & v[2]); g = (5 * i + 1) % 16; }
+        else if (i < 48) { f = v[1] ^ v[2] ^ v[3]; g = (3 * i + 5) % 16; }
+        else { f = v[2] ^ (v[1] | ~v[3]); g = (7 * i) % 16; }
+        f = (f + v[0] + K[i] + M[g]) >>> 0;
+        v[0] = v[3]; v[3] = v[2]; v[2] = v[1];
+        v[1] = (v[1] + rol(f, S[i])) >>> 0;
+      }
+      a0 = (a0 + v[0]) >>> 0; b0 = (b0 + v[1]) >>> 0;
+      c0 = (c0 + v[2]) >>> 0; d0 = (d0 + v[3]) >>> 0;
+    }
+    var words = [a0, b0, c0, d0], out = '';
+    for (var wi = 0; wi < 4; wi++) {
+      for (var si = 0; si < 4; si++) {
+        var hex = ((words[wi] >>> (si * 8)) & 0xff).toString(16);
+        out += (hex.length === 1 ? '0' : '') + hex;
+      }
+    }
+    return out;
+  }
+
+  function gdStudioSignedUrl(host, query, encodedSignInput) {
+    var bucket = String(Math.floor(Date.now() / 1000)).slice(0, 9);
+    var s = gdStudioMd5(bucket + '|' + host + '|' + GDSTUDIO_VERSION_DIGITS + '|' + encodedSignInput)
+      .slice(-8)
+      .toUpperCase();
+    return 'https://' + host + '/api.php?' + query + '&s=' + s;
+  }
+
   var RESOLVER_PRIMARY = 'https://api.qijieya.cn/meting/';
   var RESOLVER_SECONDARY = 'https://api.injahow.cn/meting/';
 
@@ -23,6 +85,38 @@
     gdstudioCooldownUntil: 0,
     fails: 0
   };
+
+  // Stream URL cache: signed URLs stay valid a while; 10min avoids
+  // re-resolving the same track on every play/skip-back.
+  var STREAM_CACHE_TTL_MS = 10 * 60 * 1000;
+  var streamCache = new Map();
+  function cacheGet(key) {
+    var hit = streamCache.get(key);
+    if (!hit) return null;
+    if (Date.now() > hit.expiresAt) { streamCache.delete(key); return null; }
+    return hit.value;
+  }
+  function cacheSet(key, value) {
+    if (streamCache.size > 500) {
+      var now = Date.now();
+      streamCache.forEach(function (v, k) { if (now > v.expiresAt) streamCache.delete(k); });
+      if (streamCache.size > 500) streamCache.delete(streamCache.keys().next().value);
+    }
+    streamCache.set(key, { value: value, expiresAt: Date.now() + STREAM_CACHE_TTL_MS });
+  }
+  // First fulfilled wins; reject only when every attempt failed.
+  function raceFirst(promises) {
+    return new Promise(function (resolve, reject) {
+      var pending = promises.length, lastErr = null;
+      if (!pending) return reject(new Error('no attempts'));
+      promises.forEach(function (pr) {
+        Promise.resolve(pr).then(resolve, function (err) {
+          lastErr = err;
+          if (--pending === 0) reject(lastErr || new Error('all failed'));
+        });
+      });
+    });
+  }
 
   function request(url, options) {
     var opts = options || {};
@@ -52,6 +146,19 @@
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       return resp.json();
     });
+  }
+
+  function getJsonGdStudio(query, encodedSignInput, timeout) {
+    // Sequential on purpose: racing both hosts tripped rate limits and
+    // lost the FLAC (measured 3.1s mp3 vs 0.7-1.4s flac sequential).
+    var attempt = function (index) {
+      return getJson(gdStudioSignedUrl(GDSTUDIO_HOSTS[index], query, encodedSignInput), timeout)
+        .catch(function (err) {
+          if (index + 1 < GDSTUDIO_HOSTS.length) return attempt(index + 1);
+          throw err;
+        });
+    };
+    return attempt(0);
   }
 
   function searchTracks(query, limit, context) {
@@ -146,6 +253,14 @@
     var realId = raw.replace(/^netease[:_]/i, '');
     if (!realId || !/^\d+$/.test(realId)) return Promise.resolve({ streamUrl: null });
 
+    var cacheKey = realId + '|' + String(quality || 'lossless');
+    var cached = cacheGet(cacheKey);
+    if (cached) return Promise.resolve(cached);
+    function remember(result) {
+      if (result && result.streamUrl) cacheSet(cacheKey, result);
+      return result;
+    }
+
     var now = Date.now();
     var gdstudioAvailable = now >= breaker.gdstudioCooldownUntil;
 
@@ -168,29 +283,33 @@
     }
 
     function fallbackResolver() {
-      var primaryUrl = RESOLVER_PRIMARY + '?server=netease&type=url&id=' + encodeURIComponent(realId) + '&br=320000';
-      return request(primaryUrl, { redirect: 'manual', timeout: 2000 }).then(
-        function (res) {
+      // Race both Meting resolvers; first redirect wins.
+      var attempt = function (base) {
+        var u = base + '?server=netease&type=url&id=' + encodeURIComponent(realId) + '&br=320000';
+        return request(u, { redirect: 'manual', timeout: 2000 }).then(function (res) {
           if (res && res.status >= 300 && res.status < 400) {
             var loc = res.headers && res.headers.get ? res.headers.get('location') : '';
             if (loc && loc.indexOf('http') === 0) return buildResult(loc);
           }
-          return { streamUrl: null };
-        },
-        function () {
-          return { streamUrl: null };
-        }
-      );
+          throw new Error('no redirect');
+        });
+      };
+      return raceFirst([attempt(RESOLVER_PRIMARY), attempt(RESOLVER_SECONDARY)])
+        .catch(function () { return { streamUrl: null }; });
     }
 
     if (!gdstudioAvailable) {
-      return fallbackResolver();
+      return fallbackResolver().then(remember);
     }
 
     var targetBr = (quality === 'high' || quality === 'medium' || quality === 'low') ? '320' : '999';
-    var gdstudioUrl = GDSTUDIO_BASE + '?types=url&id=' + encodeURIComponent(realId) + '&source=netease&br=' + targetBr;
+    var encodedId = gdStudioEncode(realId);
 
-    return getJson(gdstudioUrl, STREAM_TIMEOUT_MS).then(
+    return getJsonGdStudio(
+      'types=url&id=' + encodedId + '&source=netease&br=' + targetBr,
+      encodedId,
+      STREAM_TIMEOUT_MS
+    ).then(
       function (data) {
         var directUrl = data && data.url ? String(data.url).trim() : '';
         if (directUrl && directUrl.indexOf('http') === 0) {
@@ -199,7 +318,7 @@
         }
         // Fallback to 320k if 999k was empty
         if (targetBr === '999') {
-          return getJson(GDSTUDIO_BASE + '?types=url&id=' + encodeURIComponent(realId) + '&source=netease&br=320', 1500).then(
+          return getJsonGdStudio('types=url&id=' + encodedId + '&source=netease&br=320', encodedId, 1500).then(
             function (d320) {
               var u320 = d320 && d320.url ? String(d320.url).trim() : '';
               if (u320 && u320.indexOf('http') === 0) {
@@ -222,7 +341,7 @@
         }
         return fallbackResolver();
       }
-    );
+    ).then(remember);
   }
 
   module.exports = {
