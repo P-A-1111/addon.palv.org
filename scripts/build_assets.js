@@ -24,7 +24,6 @@ const EXCLUDED_MODULES = new Set([
   'audius_flac.js',
   'deemix_bridge.js',
   'kugou.js',
-  'kuwo.js',
   'migu.js',
   'melon.js',
   'qq.js',

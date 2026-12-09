@@ -6,7 +6,7 @@
     <meta name="description" content="Terms of Service for prodpwh's BitChord Addon Gateway. Read our terms governing usage, ephemeral streaming relays, acceptable network use, and advertising.">
     <meta name="keywords" content="Terms of service, terms and conditions, acceptable use policy, BitChord addon">
     <title>Terms of Service | prodpwh's Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -39,19 +39,19 @@
                 <p style="color:#cbd5e1; font-size:0.925rem;">By accessing this website, generating streaming session tokens, or configuring the BitChord client with endpoints provided by prodpwh's Addon Gateway, you agree to comply with and be bound by these Terms of Service. If you disagree with any part of these terms, you must discontinue using this service immediately.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">2. Gateway Role &amp; Ephemeral Indexing</h2>
-                <p style="color:#cbd5e1; font-size:0.925rem;">This service operates as a technical indexing relay and protocol transformer for the open-source BitChord audio player. The gateway does not host, upload, or persistently store media files on its servers. Audio streams resolve directly from public third-party Content Delivery Networks and open digital repositories. BitChord Gateway exclusively returns HTTP redirect responses (302/307) pointing to upstream CDN endpoints; no audio bytes pass through or are cached on our infrastructure.</p>
+                <p style="color:#cbd5e1; font-size:0.925rem;">This service operates as a technical indexing relay and protocol transformer for the open-source BitChord audio player. The gateway does not host, upload, or persistently store media files on its servers. Audio streams resolve directly from public third-party Content Delivery Networks and open digital repositories. Stream resolution normally returns JSON with an upstream URL; redirect responses are used only when the client requests them. The gateway may probe upstream files to identify format, but it does not host the catalog.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">2a. Third-Party Public APIs</h2>
                 <p style="color:#cbd5e1; font-size:0.925rem;">This service integrates with public, openly accessible third-party resolver APIs (including but not limited to Meting-compatible endpoints). These APIs are operated independently by their respective owners. BitChord Gateway has no affiliation with, control over, or responsibility for such third-party services, their content, availability, or compliance with any platform's terms of use. Users acknowledge that stream availability depends entirely on upstream providers.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">3. Fair Use & Personal Token Validity</h2>
-                <p style="color:#cbd5e1; font-size:0.925rem;">Session tokens are granted for personal, non-commercial listening. Each generated session provides a rolling 12-hour access window without arbitrary song listening quotas. Automated scraping, mass catalog dumping, credential reselling, and brute-force harvesting are strictly prohibited and will result in permanent network suspension.</p>
+                <p style="color:#cbd5e1; font-size:0.925rem;">Session tokens are granted for personal, non-commercial listening. Each generated session provides a rolling 24-hour access window without arbitrary song listening quotas. Automated scraping, mass catalog dumping, credential reselling, and brute-force harvesting are strictly prohibited and will result in permanent network suspension.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">4. Acceptable Network Use</h2>
-                <p style="color:#cbd5e1; font-size:0.925rem;">To preserve high bandwidth for human listeners and prevent DDoS attacks, connections to this service must be established from genuine residential or mobile connections. Datacenter proxies, commercial VPN networks, and anonymizing relays may be restricted by automated edge fraud filters.</p>
+                <p style="color:#cbd5e1; font-size:0.925rem;">To preserve high bandwidth for human listeners and prevent DDoS attacks, connections to this service must be established from genuine residential or mobile connections. Datacenter proxies, commercial VPN networks, and anonymizing relays may be restricted by automated abuse filters.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">5. Advertising & Monetization</h2>
-                <p style="color:#cbd5e1; font-size:0.925rem;">To maintain free edge computing capacity without charging subscription fees, the site incorporates vetted advertising solutions, including display units and rewarded interstitials provided by Google AdSense and Monetag. Attempting to circumvent reward verification through automated scripting is a violation of these terms.</p>
+                <p style="color:#cbd5e1; font-size:0.925rem;">To maintain the free service without charging subscription fees, activation may include an external checkpoint/ad step with display units or interstitials. Attempting to circumvent reward verification through automated scripting is a violation of these terms.</p>
 
                 <h2 style="font-size:1.25rem; color:#fff; margin-top:1.5rem; margin-bottom:0.5rem;">6. Disclaimer of Warranties</h2>
                 <p style="color:#cbd5e1; font-size:0.925rem;">This service is provided strictly on an "as is" and "as available" basis without warranties of any kind, whether express or implied. The maintainers shall not be held liable for any damages arising from the use or inability to use this service.</p>
@@ -80,7 +80,7 @@
             </div>
         </footer>
     </div>
-    <script src="/js/index.min.js?v=2.3"></script>
+    <script src="/js/index.min.js?v=4.0"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>
