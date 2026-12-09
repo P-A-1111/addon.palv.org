@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="description" content="Help Center and Troubleshooting Guide for palv's BitChord Addon Gateway. Frequently asked questions, setup tips, FLAC audio playback solutions, and token renewals.">
-    <meta name="keywords" content="BitChord help, BitChord FAQ, FLAC troubleshooting, Hi-Res audio setup, lossless streaming support, 12-hour token help">
+    <meta name="keywords" content="BitChord help, BitChord FAQ, FLAC troubleshooting, Hi-Res audio setup, lossless streaming support, 24-hour token help">
     <title>Help Center & FAQ | palv's Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=2.3">
+    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED" rel="stylesheet">
@@ -38,7 +38,7 @@
 
         <section class="hero">
             <h1>Help Center & Frequently Asked Questions</h1>
-            <p class="lead">Find clear answers to questions regarding BitChord addon installation, token renewal, bit-perfect FLAC audio playback, DAC settings, and network troubleshooting.</p>
+            <p class="lead">Find clear answers to questions regarding BitChord addon installation, token renewal, source-dependent audio quality, DAC settings, and network troubleshooting.</p>
         </section>
 
         <!-- Retype Documentation Layout -->
@@ -82,10 +82,10 @@
                     <h2>1. General Questions</h2>
                     
                     <h3>What is palv's BitChord Addon Gateway?</h3>
-                    <p>It is an open, credential-free indexing relay designed for the BitChord player. It aggregates high-resolution lossless FLAC audio streams from verified digital music repositories and presents them directly to your device without requiring paid subscriptions.</p>
+                    <p>It is a personal BitChord addon gateway. After Discord login and any checkpoint/ad steps, it issues a 24-hour manifest for search, stream and ISRC lookup. Quality depends on the source and track.</p>
 
                     <h3>Is the gateway free to use?</h3>
-                    <p>Yes. The gateway is 100% free of charge. Server costs and edge bandwidth are sustained through non-intrusive advertisements and community support.</p>
+                    <p>Yes, with a Discord session. Checkpoint/ad steps may apply to limit abuse and sustain the service.</p>
                 </section>
 
                 <!-- Section: Setup -->
@@ -95,11 +95,11 @@
                     <h3>How do I add this gateway to the BitChord app?</h3>
                     <p>Follow these quick steps:</p>
                     <ol>
-                        <li>On the home page, authenticate with Discord to generate your personal 12-hour token.</li>
-                        <li>Click <strong>Unlock Addon URL</strong> and watch the brief sponsor ad.</li>
+                        <li>On the home page, authenticate with Discord to generate your personal 24-hour token.</li>
+                        <li>Complete the Discord login and any checkpoint/ad step shown during activation.</li>
                         <li>Copy the revealed Addon URL.</li>
                         <li>Open BitChord, navigate to <strong>Settings</strong> &rarr; <strong>Addons / Sources</strong> &rarr; <strong>Add Custom Addon</strong>.</li>
-                        <li>Paste your URL. BitChord will immediately load your high-resolution audio library.</li>
+                        <li>Paste your URL. BitChord will load the addon; results and quality vary by source and track.</li>
                     </ol>
 
                     <div class="callout callout-tip">
@@ -112,15 +112,15 @@
                 <section id="audio">
                     <h2>3. Audio Quality & FLAC</h2>
 
-                    <h3>Why does the gateway only stream FLAC?</h3>
-                    <p>Lossy compression formats (such as MP3, AAC, and OGG) achieve smaller file sizes by discarding subtle acoustic nuances, spatial depth, and high frequencies. By streaming 100% uncompressed Free Lossless Audio Codec (.REDACTED), the audio reaching your headphones or speakers is an exact bit-for-bit duplicate of the studio recording.</p>
+                    <h3>Does the gateway always stream FLAC?</h3>
+                    <p>No. The gateway is lossless-first, but the source decides what exists for each track. FLAC, Hi-Res and Atmos are only shown when the source actually delivers that format; some results may be lower quality or unavailable.</p>
 
-                    <h3>How do I ensure bit-perfect output to my DAC?</h3>
+                    <h3>How do I avoid extra resampling on my DAC?</h3>
                     <p>If you connect your phone or computer to an external USB DAC, operating system mixers often resample all audio to 48 kHz. In BitChord settings, enable <strong>Direct USB Audio</strong> (or WASAPI Exclusive mode on Windows) to send raw PCM data directly to the hardware converter.</p>
 
                     <div class="callout callout-info">
                         <strong>Hi-Res Sample Rates</strong>
-                        Our engines provide both standard Red Book CD quality (16-bit / 44.1 kHz) and Studio Master quality (24-bit / 96 kHz or 192 kHz). The player displays the active bit depth on the playback screen.
+                        When a source returns CD lossless or verified hi-res, BitChord can display it. Do not assume 24-bit/96 kHz or 192 kHz for every track.
                     </div>
                 </section>
 
@@ -129,7 +129,7 @@
                     <h2>4. Tokens & Sessions</h2>
 
                     <h3>Why do session tokens expire after 24 hours?</h3>
-                    <p>Time-limited sessions prevent automated scraping scripts from overloading edge servers and consuming bandwidth intended for genuine listeners. There is no listening quota during your 12-hour window.</p>
+                    <p>Time-limited sessions prevent automated scraping scripts from overloading edge servers and consuming bandwidth intended for genuine listeners. There is no separate listening quota during your 24-hour window, but rate limits and upstream availability still apply.</p>
 
                     <h3>How do I renew an expired token?</h3>
                     <p>Visit the home page in your browser. Since your Discord login is remembered, simply click your session refresh button to extend your token for another 24 hours. Your saved playlists in BitChord remain completely unaffected.</p>
@@ -140,13 +140,13 @@
                     <h2>5. Troubleshooting</h2>
 
                     <h3>A track is stuttering or buffering frequently. What can I do?</h3>
-                    <p>High-resolution 24-bit FLAC streams are significantly larger than standard music files (ranging from 30 to 80 megabytes per song). If your internet connection experiences latency spikes, increase BitChord's playback buffer in <strong>Audio Settings</strong> to 20 or 30 seconds.</p>
+                    <p>Lossless and hi-res streams can be much larger than standard music files. If your internet connection experiences latency spikes, increase BitChord's playback buffer in <strong>Audio Settings</strong> to 20 or 30 seconds.</p>
 
                     <h3>Why did I receive a VPN / Proxy warning?</h3>
                     <p>To mitigate distributed denial-of-service attempts, connections originating from known commercial hosting datacenters and proxy providers are restricted. Please disconnect your commercial VPN and reconnect using your home broadband or mobile carrier network.</p>
 
                     <h3>A specific search query returns no results. Why?</h3>
-                    <p>Our search pipeline uses strict token disambiguation to prevent mismatched tracks or generic spoken podcasts from masquerading as songs. If a track is not available in lossless FLAC format within the catalog, it will not be displayed.</p>
+                    <p>Search depends on upstream catalogs and matching. A track may be missing, mismatched, region-limited, or only available in a lower format.</p>
                 </section>
 
                 <!-- Section: Support -->
@@ -173,7 +173,7 @@
             </div>
         </footer>
     </div>
-    <script src="/js/index.min.js?v=2.3"></script>
+    <script src="/js/index.min.js?v=4.0"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>

@@ -24,3 +24,8 @@ creds.txt
 *.bak.*
 .env.bak*
 
+
+bot_internal.env
+*.bak-*
+superpinto
+db
