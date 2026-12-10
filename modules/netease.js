@@ -294,8 +294,19 @@
           throw new Error('no redirect');
         });
       };
-      return raceFirst([attempt(RESOLVER_PRIMARY), attempt(RESOLVER_SECONDARY)])
-        .catch(function () { return { streamUrl: null }; });
+      // Wait both: first-wins served the fast mp3 preview (~460ms)
+      // over the full FLAC (~500-1000ms). Prefer FLAC, else first.
+      return Promise.all([
+        attempt(RESOLVER_PRIMARY).catch(function () { return null; }),
+        attempt(RESOLVER_SECONDARY).catch(function () { return null; })
+      ]).then(function (results) {
+        var ok = results.filter(function (r) { return r && r.streamUrl; });
+        if (!ok.length) return { streamUrl: null };
+        var REDACTED = ok.filter(function (r) {
+          return r.streamUrl.toLowerCase().indexOf('.REDACTED') !== -1;
+        });
+        return REDACTED.length ? REDACTED[0] : ok[0];
+      });
     }
 
     if (!gdstudioAvailable) {
@@ -314,6 +325,16 @@
         var directUrl = data && data.url ? String(data.url).trim() : '';
         if (directUrl && directUrl.indexOf('http') === 0) {
           breaker.fails = 0;
+          // A fast mp3 here is often a short preview while a full
+          // FLAC exists via fallback; only accept mp3 if no FLAC.
+          if (targetBr === '999' &&
+              directUrl.toLowerCase().indexOf('.REDACTED') === -1) {
+            return fallbackResolver().then(function (fb) {
+              if (fb && fb.streamUrl &&
+                  fb.streamUrl.toLowerCase().indexOf('.REDACTED') !== -1) return fb;
+              return buildResult(directUrl);
+            });
+          }
           return buildResult(directUrl);
         }
         // Fallback to 320k if 999k was empty
