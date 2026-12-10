@@ -1634,7 +1634,9 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
 
     // Early exit: Promise.all waited for the SLOWEST mirror (~1.9s) even
     // when a FLAC had already answered. First FLAC wins immediately; a
-    // non-FLAC gets a 300ms grace window for a FLAC to arrive.
+    // non-FLAC gets a 1500ms grace window for a FLAC to arrive
+    // (measured: mp3 preview ~220-460ms, full FLAC ~490-1000ms;
+    // 300ms expired before the FLAC and served the preview).
     const cacheKey = realId + '|' + targetBr;
     const cacheHit = neteaseStreamCache.get(cacheKey);
     let valid: Array<{ c: { url: string; tag: string; prio: number }; u: string }> = [];
@@ -1664,7 +1666,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
             if (u && isValidAudioStreamUrl(u)) {
               found.push({ c, u });
               if (u.toLowerCase().includes('.REDACTED')) return finish();
-              if (!grace) grace = setTimeout(finish, 300);
+              if (!grace) grace = setTimeout(finish, 1500);
             }
             if (pending === 0) finish();
           }, () => { if (--pending === 0) finish(); });
@@ -2039,10 +2041,10 @@ async function getServicesPing(): Promise<any[]> {
   }
 
   const targets = [
-    { id: 'engine1', name: 'Engine A', url: 'https://REDACTED', quality: 'Source-dependent; FLAC/Hi-Res only when delivered', format: 'varies' },
-    { id: 'engine2', name: 'Engine B', url: 'REDACTED', quality: 'Source-dependent; FLAC when delivered', format: 'varies' },
-    { id: 'engine3', name: 'Engine C', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)+AND+format:(Flac)+AND+(beethoven)&rows=1&output=json', quality: 'Item-dependent; Hi-Res only when verified', format: 'varies' },
-    { id: 'engine4', name: 'Engine D', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)&rows=1&output=json', quality: 'Item-dependent', format: 'varies' }
+    { id: 'engine1', name: 'NetEase', url: 'https://REDACTED', quality: 'Source-dependent; FLAC/Hi-Res only when delivered', format: 'varies' },
+    { id: 'engine2', name: 'JOOX', url: 'REDACTED', quality: 'Source-dependent; FLAC when delivered', format: 'varies' },
+    { id: 'engine3', name: 'Classical', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)+AND+format:(Flac)+AND+(beethoven)&rows=1&output=json', quality: 'Item-dependent; Hi-Res only when verified', format: 'varies' },
+    { id: 'engine4', name: 'Internet Archive', url: 'REDACTED/advancedsearch.php?q=mediatype:(audio)&rows=1&output=json', quality: 'Item-dependent', format: 'varies' }
   ];
 
   const pings = await Promise.all(
@@ -2120,7 +2122,7 @@ function renderDashboardHtml(
     security: { label: 'Security', color: '#f43f5e' },
     test: { label: 'Test', color: '#8b5cf6' }
   };
-  const scrubProviders = (t: any) => String(t || '').replace(/netease/gi, 'Engine A').replace(/joox/gi, 'Engine B').replace(/signed-route/gi, 'signed route').replace(/qijieya|injahow/gi, 'mirror').replace(/deemix|soulseek|kugou|kuwo|melon|migu/gi, 'module').replace(/internet archive/gi, 'collection').replace(/hikarinoakari|tlmc|blocsonic|kahvi|thinner/gi, 'collection');
+  const scrubProviders = (t: any) => String(t || '').replace(/netease/gi, 'NetEase').replace(/joox/gi, 'JOOX').replace(/signed-route/gi, 'signed route').replace(/qijieya|injahow/gi, 'mirror').replace(/deemix|soulseek|kugou|kuwo|melon|migu/gi, 'module').replace(/internet archive/gi, 'Internet Archive').replace(/hikarinoakari|tlmc|blocsonic|kahvi|thinner/gi, 'collection');
   const serverChangelogHtml = (initialChangelog || []).slice(0, 25).map((e: any, idx: number) => {
     const meta = typeMeta[e.type] || { label: String(e.type || 'update').toUpperCase(), color: '#64748b' };
     const ts = new Date((Number(e.committed_at) || 0) * 1000);
@@ -2160,7 +2162,7 @@ function renderDashboardHtml(
     <title>palv addon ${timeLabel} | BitChord Streaming Gateway</title>
     <meta name="description" content="palv addon for BitChord: Discord session, personal manifest, search/stream/isrc resources, and source-dependent audio quality.">
     <meta name="theme-color" content="#09090b">
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2392,7 +2394,7 @@ function renderDashboardHtml(
             <div class="provider-grid">
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine1"></div><strong style="color:#fff; font-size:0.95rem;">Engine A</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine1"></div><strong style="color:#fff; font-size:0.95rem;">NetEase</strong></div>
                         <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine1">${dist.engine1}% traffic</span><span class="pill pill-accent mono" id="lat-engine1">-- ms</span></div>
                     </div>
                     <div class="provider-tags"><span class="pill pill-emerald">FLAC when delivered</span><span class="pill">multi-route</span></div>
@@ -2400,7 +2402,7 @@ function renderDashboardHtml(
                 </div>
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine2"></div><strong style="color:#fff; font-size:0.95rem;">Engine B</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine2"></div><strong style="color:#fff; font-size:0.95rem;">JOOX</strong></div>
                         <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine2">${dist.engine2}% traffic</span><span class="pill pill-accent mono" id="lat-engine2">-- ms</span></div>
                     </div>
                     <div class="provider-tags"><span class="pill pill-emerald">FLAC when delivered</span><span class="pill">signed route</span></div>
@@ -2408,7 +2410,7 @@ function renderDashboardHtml(
                 </div>
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine3"></div><strong style="color:#fff; font-size:0.95rem;">Engine C</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine3"></div><strong style="color:#fff; font-size:0.95rem;">Classical</strong></div>
                         <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine3">${dist.engine3}% traffic</span><span class="pill pill-accent mono" id="lat-engine3">-- ms</span></div>
                     </div>
                     <div class="provider-tags"><span class="pill pill-emerald">Item-dependent</span><span class="pill">collection route</span></div>
@@ -2416,7 +2418,7 @@ function renderDashboardHtml(
                 </div>
                 <div class="provider-card">
                     <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine4"></div><strong style="color:#fff; font-size:0.95rem;">Engine D</strong></div>
+                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine4"></div><strong style="color:#fff; font-size:0.95rem;">Internet Archive</strong></div>
                         <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine4">${dist.engine4}% traffic</span><span class="pill pill-accent mono" id="lat-engine4">-- ms</span></div>
                     </div>
                     <div class="provider-tags"><span class="pill pill-emerald">Repository modules</span><span class="pill">quality varies</span></div>
@@ -2617,14 +2619,6 @@ function renderDashboardHtml(
                     var t1 = performance.now();
                     userLatency = Math.max(8, Math.round(t1 - t0));
 
-                    var pingEl = document.getElementById('pingMs');
-                    var pingQual = document.getElementById('pingQuality');
-                    if (pingEl) pingEl.textContent = userLatency + ' ms';
-                    if (pingQual) {
-                        if (userLatency < 45) { pingQual.textContent = 'Optimal'; pingQual.style.color = 'var(--emerald)'; }
-                        else if (userLatency < 100) { pingQual.textContent = 'Good'; pingQual.style.color = '#fafafa'; }
-                        else { pingQual.textContent = 'Degraded'; pingQual.style.color = '#f59e0b'; }
-                    }
 
 
                     // Update provider distribution percentages with real telemetry
@@ -2639,10 +2633,6 @@ function renderDashboardHtml(
                         setDist('dist-engine4', d.distribution.engine4);
                     }
 
-                    if (window.ACTIVE_TOKEN && !window._initialPingReported) {
-                        window._initialPingReported = true;
-                        fetch('/?action=report_ping&latency=' + userLatency + '&token=' + encodeURIComponent(window.ACTIVE_TOKEN)).catch(function() {});
-                    }
 
                     if (!d) return;
                     renderFlip('flip-online', d.online, 3);
@@ -2939,7 +2929,7 @@ function renderDashboardHtml(
             loadChangelog();
         }
     </script>
-    <script src="/js/index.min.js?v=4.0"></script>
+    <script src="/js/index.min.js?v=6.0"></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>`;
@@ -3146,6 +3136,10 @@ function renderAdminHtml(
       avgLatency?: number;
       totalUsers?: number;
     };
+    engineHealth?: any[];
+    searchHealth?: { h1?: number; h24?: number };
+    pingHealth?: { avg1h?: number; max1h?: number; samples1h?: number; avg24h?: number };
+    userSearch?: { query: string; user?: any; banned?: boolean; streams24h?: number; searches24h?: number; streams7d?: number } | null;
   }
 ) {
   if (!loggedIn) {
@@ -3155,14 +3149,18 @@ function renderAdminHtml(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.1">
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1rem; box-sizing: border-box; }
-        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); padding: 2rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); width: 100%; max-width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        input { width: 100%; box-sizing: border-box; padding: 12px 14px; margin: 12px 0; background: #040711; border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 8px; font-size: 0.95rem; }
-        input:focus { outline: none; border-color: #fafafa; }
-        button { width: 100%; padding: 12px; background: #fafafa; color: #040711; border: none; font-weight: 700; cursor: pointer; border-radius: 8px; font-size: 0.95rem; }
-        button:hover { background: #e4e4e7; }
+        *{box-sizing:border-box}html,body{overflow-x:clip}
+        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#09090b;color:#fafafa;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom))}
+        .box{background:rgba(255,255,255,.045);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);padding:2rem;border-radius:20px;border:1px solid rgba(255,255,255,.09);width:100%;max-width:380px;box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+        .box h3{font-family:'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.02em}
+        input{width:100%;min-height:48px;padding:12px 14px;margin:12px 0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:14px;font-size:16px}
+        input:focus{outline:none;border-color:rgba(255,255,255,.45);box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+        button{width:100%;min-height:48px;padding:12px;background:#fafafa;color:#09090b;border:none;font-weight:700;cursor:pointer;border-radius:999px;font-size:.95rem;transition:transform .15s ease,background .15s ease}
+        button:hover{background:#e4e4e7}button:active{transform:scale(.96)}
+        @media(max-width:480px){.box{padding:1.5rem 1.25rem;border-radius:18px}}
+        @media(prefers-reduced-motion:reduce){*{transition:none!important}}
     </style>
 </head>
 <body>
@@ -3173,7 +3171,7 @@ function renderAdminHtml(
         <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
         <button type="submit">Sign In</button>
     </form>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.1" defer></script>
 </body>
 </html>`;
   }
@@ -3293,6 +3291,69 @@ function renderAdminHtml(
     </tr>`;
   }).join('');
 
+
+  // ── Service health (compact, functional) ──
+  const escA = (v: any) => String(v ?? '').replace(/[&<>"']/g, (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
+  const fmtAge = (ts: number) => {
+    if (!ts) return '—';
+    const d = Math.max(0, now - ts);
+    if (d < 60) return d + 's atrás';
+    if (d < 3600) return Math.floor(d / 60) + 'min atrás';
+    if (d < 86400) return Math.floor(d / 3600) + 'h atrás';
+    return Math.floor(d / 86400) + 'd atrás';
+  };
+  // Aggregate in-memory circuit-breaker metrics by service name only.
+  const svcAgg: Record<string, { fails: number; cooldownUntil: number; success: number; lat: number[] }> = {};
+  for (const [name, m] of Object.entries(providerHealth)) {
+    const svc = name.includes('netease') ? 'NetEase' : name.includes('joox') ? 'JOOX' : name.includes('archive') ? 'Internet Archive' : 'Other Engines';
+    const a = svcAgg[svc] || (svcAgg[svc] = { fails: 0, cooldownUntil: 0, success: 0, lat: [] });
+    a.fails = Math.max(a.fails, m.consecutiveFails);
+    a.cooldownUntil = Math.max(a.cooldownUntil, m.cooldownUntil);
+    a.success += m.successCount;
+    if (m.avgLatencyMs) a.lat.push(m.avgLatencyMs);
+  }
+  const healthRows = (analytics?.engineHealth || []).map((e: any) => {
+    const agg = svcAgg[e.engine];
+    const cooling = !!agg && agg.cooldownUntil > Date.now();
+    const silent1h = Number(e.h1) === 0 && Number(e.h24) >= 20;
+    const color = cooling ? '#ef4444' : (agg && agg.fails > 0) || silent1h ? '#f59e0b' : '#10b981';
+    const status = cooling ? 'cooldown' : agg && agg.fails > 0 ? 'degraded' : silent1h ? 'sem stream 1h' : 'ok';
+    const lat = agg && agg.lat.length ? Math.round(agg.lat.reduce((x, y) => x + y, 0) / agg.lat.length) + 'ms' : '—';
+    return `<tr>
+      <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color};margin-right:6px;"></span><strong>${escA(e.engine)}</strong> <span style="color:${color};font-size:10px;font-weight:700;">${status}</span></td>
+      <td style="font-family:monospace;">${Number(e.h1) || 0}</td>
+      <td style="font-family:monospace;">${Number(e.h6) || 0}</td>
+      <td style="font-family:monospace;">${Number(e.h24) || 0}</td>
+      <td style="font-family:monospace;">${Number(e.users24) || 0}</td>
+      <td>${fmtAge(Number(e.last_stream) || 0)}</td>
+      <td style="font-family:monospace;">${lat}</td>
+      <td style="font-family:monospace;">${agg ? agg.fails : '—'}</td>
+    </tr>`;
+  }).join('');
+  const pingH = analytics?.pingHealth || {};
+  const searchH = analytics?.searchHealth || {};
+
+  // ── User search result ──
+  const us = analytics?.userSearch || null;
+  const userSearchHtml = !us ? '' : (() => {
+    const u = us.user;
+    const targetId = u?.id || (/^\d{16,21}$/.test(us.query) ? us.query : '');
+    const actions = targetId ? `
+      <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+        <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(targetId)}" onclick="return confirm('Invalidar todos os tokens ativos deste usuário?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f59e0b;color:#040711;">Revogar token</a>
+        ${us.banned
+          ? `<a href="/admin?action=unban&id=${encodeURIComponent(targetId)}" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#10b981;color:#fff;">Desbanir</a>`
+          : `<a href="/admin?action=ban&id=${encodeURIComponent(targetId)}" onclick="return confirm('Banir este usuário e revogar tokens?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f43f5e;color:#fff;">Banir</a>`}
+      </span>` : '';
+    if (!u) return `<div class="adm-box" style="margin-top:8px;">Nenhum usuário encontrado para <strong>${escA(us.query)}</strong>.${targetId ? ' ID válido: ações preventivas disponíveis. ' + actions : ''}</div>`;
+    return `<div class="adm-box" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+      <span><strong>${escA(u.username || u.id)}</strong> <span style="color:#94a3b8;font-family:monospace;font-size:11px;">${escA(u.id)}</span>${us.banned ? ' <span style="color:#f43f5e;font-weight:700;">BANIDO</span>' : ''}</span>
+      <span style="color:#94a3b8;">última atividade: ${fmtAge(Number(u.last_active) || 0)} · requests: ${Number(u.requests) || 0} · ${escA(u.country || '—')} · ${escA(u.os || '—')} · ${escA(u.client_type || '—')}</span>
+      <span style="color:#94a3b8;">streams 24h/7d: ${Number(us.streams24h) || 0}/${Number(us.streams7d) || 0} · buscas 24h: ${Number(us.searches24h) || 0}</span>
+      ${actions}
+    </div>`;
+  })();
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -3300,7 +3361,7 @@ function renderAdminHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.1">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
@@ -3324,6 +3385,50 @@ function renderAdminHtml(
         a { color: #fafafa; }
         .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; }
         .pill-emerald { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+        /* admin liquid-glass layer v5.4 */
+        *{box-sizing:border-box}html,body{overflow-x:clip}
+        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif!important;background:#09090b!important;color:#fafafa!important;max-width:1440px;margin:0 auto!important;padding:clamp(14px,2.5vw,28px)!important;font-size:13px!important}
+        h2{font-family:'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.02em}
+        .stat-card,.chart-box,.table-wrap{border-radius:18px!important;background:rgba(255,255,255,.04)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 12px 32px rgba(0,0,0,.35)}
+        .stat-card{padding:1rem 1.1rem!important;transition:transform .18s ease,border-color .18s ease}
+        .stat-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.16)!important}
+        .stat-num{font-size:1.65rem!important;letter-spacing:-.02em}
+        .stats-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:.85rem!important}
+        .analytics-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))!important}
+        .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+        th{background:rgba(9,9,11,.92)!important;backdrop-filter:blur(12px)}
+        th,td{padding:9px 11px!important}
+        input,select,textarea{border-radius:12px!important;min-height:36px}
+        input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(255,255,255,.45)!important;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+        button,a[href^="/admin?action="]{border-radius:999px!important;transition:transform .15s ease,filter .15s ease}
+        button:active,a[href^="/admin?action="]:active{transform:scale(.96)}
+        form{min-width:0}img,video{max-width:100%}
+        /* admin compact v6.1: functional, no glass excess */
+        .stat-card,.chart-box,.table-wrap{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:10px!important;box-shadow:none!important}
+        .stat-card:hover{transform:none!important}
+        .chart-box{padding:.8rem!important}
+        th,td{padding:6px 8px!important}
+        .adm-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.7rem .9rem;margin:.7rem 0}
+        .adm-kpis{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12px;color:#94a3b8}
+        .adm-kpis strong{color:#fff;font-size:15px}
+        details.adm-fold{margin:.7rem 0}
+        details.adm-fold>summary{cursor:pointer;font-weight:700;font-size:12px;color:#cbd5e1;padding:6px 2px}
+        .analytics-grid{margin-bottom:.5rem!important}
+        @media(max-width:760px){
+          body{padding:14px 12px calc(20px + env(safe-area-inset-bottom))!important;font-size:13px!important}
+          .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.6rem!important}
+          .stat-num{font-size:1.25rem!important;overflow-wrap:anywhere}
+          .analytics-grid{grid-template-columns:minmax(0,1fr)!important}
+          .chart-box{padding:.9rem!important}
+          table{min-width:640px}
+          input,select,textarea{font-size:16px!important;min-height:44px;max-width:100%}
+          button{min-height:44px}
+          form{flex-wrap:wrap!important;width:100%}
+          form input{flex:1 1 160px;min-width:0!important;width:auto!important}
+          a[href^="/admin?action="]{display:inline-flex;align-items:center;min-height:36px}
+        }
+        @media(max-width:380px){.stats-grid{grid-template-columns:minmax(0,1fr)!important}}
+        @media(prefers-reduced-motion:reduce){*{transition:none!important}}
     </style>
 </head>
 <body>
@@ -3429,44 +3534,35 @@ function renderAdminHtml(
         </form>
     </div>
 
-    <!-- Top KPI Cards -->
-    <div class="stats-grid">
-        <div class="stat-card" style="border-color:rgba(16,185,129,0.35);">
-            <div class="stat-label">Online right now <span style="font-size:10px; color:#64748b;">(3m)</span></div>
-            <div class="stat-num" id="kpi-online-now" style="color: #10b981;">${onlineNow}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Active users (24h)</div>
-            <div class="stat-num" id="kpi-active-24h" style="color: #fafafa;">${active24h}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Streams Today / Total</div>
-            <div class="stat-num" id="kpi-total-requests" style="color: #10b981;">${streamsToday} <span style="font-size:0.85rem; color:#94a3b8; font-weight:600;">/ ${totalStreams}</span></div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Average Edge Latency</div>
-            <div class="stat-num" id="kpi-avg-latency" style="color: #fafafa;">${avgLatency} ms</div>
-        </div>
+    <!-- KPI strip (compact) -->
+    <div class="adm-box adm-kpis">
+        <span>Online <strong id="kpi-online-now" style="color:#10b981;">${onlineNow}</strong></span>
+        <span>Ativos 24h <strong id="kpi-active-24h">${active24h}</strong></span>
+        <span>Streams hoje/total <strong id="kpi-total-requests" style="color:#10b981;">${streamsToday} <span style="color:#94a3b8;font-weight:600;">/ ${totalStreams}</span></strong></span>
+        <span>Latência média <strong id="kpi-avg-latency">${avgLatency} ms</strong></span>
+        <span style="color:#64748b;">usuários: ${totalUsers}</span>
     </div>
 
-    <!-- Engine / Module health -->
-    <div class="chart-box" style="margin:1rem 0;">
-        <div class="chart-head">
-            <span class="chart-title">Search &amp; Stream Engines</span>
-            <span class="stat-label">health · cooldown · usage (24h)</span>
+    <!-- Service health + user search -->
+    <div class="adm-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong>Saúde dos serviços</strong>
+            <span style="color:#64748b;font-size:11px;">streams por engine · buscas 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · ping cliente 1h: ${pingH.avg1h ? Math.round(pingH.avg1h) + 'ms avg / ' + Math.round(pingH.max1h || 0) + 'ms max (' + (Number(pingH.samples1h) || 0) + ' amostras)' : 'sem amostras'} · erros/timeout de stream não são gravados no DB</span>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px; padding:12px;">
-            ${Object.entries(providerHealth).map(([name, m]) => {
-                const cooling = m.cooldownUntil > Date.now();
-                const color = cooling ? '#ef4444' : m.consecutiveFails > 0 ? '#f59e0b' : '#10b981';
-                const status = cooling ? 'cooldown' : m.consecutiveFails > 0 ? 'degraded' : 'healthy';
-                return `<span class="pill" style="background:rgba(255,255,255,0.04); color:${color}; border:1px solid ${color}55;" title="fails=${m.consecutiveFails}, ok=${m.successCount}">${name}: ${status} · ${m.avgLatencyMs}ms</span>`;
-            }).join('')}
-            ${Object.entries(analytics?.platformStats || {}).map(([name, cnt]) => `<span class="pill" style="background:rgba(56,189,248,0.1); color:#fafafa; border:1px solid rgba(56,189,248,0.3);">${name}: ${cnt} streams</span>`).join('')}
+        <div class="table-wrap" style="margin-top:8px;">
+            <table style="min-width:640px;">
+                <thead><tr><th>Engine</th><th>Streams 1h</th><th>6h</th><th>24h</th><th>Ouvintes 24h</th><th>Último stream</th><th>Latência resolver*</th><th>Falhas seguidas*</th></tr></thead>
+                <tbody>${healthRows || '<tr><td colspan="8" style="color:#64748b;">Sem streams nas últimas 24h.</td></tr>'}</tbody>
+            </table>
         </div>
-        <div style="padding:0 12px 12px; font-size:11px; color:#64748b;">
-            Only engines wired into the gateway appear here. Client-side QuickJS modules are served at /modules/* and run on the device.
-        </div>
+        <div style="color:#64748b;font-size:10px;margin-top:6px;">* em memória desde o último restart do container; zera ao reiniciar.</div>
+        <form method="GET" action="/admin" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+            <strong style="font-size:12px;">Usuário</strong>
+            <input type="text" name="q" value="${escA(us?.query || '')}" placeholder="Discord ID ou username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
+            <button type="submit" style="padding:6px 14px;background:#fafafa;color:#040711;border:none;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;">Buscar</button>
+            ${us ? '<a href="/admin" style="color:#94a3b8;font-size:11px;">limpar</a>' : ''}
+        </form>
+        ${userSearchHtml}
     </div>
 
     <!-- Telegram connection + connected servers + FFAST mirror cache -->
@@ -3525,7 +3621,7 @@ function renderAdminHtml(
         </table>
     </div>
 
-    <!-- YouTube-Style Analytics Panels -->
+    <details class="adm-fold"><summary>Analytics (atividade por hora · OS · cliente)</summary>
     <div class="analytics-grid">
         <!-- Panel 1: Hourly Distribution (SVG Heat Chart) -->
         <div class="chart-box">
@@ -3566,26 +3662,6 @@ function renderAdminHtml(
             }).join('')}
         </div>
 
-        <!-- Panel 3: Streaming Engine Platforms -->
-        <div class="chart-box">
-            <div class="chart-head">
-                <span class="chart-title">Engine Stream Distribution</span>
-                <span class="stat-label">${totalEngines} Total Streams</span>
-            </div>
-            ${Object.entries(engineCount).map(([engine, count]) => {
-              const pct = totalEngines > 0 ? Math.round((count / totalEngines) * 100) : 0;
-              const color = engineColors[engine] || '#a855f7';
-              return `
-                <div class="progress-bar-wrap">
-                    <div class="progress-bar-label">
-                        <span><strong>${engine}</strong></span>
-                        <span>${count} streams (${pct}%)</span>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${color};"></div></div>
-                </div>`;
-            }).join('') || '<div style="color:#64748b; font-size:11px;">No stream activity recorded yet.</div>'}
-        </div>
-
         <!-- Panel 4: Client Origins / Referrers -->
         <div class="chart-box">
             <div class="chart-head">
@@ -3605,8 +3681,9 @@ function renderAdminHtml(
                 </div>`;
             }).join('') || '<div style="color:#64748b; font-size:11px;">No client data recorded.</div>'}
         </div>
-    </div>
+    </div></details>
 
+    <details class="adm-fold"><summary>Mirror caches + trending</summary>
     <!-- Mirror Server Edge Caches Table (CDN Storage Management) -->
     <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.6rem;">
         <div>
@@ -3667,6 +3744,8 @@ function renderAdminHtml(
             </tbody>
         </table>
     </div>
+
+    </details>
 
     <!-- Connected Users Header & IP Audit Modal Trigger -->
     <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.5rem;">
@@ -3815,7 +3894,7 @@ function renderAdminHtml(
         }
         setInterval(fetchLiveTelemetry, 10000);
     </script>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.1" defer></script>
 </body>
 </html>`;
 }
@@ -3849,7 +3928,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>Verification Checkpoint (24h) | palv addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -4038,7 +4117,7 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         </footer>
     </div>
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.0" defer></script>
 </body>
 </html>`;
 }
@@ -4057,7 +4136,7 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>Session Activated &bull; BitChord Addon Gateway</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
     <link rel="preconnect" href="REDACTED">
     <link rel="preconnect" href="REDACTED" crossorigin>
     <link href="REDACTED/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -4149,7 +4228,7 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
         }
     </script>
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.0" defer></script>
 </body>
 </html>`;
 }
@@ -4553,7 +4632,7 @@ export default {
             ORDER BY committed_at DESC
             LIMIT 50
           `).all();
-          return new Response(JSON.stringify({ success: true, entries: rows.results || [] }), {
+          return new Response(JSON.stringify({ success: true, entries: (rows.results || []).map((e:any)=>({...e, title: String(e.title||'').replace(/signed-route/gi,'signed route').replace(/qijieya|injahow/gi,'mirror'), body: String(e.body||'').replace(/signed-route/gi,'signed route').replace(/qijieya|injahow/gi,'mirror')})) }), {
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders }
           });
         }
@@ -4829,6 +4908,9 @@ export default {
       const clientStats: Record<string, number> = {};
       let trendingList: any[] = [];
       let mirrorCaches: any[] = [];
+      let engineHealth: any[] = [];
+      let searchHealth = { h1: 0, h24: 0 };
+      let pingHealth = { avg1h: 0, max1h: 0, samples1h: 0, avg24h: 0 };
       let registrationClosed = false;
       let tokensRevokedAt = 0;
       let trendingCacheActive = true;
@@ -4967,6 +5049,41 @@ export default {
             }
           }
 
+          const healthRowsDb = await env.DB.prepare(`
+            SELECT
+              CASE
+                WHEN platform LIKE 'netease%' THEN 'NetEase'
+                WHEN platform LIKE 'joox%' THEN 'JOOX'
+                WHEN platform LIKE 'archive%' THEN 'Internet Archive'
+                WHEN platform LIKE 'classical%' OR platform LIKE 'musopen%' THEN 'Classical'
+                ELSE 'Other Engines'
+              END as engine,
+              SUM(CASE WHEN timestamp >= unixepoch() - 3600 THEN 1 ELSE 0 END) as h1,
+              SUM(CASE WHEN timestamp >= unixepoch() - 21600 THEN 1 ELSE 0 END) as h6,
+              COUNT(*) as h24,
+              MAX(timestamp) as last_stream,
+              COUNT(DISTINCT user_id) as users24
+            FROM user_activity
+            WHERE action = 'stream' AND timestamp >= unixepoch() - 86400
+            GROUP BY engine
+            ORDER BY h24 DESC
+          `).all();
+          if (healthRowsDb.results) engineHealth = healthRowsDb.results;
+
+          const spRow: any = await env.DB.prepare(`
+            SELECT
+              (SELECT COUNT(*) FROM user_activity WHERE action = 'search' AND timestamp >= unixepoch() - 3600) as s1,
+              (SELECT COUNT(*) FROM user_activity WHERE action = 'search' AND timestamp >= unixepoch() - 86400) as s24,
+              (SELECT AVG(latency_ms) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 3600) as p_avg1,
+              (SELECT MAX(latency_ms) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 3600) as p_max1,
+              (SELECT COUNT(*) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 3600) as p_n1,
+              (SELECT AVG(latency_ms) FROM user_activity WHERE action = 'ping' AND latency_ms BETWEEN 5 AND 1000 AND timestamp >= unixepoch() - 86400) as p_avg24
+          `).first();
+          if (spRow) {
+            searchHealth = { h1: Number(spRow.s1) || 0, h24: Number(spRow.s24) || 0 };
+            pingHealth = { avg1h: Number(spRow.p_avg1) || 0, max1h: Number(spRow.p_max1) || 0, samples1h: Number(spRow.p_n1) || 0, avg24h: Number(spRow.p_avg24) || 0 };
+          }
+
           // Janela de 24h: contagens all-time faziam a tabela inflar para
           // "698 streams / 342 listeners" com ~50 usuários online de verdade.
           const trendingRows = await env.DB.prepare(`
@@ -5049,6 +5166,9 @@ export default {
         clientStats,
         trendingList,
         mirrorCaches,
+        engineHealth,
+        searchHealth,
+        pingHealth,
         registrationClosed,
         dmcaIds,
         tokensRevokedAt,
@@ -5534,6 +5654,34 @@ export default {
       // Fetch users, bans, audience analytics & trending from D1
       try {
         const data = await getAdminDashboardData(env);
+        const searchQ = (url.searchParams.get('q') || '').trim().slice(0, 64);
+        let userSearch: any = null;
+        if (searchQ) {
+          userSearch = { query: searchQ, user: null, banned: data.bansList.includes(searchQ), streams24h: 0, searches24h: 0, streams7d: 0 };
+          if (env?.DB) {
+            try {
+              const like = '%' + searchQ.replace(/[%_]/g, '') + '%';
+              const uRow: any = await env.DB.prepare(
+                `SELECT * FROM users WHERE id = ? OR username LIKE ? ORDER BY (id = ?) DESC, last_active DESC LIMIT 1`
+              ).bind(searchQ, like, searchQ).first();
+              if (uRow) {
+                userSearch.user = uRow;
+                userSearch.banned = data.bansList.includes(uRow.id);
+                const cRow: any = await env.DB.prepare(`
+                  SELECT
+                    (SELECT COUNT(*) FROM user_activity WHERE user_id = ? AND action = 'stream' AND timestamp >= unixepoch() - 86400) as st24,
+                    (SELECT COUNT(*) FROM user_activity WHERE user_id = ? AND action = 'search' AND timestamp >= unixepoch() - 86400) as se24,
+                    (SELECT COUNT(*) FROM user_activity WHERE user_id = ? AND action = 'stream' AND timestamp >= unixepoch() - 604800) as st7
+                `).bind(uRow.id, uRow.id, uRow.id).first();
+                if (cRow) {
+                  userSearch.streams24h = Number(cRow.st24) || 0;
+                  userSearch.searches24h = Number(cRow.se24) || 0;
+                  userSearch.streams7d = Number(cRow.st7) || 0;
+                }
+              }
+            } catch {}
+          }
+        }
         const queryMsg = url.searchParams.get('msg') || '';
         const queryErr = url.searchParams.get('error') || '';
         const html = renderAdminHtml(data.usersList, data.bansList, data.ipBansList, queryErr, true, {
@@ -5549,6 +5697,10 @@ export default {
           ffastStatus: (env as any).FFAST?.status || null,
           ffastCache: (env as any).FFAST?.list ? (env as any).FFAST.list() : [],
           registrationClosed: data.registrationClosed,
+          engineHealth: data.engineHealth,
+          searchHealth: data.searchHealth,
+          pingHealth: data.pingHealth,
+          userSearch,
           tokensRevokedAt: data.tokensRevokedAt,
           kpis: data.kpis,
           msg: queryMsg
@@ -5601,7 +5753,7 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VPN or Proxy Detected - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -5620,7 +5772,7 @@ export default {
         <p style="font-size: 0.85rem; margin-bottom: 1.25rem;">Please disconnect your VPN, proxy, or relay and retry signing in.</p>
         <a href="/login" class="btn">Try Again</a>
     </div>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.0" defer></script>
 </body>
 </html>`, {
           status: 403,
@@ -5706,7 +5858,7 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manutenção &bull; BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=4.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
@@ -5721,7 +5873,7 @@ export default {
         <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
         <a href="/">&larr; Return to Home</a>
     </div>
-    <script src="/js/index.min.js?v=4.0" defer></script>
+    <script src="/js/index.min.js?v=6.0" defer></script>
 </body>
 </html>`, {
                     status: 403,
