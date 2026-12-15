@@ -899,7 +899,7 @@ class TelegramService {
     const safeName = entry.fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
 
     if (req.method !== 'HEAD' && this.activeStreams >= this.maxStreams) {
-      return this._sendError(res, 503, { error: 'stream_capacity', message: 'Muitos streams simultâneos' });
+      return this._sendError(res, 503, { error: 'stream_capacity', message: 'Too many simultaneous streams' });
     }
 
     res.statusCode = isRange ? 206 : 200;

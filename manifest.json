@@ -16,11 +16,11 @@
       "options": [
         {
           "value": "atmos",
-          "label": "Dolby Atmos / E-AC-3 JOC (quando disponível na fonte)"
+          "label": "Dolby Atmos / E-AC-3 JOC (when available from the source)"
         },
         {
           "value": "hires",
-          "label": "Hi-Res Master (24-bit / 192 kHz quando disponível na fonte)"
+          "label": "Hi-Res Master (24-bit / 192 kHz when available from the source)"
         },
         {
           "value": "lossless",

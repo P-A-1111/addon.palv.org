@@ -3559,7 +3559,7 @@ function renderAdminHtml(
     <div class="adm-box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <strong>Service health</strong>
-            <span style="color:#64748b;font-size:11px;">streams per engine · searches 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · client ping 1h: ${pingH.avg1h ? Math.round(pingH.avg1h) + 'ms avg / ' + Math.round(pingH.max1h || 0) + 'ms max (' + (Number(pingH.samples1h) || 0) + ' samples)' : 'sem samples'} · stream errors/timeouts are not stored in the DB</span>
+            <span style="color:#64748b;font-size:11px;">streams per engine · searches 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · client ping 1h: ${pingH.avg1h ? Math.round(pingH.avg1h) + 'ms avg / ' + Math.round(pingH.max1h || 0) + 'ms max (' + (Number(pingH.samples1h) || 0) + ' samples)' : 'no samples'} · stream errors/timeouts are not stored in the DB</span>
         </div>
         <div class="table-wrap" style="margin-top:8px;">
             <table style="min-width:640px;">
@@ -3607,7 +3607,7 @@ function renderAdminHtml(
     <div style="display:flex; justify-content:space-between; align-items:center; margin:1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.6rem;">
         <div>
             <h3 style="margin:0; font-size:1.05rem;">Cache Telegram &rarr; fuckingfast</h3>
-            <span style="font-size:11px; color:#94a3b8;">${ffCache.length} faixas espelhadas &bull; reenvio semanal &bull; checagem de link sob demanda</span>
+            <span style="font-size:11px; color:#94a3b8;">${ffCache.length} mirrored tracks &bull; weekly re-upload &bull; on-demand link check</span>
         </div>
     </div>
     <div class="table-wrap">

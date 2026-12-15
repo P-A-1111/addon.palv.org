@@ -12,7 +12,7 @@ const { finished } = require('node:stream/promises');
 
 let bigInt;
 try { bigInt = require('big-integer'); } catch (err) {
-  throw new Error(`big-integer indisponível: ${err.message}`);
+  throw new Error(`big-integer unavailable: ${err.message}`);
 }
 
 const CHUNK = 512 * 1024;
@@ -26,11 +26,11 @@ function fileNameOf(document, message) {
 
 async function fetchMessage(tg, channel, messageId) {
   const entity = await tg._getEntity(channel);
-  if (!entity) throw new Error(`canal não resolvido: ${channel.raw}`);
+  if (!entity) throw new Error(`channel not resolved: ${channel.raw}`);
   const messages = await tg.client.getMessages(entity, { ids: [Number(messageId)] });
   const msg = (messages || []).find(m => m && m.id === Number(messageId));
   if (!msg || !msg.media || !msg.media.document) {
-    throw new Error(`documento ${messageId} não encontrado em ${channel.raw}`);
+    throw new Error(`documento ${messageId} not found in ${channel.raw}`);
   }
   return msg;
 }
@@ -90,7 +90,7 @@ async function downloadTelegramDocument(tg, channel, messageId, options = {}) {
         }
       }
     }
-    throw new Error('falha no download após atualizar referência');
+    throw new Error('download failed after refreshing reference');
   } catch (err) {
     try { fs.unlinkSync(target); } catch {}
     throw err;

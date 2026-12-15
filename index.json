@@ -19,11 +19,11 @@
       "options": [
         {
           "value": "atmos",
-          "label": "Dolby Atmos / E-AC-3 JOC (quando disponível na fonte)"
+          "label": "Dolby Atmos / E-AC-3 JOC (when available from the source)"
         },
         {
           "value": "hires",
-          "label": "Hi-Res Master (24-bit / 192 kHz quando disponível na fonte)"
+          "label": "Hi-Res Master (24-bit / 192 kHz when available from the source)"
         },
         {
           "value": "lossless",
@@ -60,7 +60,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 47 FLAC, 3 MP3, 0 vazios, 0 erros] Catalog route with source-dependent FLAC/Hi-Res when delivered. Sample rate real é verificado por STREAMINFO; faixas 24-bit/192 kHz vêm do catálogo Archive.",
+      "description": "[Verified on 50 tracks: 47 FLAC, 3 MP3, 0 empty, 0 errors] Catalog route with source-dependent FLAC/Hi-Res when delivered. Sample rate real é verificado por STREAMINFO; faixas 24-bit/192 kHz vêm do catálogo Archive.",
       "tags": [
         "NETEASE",
         "LOSSLESS",
@@ -89,7 +89,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 11 FLAC, 0 MP3, 38 vazios, 0 erros] Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
+      "description": "[Verified on 50 tracks: 11 FLAC, 0 MP3, 38 empty, 0 errors] Lossless classical studio recordings and symphonic masters in uncompressed 16-bit / 44.1 kHz and 24-bit / 96 kHz FLAC format.",
       "tags": [
         "CLASSICAL",
         "SYMPHONY",
@@ -117,7 +117,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 3 FLAC, 4 MP3, 43 vazios, 0 erros] Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
+      "description": "[Verified on 50 tracks: 3 FLAC, 4 MP3, 43 empty, 0 errors] Complete studio CD rips of doujin and Touhou music circles in authentic 16-bit FLAC.",
       "tags": [
         "TLMC",
         "TOUHOU",
@@ -146,7 +146,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 9 FLAC, 25 MP3, 4 vazios, 1 erros] Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
+      "description": "[Verified on 50 tracks: 9 FLAC, 25 MP3, 4 empty, 1 errors] Direct studio CD rips of Japanese anime, rock and vocal music in pure 16-bit FLAC.",
       "tags": [
         "HIKARI",
         "J-MUSIC",
@@ -175,7 +175,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 13 FLAC, 0 MP3, 37 vazios, 0 erros] Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
+      "description": "[Verified on 50 tracks: 13 FLAC, 0 MP3, 37 empty, 0 errors] Hi-Res 24-bit / 96 kHz FLAC of historical studio recordings (Jazz, Blues, Big Band).",
       "tags": [
         "GEORGEBLOOD",
         "PRESERVATION",
@@ -202,7 +202,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 1 FLAC, 4 MP3, 39 vazios, 6 erros] Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
+      "description": "[Verified on 50 tracks: 1 FLAC, 4 MP3, 39 empty, 6 errors] Hi-Res 24-bit / 96 kHz FLAC of 15/30 ips analog master tapes and 180g audiophile vinyl.",
       "tags": [
         "HIFIDELITY",
         "PRESERVATION",
@@ -231,7 +231,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 9 FLAC, 6 MP3, 33 vazios, 1 erros] Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
+      "description": "[Verified on 50 tracks: 9 FLAC, 6 MP3, 33 empty, 1 errors] Pre-1925 Victor and Columbia studio recordings digitized by the Library of Congress.",
       "tags": [
         "NATIONAL_JUKEBOX",
         "PRESERVATION",
@@ -260,7 +260,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 4 MP3, 44 vazios, 2 erros] Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 4 MP3, 44 empty, 2 errors] Solo piano studio recitals recorded on Steinway D and Bösendorfer grand pianos.",
       "tags": [
         "PIANOSOCIETY",
         "CLASSICAL",
@@ -287,7 +287,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 0 MP3, 50 vazios, 0 erros] Complete orchestral and chamber studio recordings with full score references in FLAC.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 0 MP3, 50 empty, 0 errors] Complete orchestral and chamber studio recordings with full score references in FLAC.",
       "tags": [
         "IMSLP_AUDIO",
         "CLASSICAL",
@@ -312,7 +312,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 4 FLAC, 5 MP3, 41 vazios, 0 erros] Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
+      "description": "[Verified on 50 tracks: 4 FLAC, 5 MP3, 41 empty, 0 errors] Studio recordings of polyphonic sacred music and cantatas in stereo FLAC.",
       "tags": [
         "CHORAL_PUBLIC_DOMAIN",
         "CLASSICAL",
@@ -341,7 +341,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 1 MP3, 49 empty, 0 errors] Chamber and orchestral performances recorded in premier Boston acoustics in FLAC Master.",
       "tags": [
         "GARDNER_MUSEUM",
         "CLASSICAL",
@@ -368,7 +368,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 1 MP3, 49 empty, 0 errors] Hi-Res 24-bit / 48 kHz and 16-bit FLAC studio releases of Hip-Hop, Funk, and Soul.",
       "tags": [
         "BLOCSONIC",
         "NETLABEL",
@@ -395,7 +395,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 0 MP3, 50 vazios, 0 erros] 16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 0 MP3, 50 empty, 0 errors] 16-bit / 44.1 kHz FLAC of Ambient and IDM electronic masters since 1998.",
       "tags": [
         "KAHVI",
         "NETLABEL",
@@ -420,7 +420,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 49 vazios, 0 erros] Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 1 MP3, 49 empty, 0 errors] Studio instrumentals, remixes, and complete multi-track masters in 24-bit FLAC.",
       "tags": [
         "CCMIXTER_FLAC",
         "NETLABEL",
@@ -447,7 +447,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 1 MP3, 48 vazios, 0 erros] Minimal electronic and Dub Techno classics in studio FLAC quality.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 1 MP3, 48 empty, 0 errors] Minimal electronic and Dub Techno classics in studio FLAC quality.",
       "tags": [
         "THINNER_NETLABEL",
         "NETLABEL",
@@ -474,7 +474,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 2 FLAC, 4 MP3, 39 vazios, 5 erros] Independent artist studio albums released for free distribution in FLAC.",
+      "description": "[Verified on 50 tracks: 2 FLAC, 4 MP3, 39 empty, 5 errors] Independent artist studio albums released for free distribution in FLAC.",
       "tags": [
         "BANDCAMP_FREE",
         "NETLABEL",
@@ -503,7 +503,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 7 FLAC, 7 MP3, 35 vazios, 1 erros] Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
+      "description": "[Verified on 50 tracks: 7 FLAC, 7 MP3, 35 empty, 1 errors] Original CD rips in 16-bit / 44.1 kHz FLAC of video game soundtracks and animations.",
       "tags": [
         "SITTINGONCLOUDS",
         "VGM",
@@ -533,7 +533,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 0 FLAC, 6 MP3, 44 vazios, 0 erros] Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
+      "description": "[Verified on 50 tracks: 0 FLAC, 6 MP3, 44 empty, 0 errors] Complete video game RPG soundtracks (Final Fantasy, Chrono, Xenogears) in studio FLAC.",
       "tags": [
         "GALBADIA_HOTEL",
         "VGM",
@@ -561,7 +561,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 7 FLAC, 14 MP3, 27 vazios, 2 erros] 24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
+      "description": "[Verified on 50 tracks: 7 FLAC, 14 MP3, 27 empty, 2 errors] 24-bit / 48 kHz FLAC recorded from direct line-out hardware of arcade PCBs (CPS-2, Neo Geo).",
       "tags": [
         "VGMRIPS",
         "VGM",
@@ -591,7 +591,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 1 FLAC, 2 MP3, 45 vazios, 2 erros] Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
+      "description": "[Verified on 50 tracks: 1 FLAC, 2 MP3, 45 empty, 2 errors] Bit-perfect synthesis of the 8 stereo PCM channels from the Sony SPC700 soundchip.",
       "tags": [
         "SNESMUSIC",
         "VGM",
@@ -621,7 +621,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 3 FLAC, 16 MP3, 30 vazios, 0 erros] Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
+      "description": "[Verified on 50 tracks: 3 FLAC, 16 MP3, 30 empty, 0 errors] Pure FM synthesis audio recorded from Yamaha YM2612 hardware without lossy compression.",
       "tags": [
         "PROJECT2612",
         "VGM",
@@ -651,7 +651,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 5 FLAC, 8 MP3, 35 vazios, 2 erros] Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
+      "description": "[Verified on 50 tracks: 5 FLAC, 8 MP3, 35 empty, 2 errors] Over 55,000 Commodore 64 compositions synthesized from the MOS 6581/8580 chip.",
       "tags": [
         "HVSC",
         "VGM",
@@ -681,7 +681,7 @@
       "version": "2.5.1",
       "code": 10,
       "type": "MODULE",
-      "description": "[Verificado em 50 musicas: 6 FLAC, 9 MP3, 31 vazios, 2 erros] Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
+      "description": "[Verified on 50 tracks: 6 FLAC, 9 MP3, 31 empty, 2 errors] Over 150,000 tracker modules (.xm, .it, .mod, .s3m) synthesized to bit-perfect PCM audio.",
       "tags": [
         "MODARCHIVE",
         "VGM",
