@@ -108,7 +108,7 @@
                     
                     <div class="callout callout-info">
                         <strong>Source-dependent audio delivery</strong>
-                        Streams are resolved from upstream sources. FLAC, Hi-Res and Atmos depend on what the source returns for that track; they are not guaranteed for every result.
+                        Streams are resolved from three sources: NetEase, Classical Archive and a verified hi-res Archive catalog. FLAC and hi-res depend on what the source returns for that track; they are not guaranteed for every result.
                     </div>
                 </section>
 
@@ -221,7 +221,7 @@
                                     <td><code>trackId</code></td>
                                     <td>string</td>
                                     <td>Yes</td>
-                                    <td>The unique track identifier (e.g., <code>netease_186016</code>, <code>joox_12345</code>, <code>archive_...</code>).</td>
+                                    <td>The unique track identifier (e.g., <code>netease_186016</code>, <code>classical:&lt;item&gt;|&lt;file&gt;</code>).</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -281,7 +281,7 @@
                     <h2>9. Quality Arbitration Hierarchy</h2>
                     <p>When a track exists on multiple upstream audio backends, our arbitration engine ranks candidates by acoustic resolution before presenting the result to the listener:</p>
                     <ul>
-                        <li><strong>Rank 1:</strong> verified Atmos/Hi-Res when the source actually delivers it.</li>
+                        <li><strong>Rank 1:</strong> verified hi-res when the delivered file header proves it.</li>
                         <li><strong>Rank 2:</strong> CD lossless FLAC when delivered. Lower formats may still appear as fallback.</li>
                         <li><strong>Fallback:</strong> lossy results are deprioritized, but not every catalog item has a lossless version.</li>
                     </ul>
@@ -315,7 +315,7 @@
                                     <td>16-bit</td>
                                     <td>44.1 kHz</td>
                                     <td>1411 kbps</td>
-                                    <td>JOOX / archive items</td>
+                                    <td>Classical Archive items</td>
                                 </tr>
                                 <tr>
                                     <td><span class="retype-badge">Preservation Archive</span></td>
@@ -387,6 +387,5 @@ module.exports.getTrackStreamUrl = function(id, quality, context) {
     </div>
     <script data-cfasync="false" src="/js/index.min.js?v=7.7"></script>
 <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
-    <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>
