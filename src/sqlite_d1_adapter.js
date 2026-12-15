@@ -5,9 +5,22 @@ function createSqliteD1(dbPath) {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA synchronous = NORMAL;');
   db.exec('PRAGMA busy_timeout = 5000;');
-  db.exec('PRAGMA cache_size = -20000;');
-  db.exec('PRAGMA mmap_size = 268435456;');
+  db.exec('PRAGMA cache_size = -8000;');
+  db.exec('PRAGMA mmap_size = 67108864;');
   db.exec('PRAGMA temp_store = MEMORY;');
+  db.exec('PRAGMA wal_autocheckpoint = 500;');
+  db.exec('PRAGMA journal_size_limit = 8388608;');
+
+  const stmtCache = new Map();
+  function prepareCached(sql) {
+    let stmt = stmtCache.get(sql);
+    if (!stmt) {
+      if (stmtCache.size >= 200) stmtCache.clear();
+      stmt = db.prepare(sql);
+      stmtCache.set(sql, stmt);
+    }
+    return stmt;
+  }
 
   class PreparedStatement {
     constructor(sql, params = []) {
@@ -19,7 +32,7 @@ function createSqliteD1(dbPath) {
     }
     async first(col) {
       try {
-        const stmt = db.prepare(this.sql);
+        const stmt = prepareCached(this.sql);
         const row = stmt.get(...this.params);
         if (!row) return null;
         if (col && typeof col === 'string') return row[col] ?? null;
@@ -31,7 +44,7 @@ function createSqliteD1(dbPath) {
     }
     async all() {
       try {
-        const stmt = db.prepare(this.sql);
+        const stmt = prepareCached(this.sql);
         const rows = stmt.all(...this.params);
         return { results: rows || [], success: true };
       } catch (err) {
@@ -41,7 +54,7 @@ function createSqliteD1(dbPath) {
     }
     async run() {
       try {
-        const stmt = db.prepare(this.sql);
+        const stmt = prepareCached(this.sql);
         const res = stmt.run(...this.params);
         return { success: true, meta: { changes: res.changes, last_row_id: res.lastInsertRowid } };
       } catch (err) {

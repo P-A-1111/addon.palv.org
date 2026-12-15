@@ -493,31 +493,31 @@ function isVpnOrProxy(request: Request): { isVpn: boolean; reason: string } {
 
   for (const kw of vpnKeywords) {
     if (asnOrg.includes(kw)) {
-      return { isVpn: true, reason: `Datacenter ou proxy detectado (${cf.asOrganization})` };
+      return { isVpn: true, reason: `Datacenter or proxy detected (${cf.asOrganization})` };
     }
   }
 
   if (request.headers.get('cf-is-tor') === '1') {
-    return { isVpn: true, reason: 'Nó de saída da rede Tor detectado' };
+    return { isVpn: true, reason: 'Tor exit node detected' };
   }
 
   const ua = (request.headers.get('user-agent') || '').toLowerCase();
   const botKeywords = ['curl', 'wget', 'python', 'aiohttp', 'requests', 'axios', 'go-http-client', 'scrapy', 'postman', 'insomnia'];
   for (const b of botKeywords) {
     if (ua.includes(b)) {
-      return { isVpn: true, reason: `Script/bot automatizado detectado (${b})` };
+      return { isVpn: true, reason: `Automated script/bot detected (${b})` };
     }
   }
 
   return { isVpn: false, reason: '' };
 }
 
-function buildBlockedJsonResponse(reason: string = 'VPN, proxy ou bot detectado'): Response {
+function buildBlockedJsonResponse(reason: string = 'VPN, proxy or bot detected'): Response {
   const body = {
     error: 'blocked',
     motivo: reason,
-    aviso: 'vpn/proxy ou possivel bot detectado, bloqueado, em caso de abuso voce será permanentemente banido, o uso é exclusivamente pessoal, e de forma alguma deve ser usado para fins comerciais',
-    diretriz: 'Acesso restrito ao reprodutor BitChord em conexões residenciais/móveis autênticas.'
+    warning: 'VPN/proxy or possible bot detected and blocked. Abuse will result in a permanent ban. Use is strictly personal and must never be used for commercial purposes.',
+    guideline: 'Access is restricted to the BitChord player on genuine residential or mobile connections.'
   };
 
   return new Response(JSON.stringify(body, null, 2), {
@@ -811,6 +811,14 @@ const LOSSLESS_FORMATS = new Set([
   'flac', 'alac', 'eac3', 'eac3-joc', 'truehd', 'dts', 'dts-hd', 'wav', 'ape'
 ]);
 
+function flyArtwork(url: string): string {
+  const u = String(url || '').trim();
+  if (!u || u.includes('fly.palv.org')) return u;
+  if (!/^https:\/\//i.test(u)) return u;
+  const bare = u.replace(/^https?:\/\//i, '');
+  return `https://fly.palv.org/?url=${encodeURIComponent(bare)}&w=600&h=600&fit=cover&output=webp&maxage=2592000`;
+}
+
 function arbitrateTracks(tracks: any[]): any[] {
   const map = new Map<string, any>();
   for (const t of Array.isArray(tracks) ? tracks : []) {
@@ -827,9 +835,9 @@ function arbitrateTracks(tracks: any[]): any[] {
       }
     }
   }
-  return Array.from(map.values()).sort(
-    (a, b) => getTrackScore(b) - getTrackScore(a)
-  );
+  return Array.from(map.values())
+    .map((t: any) => t && t.artworkURL ? { ...t, artworkURL: flyArtwork(t.artworkURL) } : t)
+    .sort((a, b) => getTrackScore(b) - getTrackScore(a));
 }
 
 // ── Smart Provider Arbitration & Rate-Limit Circuit Breaker ────────────────
@@ -1316,7 +1324,7 @@ async function getTrendingTrack(env: Env | undefined, trackId: string): Promise<
         format: probe.verified ? probe.format : 'unknown',
         quality: isFlac
           ? `Lossless FLAC${isHiRes ? ' · Hi-Res' : ''} (Trending CDN / ${hostLabel})`
-          : `Formato não verificado (Trending CDN / ${hostLabel})`,
+          : `Unverified format (Trending CDN / ${hostLabel})`,
         audioQuality: isFlac ? (isHiRes ? 'HI_RES_LOSSLESS' : 'LOSSLESS') : 'HIGH',
         codec: probe.verified ? probe.format : 'unknown',
         container: probe.verified ? probe.format : 'unknown',
@@ -2139,7 +2147,7 @@ function renderDashboardHtml(
       (e.body ? `<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">${escSrv(scrubProviders(e.body))}</div>` : '') +
       `<div style="font-size:0.6rem; color:#64748b; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.35rem; margin-top:0.35rem; display:flex; justify-content:space-between; gap:0.5rem;">` +
         `<span>${escSrv(e.version || '')}</span>` +
-        `<span>${initialChangelog && initialChangelog.length > 25 ? '+ ' + (initialChangelog.length - 25) + ' mais antigas' : ''}</span>` +
+        `<span>${initialChangelog && initialChangelog.length > 25 ? '+ ' + (initialChangelog.length - 25) + ' older entries' : ''}</span>` +
       `</div>` +
     `</div>`;
   }).join('');
@@ -2159,10 +2167,12 @@ function renderDashboardHtml(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <title>prodpwh addon ${timeLabel} | BitChord Streaming Gateway</title>
-    <meta name="description" content="prodpwh addon for BitChord: Discord session, personal manifest, search/stream/isrc resources, and source-dependent audio quality.">
+    <title>palv addon ${timeLabel} | BitChord Streaming Gateway</title>
+    <meta name="description" content="palv addon for BitChord: Discord session, personal manifest, search/stream/isrc resources, and source-dependent audio quality.">
     <meta name="theme-color" content="#09090b">
-    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
+    <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2207,6 +2217,7 @@ function renderDashboardHtml(
 <body>
     <div class="container">
         <header class="top-bar">
+            <a class="brand-lockup" href="/" aria-label="Addon by palv"><span class="brand-name">Addon</span><span class="brand-by">by <img class="brand-palv" src="https://static.palv.org/brand/palv.svg" alt="" aria-hidden="true" style="width:34px;height:auto;display:block;opacity:.94"></span></a>
             <div class="badge-bar">
                 <div class="pulse pulse-warn" id="pingPulse"></div>
                 <span>Gateway ping:</span>
@@ -2225,10 +2236,11 @@ function renderDashboardHtml(
 
         <section class="hero">
             <div class="hero-tags">
-                <span class="pill pill-accent">prodpwh addon</span>
+                <span class="pill pill-accent">BitChord gateway</span>
                 <span class="pill pill-emerald">Lossless-first</span>
             </div>
-            <h1>prodpwh addon</h1>
+            <h1>Addon</h1>
+            <div class="hero-by">by <img class="hero-palv" src="https://static.palv.org/brand/palv.svg" alt="" aria-hidden="true" style="width:60px;height:auto;display:block;opacity:.96"></div>
             <div class="credits">Lossless-first &bull; 24-Hour Auth Session &bull; BitChord Gateway</div>
             <p class="lead">Lossless-first audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest; Atmos, Hi-Res and Lossless depend on the source and track.</p>
         </section>
@@ -2377,7 +2389,7 @@ function renderDashboardHtml(
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg>
                     <span style="font-weight:700;">Changelog</span>
                 </div>
-                <span class="pill pill-accent mono" id="changelog-badge" style="display:none; font-size:0.6rem;">Novo</span>
+                <span class="pill pill-accent mono" id="changelog-badge" style="display:none; font-size:0.6rem;">New</span>
             </div>
             <div class="changelog-timeline" id="changelog-timeline" style="display:flex; gap:0.75rem; overflow-x:auto; padding:0.25rem 0.25rem 0.5rem; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;">
                 ${serverChangelogHtml || '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.8rem; flex:0 0 auto; width:200px;">Loading changelog...</div>'}
@@ -2482,13 +2494,13 @@ function renderDashboardHtml(
             <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
                 <div style="display:flex; align-items:center; gap:0.5rem;">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
-                    Sessão Ativa - 24h
+                    Active Session - 24h
                 </div>
                 <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span class="pill pill-emerald mono" id="session-countdown">Carregando...</span>
+                    <span class="pill pill-emerald mono" id="session-countdown">Loading...</span>
                     <button class="btn-secondary" id="earlyRenewBtn" style="font-size:0.75rem; padding:0.35rem 0.7rem;" onclick="renewSession()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                        Renovar Agora
+                        Renew Now
                     </button>
                 </div>
             </div>
@@ -2502,18 +2514,18 @@ function renderDashboardHtml(
                     </svg>
                     <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center;">
                         <div id="progress-percent" style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'JetBrains Mono', monospace;">100%</div>
-                        <div style="font-size:0.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Sessão</div>
+                        <div style="font-size:0.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Session</div>
                     </div>
                 </div>
                 
                 <div style="text-align:left; min-width:200px;">
                     <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
-                        <span class="pill" id="session-status-badge" style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; font-weight:700;">Ativa</span>
+                        <span class="pill" id="session-status-badge" style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; font-weight:700;">Active</span>
                     </div>
                     <div style="font-size:0.8rem; color:#94a3b8; line-height:1.8;">
-                        <div><strong>Iniciada:</strong> <span id="session-started">-</span></div>
-                        <div><strong>Expira:</strong> <span id="session-expires">-</span></div>
-                        <div><strong>Tempo restante:</strong> <span id="session-remaining">-</span></div>
+                        <div><strong>Started:</strong> <span id="session-started">-</span></div>
+                        <div><strong>Expires:</strong> <span id="session-expires">-</span></div>
+                        <div><strong>Time remaining:</strong> <span id="session-remaining">-</span></div>
                     </div>
                 </div>
             </div>
@@ -2523,22 +2535,22 @@ function renderDashboardHtml(
                 <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                     <strong style="color:#fff;">Device Fingerprint</strong>
-                    <span class="pill" style="font-size:0.6rem; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#fafafa;">Único por dispositivo</span>
+                    <span class="pill" style="font-size:0.6rem; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#fafafa;">Unique per device</span>
                 </div>
-                <div style="font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:#94a3b8; word-break:break-all;" id="device-fingerprint">Gerando...</div>
+                <div style="font-family:'JetBrains Mono', monospace; font-size:0.7rem; color:#94a3b8; word-break:break-all;" id="device-fingerprint">Generating...</div>
             </div>
 
             <!-- Session History Toggle -->
             <div style="margin-top:1rem;">
                 <button class="btn-secondary" id="toggleHistoryBtn" onclick="toggleSessionHistory()" style="width:100%; justify-content:center;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path></svg>
-                    <span id="historyBtnText">Ver Histórico de Sessões</span>
+                    <span id="historyBtnText">View Session History</span>
                 </button>
             </div>
             
             <!-- Session History Panel (Hidden by default) -->
             <div id="session-history-panel" style="display:none; margin-top:1rem; max-height:300px; overflow-y:auto;">
-                <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.5rem; text-align:center;">Últimas 50 sessões</div>
+                <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.5rem; text-align:center;">Last 50 sessions</div>
                 <div id="session-history-list" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
             </div>
         </section>
@@ -2546,7 +2558,7 @@ function renderDashboardHtml(
 
         <footer>
             <div class="footer-row">
-                <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 prodpwh addon. All rights reserved.</div>
+                <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 palv addon. All rights reserved.</div>
                 <nav class="footer-links" aria-label="Footer Navigation">
                     <a href="/">Home</a>
                     <a href="/docs">Docs</a>
@@ -2673,8 +2685,8 @@ function renderDashboardHtml(
                     for (var i = 0; i < Math.min(d.entries.length, maxShow); i++) {
                         var e = d.entries[i];
                         var ts = new Date(e.committed_at * 1000);
-                        var dateStr = ts.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-                        var timeStr = ts.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
+                        var dateStr = ts.toLocaleDateString('en-US', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                        var timeStr = ts.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
                         var typeLabel = e.type === 'feat' ? 'Feature' : (e.type === 'fix' ? 'Fix' : (e.type === 'chore' ? 'Chore' : (e.type === 'refactor' ? 'Refactor' : (e.type === 'docs' ? 'Docs' : (e.type === 'perf' ? 'Perf' : e.type)))));
                         var typeColor = e.type === 'feat' ? '#fafafa' : (e.type === 'fix' ? '#ef4444' : (e.type === 'chore' ? '#f59e0b' : (e.type === 'refactor' ? '#a855f7' : (e.type === 'docs' ? '#10b981' : (e.type === 'perf' ? '#14b8a6' : '#64748b')))));
                         var commitShort = e.commit_hash ? e.commit_hash.slice(0, 7) : '';
@@ -2685,12 +2697,12 @@ function renderDashboardHtml(
                                 '<span class="pill" style="font-size:0.55rem; background:' + typeColor + '22; border:1px solid ' + typeColor + '44; color:' + typeColor + '; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">' + typeLabel + '</span>' +
                                 '<span style="font-size:0.6rem; color:#64748b; font-family:monospace; white-space:nowrap;">' + dateStr + ' ' + timeStr + '</span>' +
                                 (commitShort ? '<span style="font-size:0.55rem; color:#475569; font-family:monospace;">' + commitShort + '</span>' : '') +
-                                (isNew ? '<span class="pill pill-emerald" style="font-size:0.55rem;">Novo</span>' : '') +
+                                (isNew ? '<span class="pill pill-emerald" style="font-size:0.55rem;">New</span>' : '') +
                             '</div>' +
                             '<div style="font-weight:700; color:#fff; font-size:0.85rem; line-height:1.4; margin-bottom:0.25rem;">' + esc(e.title) + '</div>' +
                             (e.body ? '<div style="color:#94a3b8; font-size:0.7rem; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">' + esc(e.body) + '</div>' : '') +
                             '<div style="font-size:0.6rem; color:#64748b; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.35rem;">' +
-                                (d.entries.length > maxShow && i === maxShow - 1 ? '+ ' + (d.entries.length - maxShow) + ' mais antigas...' : '') +
+                                (d.entries.length > maxShow && i === maxShow - 1 ? '+ ' + (d.entries.length - maxShow) + ' older entries...' : '') +
                             '</div>' +
                         '</div>';
                     }
@@ -2728,7 +2740,7 @@ function renderDashboardHtml(
         }
 
         function formatDuration(sec) {
-            if (sec <= 0) return 'Expirada';
+            if (sec <= 0) return 'Expired';
             var h = Math.floor(sec / 3600);
             var m = Math.floor((sec % 3600) / 60);
             var s = sec % 60;
@@ -2761,7 +2773,7 @@ function renderDashboardHtml(
                 if (progressPercent) progressPercent.textContent = Math.round(pct) + '%';
                 if (remaining <= 0) {
                     if (statusBadge) {
-                        statusBadge.textContent = 'Expirada';
+                        statusBadge.textContent = 'Expired';
                         statusBadge.style.background = 'rgba(239,68,68,0.15)';
                         statusBadge.style.borderColor = 'rgba(239,68,68,0.3)';
                         statusBadge.style.color = '#ef4444';
@@ -2769,7 +2781,7 @@ function renderDashboardHtml(
                     if (progressRing) progressRing.style.stroke = '#ef4444';
                 } else if (remaining < 3600) {
                     if (statusBadge) {
-                        statusBadge.textContent = 'Expirando em breve';
+                        statusBadge.textContent = 'Expiring soon';
                         statusBadge.style.background = 'rgba(245,158,11,0.15)';
                         statusBadge.style.borderColor = 'rgba(245,158,11,0.3)';
                         statusBadge.style.color = '#f59e0b';
@@ -2790,8 +2802,8 @@ function renderDashboardHtml(
                 var exp = decoded.exp;
                 var startedEl = document.getElementById('session-started');
                 var expiresEl = document.getElementById('session-expires');
-                if (iat && startedEl) startedEl.textContent = new Date(iat * 1000).toLocaleString('pt-BR');
-                if (exp && expiresEl) expiresEl.textContent = new Date(exp * 1000).toLocaleString('pt-BR');
+                if (iat && startedEl) startedEl.textContent = new Date(iat * 1000).toLocaleString('en-US');
+                if (exp && expiresEl) expiresEl.textContent = new Date(exp * 1000).toLocaleString('en-US');
             } catch(e) {}
         }
 
@@ -2806,7 +2818,7 @@ function renderDashboardHtml(
             var btn = document.getElementById('earlyRenewBtn');
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Renovando...';
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Renewing...';
             }
             fetch('/?action=renew_token&token=' + encodeURIComponent(window.ACTIVE_TOKEN), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
                 .then(function(r) { return r.json(); })
@@ -2817,27 +2829,27 @@ function renderDashboardHtml(
                         updateSessionCountdown();
                         loadSessionDetails();
                         if (btn) {
-                            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Renovado!';
+                            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Renewed!';
                             btn.style.background = '#10b981';
                             setTimeout(function() {
                                 btn.disabled = false;
-                                btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
+                                btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
                                 btn.style.background = '';
                             }, 2000);
                         }
                     } else {
                         if (btn) {
                             btn.disabled = false;
-                            btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
-                            alert('Falha ao renovar: ' + (d.error || 'Erro desconhecido'));
+                            btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
+                            alert('Failed to renew: ' + (d.error || 'Unknown error'));
                         }
                     }
                 })
                 .catch(function() {
                     if (btn) {
                         btn.disabled = false;
-                        btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renovar Agora';
-                        alert('Erro de rede ao tentar renovar.');
+                        btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
+                        alert('Network error while renewing.');
                     }
                 });
         }
@@ -2849,11 +2861,11 @@ function renderDashboardHtml(
             if (!panel || !btn || !text) return;
             if (panel.style.display === 'none') {
                 panel.style.display = 'block';
-                text.textContent = 'Ocultar Histórico de Sessões';
+                text.textContent = 'Hide Session History';
                 loadSessionHistory();
             } else {
                 panel.style.display = 'none';
-                text.textContent = 'Ver Histórico de Sessões';
+                text.textContent = 'View Session History';
             }
         }
 
@@ -2866,17 +2878,17 @@ function renderDashboardHtml(
                     var container = document.getElementById('session-history-list');
                     if (!container) return;
                     if (!d.sessions || d.sessions.length === 0) {
-                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.75rem;">Nenhuma sessão anterior encontrada.</div>';
+                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.75rem;">No previous sessions found.</div>';
                         return;
                     }
                     var html = '';
                     for (var i = 0; i < d.sessions.length; i++) {
                         var s = d.sessions[i];
-                        var created = s.created_at ? new Date(s.created_at * 1000).toLocaleString('pt-BR') : '-';
-                        var expires = s.expires_at ? new Date(s.expires_at * 1000).toLocaleString('pt-BR') : '-';
-                        var revoked = s.revoked_at ? new Date(s.revoked_at * 1000).toLocaleString('pt-BR') : null;
+                        var created = s.created_at ? new Date(s.created_at * 1000).toLocaleString('en-US') : '-';
+                        var expires = s.expires_at ? new Date(s.expires_at * 1000).toLocaleString('en-US') : '-';
+                        var revoked = s.revoked_at ? new Date(s.revoked_at * 1000).toLocaleString('en-US') : null;
                         var statusColor = s.status === 'active' ? '#10b981' : (s.status === 'revoked' ? '#ef4444' : '#f59e0b');
-                        var statusLabel = s.status === 'active' ? 'Ativa' : (s.status === 'revoked' ? 'Revogada' : 'Expirada');
+                        var statusLabel = s.status === 'active' ? 'Active' : (s.status === 'revoked' ? 'Revoked' : 'Expired');
                         var fp = s.fingerprint ? s.fingerprint.slice(0, 16) + '...' : 'N/A';
                         html += '<div style="padding:0.75rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px; font-size:0.7rem;">' +
                             '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">' +
@@ -2884,9 +2896,9 @@ function renderDashboardHtml(
                                 '<span class="pill" style="font-size:0.55rem; background:' + statusColor + '22; border:1px solid ' + statusColor + '44; color:' + statusColor + '; font-weight:700;">' + statusLabel + '</span>' +
                             '</div>' +
                             '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:0.5rem; color:#94a3b8; font-family:monospace;">' +
-                                '<div><strong>Iniciada:</strong> ' + created + '</div>' +
-                                '<div><strong>Expira:</strong> ' + expires + '</div>' +
-                                (revoked ? '<div><strong>Revogada:</strong> ' + revoked + '</div>' : '') +
+                                '<div><strong>Started:</strong> ' + created + '</div>' +
+                                '<div><strong>Expires:</strong> ' + expires + '</div>' +
+                                (revoked ? '<div><strong>Revoked:</strong> ' + revoked + '</div>' : '') +
                                 '<div><strong>UA:</strong> ' + esc((s.user_agent || '').slice(0, 40)) + '...</div>' +
                                 '<div><strong>FP:</strong> ' + fp + '</div>' +
                             '</div>' +
@@ -2896,7 +2908,7 @@ function renderDashboardHtml(
                 })
                 .catch(function() {
                     var container = document.getElementById('session-history-list');
-                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.75rem;">Falha ao carregar histórico.</div>';
+                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.75rem;">Failed to load history.</div>';
                 });
         }
 
@@ -2929,7 +2941,8 @@ function renderDashboardHtml(
             loadChangelog();
         }
     </script>
-    <script src="/js/index.min.js?v=6.0"></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.7"></script>
+    <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
     <script src="//instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>
 </html>`;
@@ -2959,7 +2972,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
 
     let avatarHtml = '';
     if (isAdminGenerated) {
-      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #fafafa; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link gerado pelo administrador">🔗</div>`;
+      avatarHtml = `<div style="width:28px; height:28px; min-width:28px; border-radius:50%; background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(2,132,199,0.35)); border:1px solid #fafafa; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px rgba(56,189,248,0.2);" title="Link generated by the administrator">🔗</div>`;
     } else {
       let avatarUrl = u.avatar;
       if (!avatarUrl || !avatarUrl.startsWith('http')) {
@@ -3013,21 +3026,21 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
       <td>
         <div style="display:flex; gap:4px; flex-wrap:wrap;">
           ${isAdminGenerated ? `
-            <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renovar token para mais 12 horas">
+            <a href="/admin?action=renew_manual_token&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#10b981; color:#040711;" title="Renew token for another 12 hours">
               +24h Renovar
             </a>
           ` : `
-            <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Invalidar todos os tokens ativos deste usuário?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revogar Tokens">
+            <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(u.id)}" onclick="return confirm('Invalidate all active tokens for this user?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#f59e0b; color:#040711;" title="Revoke Tokens">
               Revoke
             </a>
             <a href="/admin?action=${isBanned ? 'unban' : 'ban'}&id=${encodeURIComponent(u.id)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isBanned ? '#10b981' : '#f43f5e'}; color:#fff;">
               ${isBanned ? 'Unban ID' : 'Ban ID'}
             </a>
-            <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;" title="${isIpBanned ? 'Desbanir IP' : 'Banir IP'}">
+            <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;" title="${isIpBanned ? 'Unban IP' : 'Banir IP'}">
               ${isIpBanned ? 'Unban IP' : 'Ban IP'}
             </a>
           `}
-          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remover este usuário do banco de dados?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#334155; color:#cbd5e1;" title="Excluir usuário">
+          <a href="/admin?action=delete_user&id=${encodeURIComponent(u.id)}" onclick="return confirm('Remove this user from the database?')" style="padding:3px 6px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:#334155; color:#cbd5e1;" title="Delete user">
             Delete
           </a>
         </div>
@@ -3067,7 +3080,7 @@ function renderAdminTrendingRows(trendingItems: any[], now: number): string {
 
 function renderAdminIpAuditRows(users: any[], ipBans: string[]): string {
   if (!users || users.length === 0) {
-    return '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">Nenhum usuário registrado para auditoria.</td></tr>';
+    return '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">No users registered for audit.</td></tr>';
   }
   return users.map((u, idx) => {
     const rawIp = u.last_ip || u.ip || 'Unknown';
@@ -3091,13 +3104,13 @@ function renderAdminIpAuditRows(users: any[], ipBans: string[]): string {
 function renderAdminBansRows(bans: string[], ipBans: string[]): string {
   return [
     ...bans.map(id => ({ type: 'Discord ID', target: id, actionUrl: `/admin?action=unban&id=${encodeURIComponent(id)}` })),
-    ...ipBans.map(ip => ({ type: 'Endereço IP', target: ip, actionUrl: `/admin?action=unban_ip&ip=${encodeURIComponent(ip)}` }))
+    ...ipBans.map(ip => ({ type: 'IP Address', target: ip, actionUrl: `/admin?action=unban_ip&ip=${encodeURIComponent(ip)}` }))
   ].map(b => `<tr>
     <td style="font-family:monospace; color:#f43f5e; font-size:12px; font-weight:700;">${b.target}</td>
     <td><span style="background:rgba(244,63,94,0.15); color:#f43f5e; border:1px solid rgba(244,63,94,0.3); font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">${b.type}</span></td>
     <td>
       <a href="${b.actionUrl}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#fff;">
-        Desbanir
+        Unban
       </a>
     </td>
   </tr>`).join('');
@@ -3149,7 +3162,7 @@ function renderAdminHtml(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=6.1">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <style>
         *{box-sizing:border-box}html,body{overflow-x:clip}
         body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#09090b;color:#fafafa;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom))}
@@ -3171,7 +3184,7 @@ function renderAdminHtml(
         <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
         <button type="submit">Sign In</button>
     </form>
-    <script src="/js/index.min.js?v=6.1" defer></script>
+    <script src="/js/index.min.js?v=7.7" defer></script>
 </body>
 </html>`;
   }
@@ -3284,8 +3297,8 @@ function renderAdminHtml(
       <td style="font-family:monospace; font-size:11px; color:#cbd5e1;">${remText}</td>
       <td>
         <div style="display:flex; gap:4px; flex-wrap:wrap;">
-          <a href="/admin?action=renew_cache_track&track_id=${encodeURIComponent(c.track_id)}" style="padding:4px 8px; border-radius:4px; background:#10b981; color:#040711; font-weight:700; text-decoration:none; font-size:11px;" title="Renovar por mais 7 dias">+7d Renovar</a>
-          <a href="/admin?action=delete_cache_track&track_id=${encodeURIComponent(c.track_id)}" onclick="return confirm('Retirar esta faixa do trending cache para ninguém mais ouvir por mirror?')" style="padding:4px 8px; border-radius:4px; background:#ef4444; color:#fff; font-weight:700; text-decoration:none; font-size:11px;" title="Retirar do sistema">🚫 Retirar do Cache</a>
+          <a href="/admin?action=renew_cache_track&track_id=${encodeURIComponent(c.track_id)}" style="padding:4px 8px; border-radius:4px; background:#10b981; color:#040711; font-weight:700; text-decoration:none; font-size:11px;" title="Renew for another 7 days">+7d Renew</a>
+          <a href="/admin?action=delete_cache_track&track_id=${encodeURIComponent(c.track_id)}" onclick="return confirm('Remove this track from the trending cache so no one can play it via mirror anymore?')" style="padding:4px 8px; border-radius:4px; background:#ef4444; color:#fff; font-weight:700; text-decoration:none; font-size:11px;" title="Remove from system">🚫 Remove from Cache</a>
         </div>
       </td>
     </tr>`;
@@ -3297,10 +3310,10 @@ function renderAdminHtml(
   const fmtAge = (ts: number) => {
     if (!ts) return '—';
     const d = Math.max(0, now - ts);
-    if (d < 60) return d + 's atrás';
-    if (d < 3600) return Math.floor(d / 60) + 'min atrás';
-    if (d < 86400) return Math.floor(d / 3600) + 'h atrás';
-    return Math.floor(d / 86400) + 'd atrás';
+    if (d < 60) return d + 's ago';
+    if (d < 3600) return Math.floor(d / 60) + 'min ago';
+    if (d < 86400) return Math.floor(d / 3600) + 'h ago';
+    return Math.floor(d / 86400) + 'd ago';
   };
   // Aggregate in-memory circuit-breaker metrics by service name only.
   const svcAgg: Record<string, { fails: number; cooldownUntil: number; success: number; lat: number[] }> = {};
@@ -3340,15 +3353,15 @@ function renderAdminHtml(
     const targetId = u?.id || (/^\d{16,21}$/.test(us.query) ? us.query : '');
     const actions = targetId ? `
       <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
-        <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(targetId)}" onclick="return confirm('Invalidar todos os tokens ativos deste usuário?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f59e0b;color:#040711;">Revogar token</a>
+        <a href="/admin?action=revoke_user_token&id=${encodeURIComponent(targetId)}" onclick="return confirm('Invalidate all active tokens for this user?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f59e0b;color:#040711;">Revoke token</a>
         ${us.banned
-          ? `<a href="/admin?action=unban&id=${encodeURIComponent(targetId)}" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#10b981;color:#fff;">Desbanir</a>`
-          : `<a href="/admin?action=ban&id=${encodeURIComponent(targetId)}" onclick="return confirm('Banir este usuário e revogar tokens?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f43f5e;color:#fff;">Banir</a>`}
+          ? `<a href="/admin?action=unban&id=${encodeURIComponent(targetId)}" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#10b981;color:#fff;">Unban</a>`
+          : `<a href="/admin?action=ban&id=${encodeURIComponent(targetId)}" onclick="return confirm('Ban this user and revoke their tokens?')" style="padding:3px 8px;border-radius:4px;text-decoration:none;font-size:10px;font-weight:700;background:#f43f5e;color:#fff;">Ban</a>`}
       </span>` : '';
-    if (!u) return `<div class="adm-box" style="margin-top:8px;">Nenhum usuário encontrado para <strong>${escA(us.query)}</strong>.${targetId ? ' ID válido: ações preventivas disponíveis. ' + actions : ''}</div>`;
+    if (!u) return `<div class="adm-box" style="margin-top:8px;">No user found for <strong>${escA(us.query)}</strong>.${targetId ? ' Valid ID: preventive actions available. ' + actions : ''}</div>`;
     return `<div class="adm-box" style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
-      <span><strong>${escA(u.username || u.id)}</strong> <span style="color:#94a3b8;font-family:monospace;font-size:11px;">${escA(u.id)}</span>${us.banned ? ' <span style="color:#f43f5e;font-weight:700;">BANIDO</span>' : ''}</span>
-      <span style="color:#94a3b8;">última atividade: ${fmtAge(Number(u.last_active) || 0)} · requests: ${Number(u.requests) || 0} · ${escA(u.country || '—')} · ${escA(u.os || '—')} · ${escA(u.client_type || '—')}</span>
+      <span><strong>${escA(u.username || u.id)}</strong> <span style="color:#94a3b8;font-family:monospace;font-size:11px;">${escA(u.id)}</span>${us.banned ? ' <span style="color:#f43f5e;font-weight:700;">BANNED</span>' : ''}</span>
+      <span style="color:#94a3b8;">last activity: ${fmtAge(Number(u.last_active) || 0)} · requests: ${Number(u.requests) || 0} · ${escA(u.country || '—')} · ${escA(u.os || '—')} · ${escA(u.client_type || '—')}</span>
       <span style="color:#94a3b8;">streams 24h/7d: ${Number(us.streams24h) || 0}/${Number(us.streams7d) || 0} · buscas 24h: ${Number(us.searches24h) || 0}</span>
       ${actions}
     </div>`;
@@ -3361,7 +3374,7 @@ function renderAdminHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=6.1">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
@@ -3461,8 +3474,8 @@ function renderAdminHtml(
           return `
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
               <input type="text" id="genLinkUrl" value="${rawUrl}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
-              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copiado!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Link</button>
-              <button onclick="navigator.clipboard.writeText('${deepLink}'); this.innerText='Deep Link Copiado!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copiar Deep Link</button>
+              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copied!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Link</button>
+              <button onclick="navigator.clipboard.writeText('${deepLink}'); this.innerText='Deep Link Copied!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Deep Link</button>
             </div>
           `;
         })() : ''}
@@ -3480,15 +3493,15 @@ function renderAdminHtml(
                     <span>🔗</span> Gerador de Links de 24 Horas (Sem Auth / Manual)
                 </div>
                 <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">
-                    Cria links válidos de 24 horas com nome personalizado, avatar de link 🔗 e ID identificado como "gerado pelo administrador".
+                    Creates valid 24-hour links with a custom name, a 🔗 link avatar, and an ID marked as "generated by the administrator".
                 </div>
             </div>
         </div>
         <form method="POST" action="/admin" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <input type="hidden" name="action" value="generate_manual_link">
-            <input type="text" name="manual_name" placeholder="Nome da pessoa ou rótulo (ex: Pedro, VIP 1, Amigo Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
+            <input type="text" name="manual_name" placeholder="Person's name or label (e.g. Peter, VIP 1, Friend Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
             <button type="submit" style="padding: 8px 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                <span>⚡</span> Gerar Link de 24h
+                <span>⚡</span> Generate 24h Link
             </button>
         </form>
     </div>
@@ -3497,70 +3510,70 @@ function renderAdminHtml(
     <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
         <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Controls:</span>
         <span style="padding:4px 8px; border-radius:5px; font-weight:700; font-size:11px; background:${isRegClosed ? '#ef4444' : '#10b981'}; color:#fff;">
-            Modo Manutenção: ${isRegClosed ? 'ON' : 'OFF'}
+            Maintenance Mode: ${isRegClosed ? 'ON' : 'OFF'}
         </span>
-        <a href="/admin?action=toggle_registration" onclick="return confirm('Modo Manutenção ${isRegClosed ? 'OFF (abrir registro novo)' : 'ON (bloquear registro novo, tokens existentes continuam válidos)'}?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
-            ${isRegClosed ? 'Desligar Manutenção' : 'Ligar Manutenção'}
+        <a href="/admin?action=toggle_registration" onclick="return confirm('Maintenance Mode ${isRegClosed ? 'OFF (open new registrations)' : 'ON (block new registrations; existing tokens remain valid)'}?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
+            ${isRegClosed ? 'Turn Maintenance Off' : 'Turn Maintenance On'}
         </a>
-        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidar todos os tokens e sessões ativas globalmente agora?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
+        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidate all tokens and active sessions globally now?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
             Invalidar Todos Tokens
         </a>
-        <a href="/admin?action=purge_cache" onclick="return confirm('Purgar cache em memória, incrementar versão do Edge Cache e zerar faixas trending?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
+        <a href="/admin?action=purge_cache" onclick="return confirm('Purge the in-memory cache, bump the Edge Cache version, and clear trending tracks?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
             Purgar Cache
         </a>
-        <a href="/admin?action=wipe_trending" onclick="return confirm('Remover faixas trending com <= 1 hit?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#475569; color:#fff;">
+        <a href="/admin?action=wipe_trending" onclick="return confirm('Remove trending tracks with <= 1 hit?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#475569; color:#fff;">
             Limpar 1-Hit Trending
         </a>
-        <a href="/admin?action=optimize_db" onclick="return confirm('Otimizar SQLite (WAL checkpoint e PRAGMA optimize)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#6366f1; color:#fff;">
+        <a href="/admin?action=optimize_db" onclick="return confirm('Optimize SQLite (WAL checkpoint and PRAGMA optimize)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#6366f1; color:#fff;">
             Otimizar DB
         </a>
         <form method="POST" action="/admin?action=set_dmca" style="display:flex; gap:0.35rem; align-items:center; margin:0;">
-            <input type="text" name="dmca_ids" placeholder="DMCA: IDs separados por espaco/virgula" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="${(dmcaIdsPreview || []).join(' ')}">
-            <button type="submit" style="padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Salvar DMCA Blocklist</button>
+            <input type="text" name="dmca_ids" placeholder="DMCA: IDs separated by space/comma" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="${(dmcaIdsPreview || []).join(' ')}">
+            <button type="submit" style="padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Save DMCA Blocklist</button>
         </form>
-        <a href="/admin?action=reconcile_db" onclick="return confirm('Executar reconciliação automática do banco de dados (sanear streams duplicados e alinhar contadores)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#040711;">
+        <a href="/admin?action=reconcile_db" onclick="return confirm('Run automatic database reconciliation (clean duplicate streams and align counters)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#040711;">
             Auto-Corrigir DB
         </a>
         <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap;">
             <input type="hidden" name="action" value="manual_ban">
-            <input type="text" name="target" placeholder="Banir ID ou IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
-            <input type="text" name="reason" placeholder="Motivo..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
-            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Banir Alvo</button>
+            <input type="text" name="target" placeholder="Ban ID or IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
+            <input type="text" name="reason" placeholder="Reason..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
+            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Ban Target</button>
         </form>
         <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <input type="hidden" name="action" value="manual_revoke">
-            <input type="text" name="target" placeholder="User ID ou Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
-            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#f59e0b; color:#040711; border:none; cursor:pointer;">Revogar Token</button>
+            <input type="text" name="target" placeholder="User ID or Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
+            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#f59e0b; color:#040711; border:none; cursor:pointer;">Revoke Token</button>
         </form>
     </div>
 
     <!-- KPI strip (compact) -->
     <div class="adm-box adm-kpis">
         <span>Online <strong id="kpi-online-now" style="color:#10b981;">${onlineNow}</strong></span>
-        <span>Ativos 24h <strong id="kpi-active-24h">${active24h}</strong></span>
-        <span>Streams hoje/total <strong id="kpi-total-requests" style="color:#10b981;">${streamsToday} <span style="color:#94a3b8;font-weight:600;">/ ${totalStreams}</span></strong></span>
-        <span>Latência média <strong id="kpi-avg-latency">${avgLatency} ms</strong></span>
-        <span style="color:#64748b;">usuários: ${totalUsers}</span>
+        <span>Active 24h <strong id="kpi-active-24h">${active24h}</strong></span>
+        <span>Streams today/total <strong id="kpi-total-requests" style="color:#10b981;">${streamsToday} <span style="color:#94a3b8;font-weight:600;">/ ${totalStreams}</span></strong></span>
+        <span>Average latency <strong id="kpi-avg-latency">${avgLatency} ms</strong></span>
+        <span style="color:#64748b;">users: ${totalUsers}</span>
     </div>
 
     <!-- Service health + user search -->
     <div class="adm-box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <strong>Saúde dos serviços</strong>
-            <span style="color:#64748b;font-size:11px;">streams por engine · buscas 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · ping cliente 1h: ${pingH.avg1h ? Math.round(pingH.avg1h) + 'ms avg / ' + Math.round(pingH.max1h || 0) + 'ms max (' + (Number(pingH.samples1h) || 0) + ' amostras)' : 'sem amostras'} · erros/timeout de stream não são gravados no DB</span>
+            <strong>Service health</strong>
+            <span style="color:#64748b;font-size:11px;">streams per engine · searches 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · client ping 1h: ${pingH.avg1h ? Math.round(pingH.avg1h) + 'ms avg / ' + Math.round(pingH.max1h || 0) + 'ms max (' + (Number(pingH.samples1h) || 0) + ' samples)' : 'sem samples'} · stream errors/timeouts are not stored in the DB</span>
         </div>
         <div class="table-wrap" style="margin-top:8px;">
             <table style="min-width:640px;">
-                <thead><tr><th>Engine</th><th>Streams 1h</th><th>6h</th><th>24h</th><th>Ouvintes 24h</th><th>Último stream</th><th>Latência resolver*</th><th>Falhas seguidas*</th></tr></thead>
-                <tbody>${healthRows || '<tr><td colspan="8" style="color:#64748b;">Sem streams nas últimas 24h.</td></tr>'}</tbody>
+                <thead><tr><th>Engine</th><th>Streams 1h</th><th>6h</th><th>24h</th><th>Listeners 24h</th><th>Last stream</th><th>Resolver latency*</th><th>Consecutive failures*</th></tr></thead>
+                <tbody>${healthRows || '<tr><td colspan="8" style="color:#64748b;">No streams in the last 24h.</td></tr>'}</tbody>
             </table>
         </div>
-        <div style="color:#64748b;font-size:10px;margin-top:6px;">* em memória desde o último restart do container; zera ao reiniciar.</div>
+        <div style="color:#64748b;font-size:10px;margin-top:6px;">* in memory since the last container restart; resets on restart.</div>
         <form method="GET" action="/admin" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
-            <strong style="font-size:12px;">Usuário</strong>
-            <input type="text" name="q" value="${escA(us?.query || '')}" placeholder="Discord ID ou username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
-            <button type="submit" style="padding:6px 14px;background:#fafafa;color:#040711;border:none;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;">Buscar</button>
-            ${us ? '<a href="/admin" style="color:#94a3b8;font-size:11px;">limpar</a>' : ''}
+            <strong style="font-size:12px;">User</strong>
+            <input type="text" name="q" value="${escA(us?.query || '')}" placeholder="Discord ID or username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
+            <button type="submit" style="padding:6px 14px;background:#fafafa;color:#040711;border:none;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;">Search</button>
+            ${us ? '<a href="/admin" style="color:#94a3b8;font-size:11px;">clear</a>' : ''}
         </form>
         ${userSearchHtml}
     </div>
@@ -3569,11 +3582,11 @@ function renderAdminHtml(
     <div class="chart-box" style="margin:1rem 0;">
         <div class="chart-head">
             <span class="chart-title">Telegram &amp; Mirror Connections</span>
-            <span class="stat-label">MTProto · canais · cache fuckingfast</span>
+            <span class="stat-label">MTProto · channels · fuckingfast cache</span>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; padding:12px;">
             ${(() => {
-              if (!tgStatus) return '<span class="pill" style="color:#f59e0b;">Telegram indisponível neste runtime</span>';
+              if (!tgStatus) return '<span class="pill" style="color:#f59e0b;">Telegram unavailable in this runtime</span>';
               const tgColor = !tgStatus.enabled ? '#64748b' : tgStatus.connected ? '#10b981' : '#ef4444';
               const tgLabel = !tgStatus.enabled ? 'disabled' : tgStatus.connected ? 'connected' : 'offline';
               const ffColor = !ffStatus?.enabled ? '#64748b' : '#fafafa';
@@ -3582,13 +3595,13 @@ function renderAdminHtml(
                 <span class="pill" style="color:#fafafa; border:1px solid rgba(56,189,248,0.3);">conta: ${tgStatus.user || 'n/d'}</span>
                 <span class="pill" style="color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">canais: ${tgStatus.channels || 0} · streams ativos: ${tgStatus.activeStreams || 0}</span>
                 <span class="pill" style="color:${ffColor}; border:1px solid ${ffColor}55;">mirror ffast: ${ffStatus?.enabled ? 'on' : 'off'} · ${ffStatus?.files || 0} arquivos</span>
-                ${tgStatus.lastError ? `<span class="pill" style="color:#ef4444; border:1px solid rgba(239,68,94,0.4);" title="${String(tgStatus.lastError).slice(0, 180)}">último erro: ${String(tgStatus.lastError).slice(0, 70)}</span>` : ''}
+                ${tgStatus.lastError ? `<span class="pill" style="color:#ef4444; border:1px solid rgba(239,68,94,0.4);" title="${String(tgStatus.lastError).slice(0, 180)}">last error: ${String(tgStatus.lastError).slice(0, 70)}</span>` : ''}
               `;
             })()}
         </div>
         <div style="padding:0 12px 12px; font-size:11px; color:#94a3b8;">
             Servidores conectados agora:
-            ${tgChannels.length ? tgChannels.map(c => `<span class="pill" style="margin:2px 4px 2px 0; color:${c.resolved ? '#10b981' : '#f59e0b'}; border:1px solid ${c.resolved ? '#10b98155' : '#f59e0b55'};">${c.raw}${c.hints && c.hints.length ? ' [' + c.hints.join(',') + ']' : ''} · ${c.resolved ? 'ativo' : c.retryInMs > 0 ? 'aguardando ' + Math.ceil(c.retryInMs / 1000) + 's' : 'não resolvido'}</span>`).join('') : '<span style="color:#64748b;">nenhum canal configurado</span>'}
+            ${tgChannels.length ? tgChannels.map(c => `<span class="pill" style="margin:2px 4px 2px 0; color:${c.resolved ? '#10b981' : '#f59e0b'}; border:1px solid ${c.resolved ? '#10b98155' : '#f59e0b55'};">${c.raw}${c.hints && c.hints.length ? ' [' + c.hints.join(',') + ']' : ''} · ${c.resolved ? 'active' : c.retryInMs > 0 ? 'waiting ' + Math.ceil(c.retryInMs / 1000) + 's' : 'unresolved'}</span>`).join('') : '<span style="color:#64748b;">no channels configured</span>'}
         </div>
     </div>
 
@@ -3601,7 +3614,7 @@ function renderAdminHtml(
     <div class="table-wrap">
         <table>
             <thead><tr>
-                <th>Faixa</th><th>Origem (canal:mensagem)</th><th>Link no FFast</th><th>Expira</th><th>Check</th>
+                <th>Track</th><th>Origin (channel:message)</th><th>FFast Link</th><th>Expires</th><th>Check</th>
             </tr></thead>
             <tbody>
                 ${ffCache.length ? ffCache.map(r => `
@@ -3609,19 +3622,19 @@ function renderAdminHtml(
                         <td style="max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${String(r.name || '').replace(/"/g, '&quot;')}">${String(r.name || '-').slice(0, 60)}</td>
                         <td style="font-size:11px; color:#94a3b8;">${String(r.channel || r.source || '-')} <br/>${r.channelIndex ?? '-'}:${r.messageId ?? '-'}</td>
                         <td><a href="${String(r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? r.directUrl : r.url)}" target="_blank" rel="noopener" style="color:#fafafa; text-decoration:none; font-size:11px;">${r.directUrl && (Date.now() - (r.directUrlAt || 0) < 43200000) ? 'direto' : 'arquivo'}</a></td>
-                        <td style="font-size:11px; color:#94a3b8;">${r.expiry ? new Date(r.expiry).toLocaleString('pt-BR') : '-'}</td>
+                        <td style="font-size:11px; color:#94a3b8;">${r.expiry ? new Date(r.expiry).toLocaleString('en-US') : '-'}</td>
                         <td style="white-space:nowrap;">
                             <a href="/admin?action=ffast_resolve&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.35); color:#a855f7; font-weight:700; font-size:11px; text-decoration:none;">Resolver</a>
                             <a href="/admin?action=ffast_check&key=${encodeURIComponent(r.key)}" style="padding:4px 8px; border-radius:5px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.35); color:#fafafa; font-weight:700; font-size:11px; text-decoration:none;">Check</a>
-                            <a href="/admin?action=ffast_refresh&key=${encodeURIComponent(r.key)}" onclick="return confirm('Rebaixar do MTProto e reenviar esta faixa para o FFast?')" style="padding:4px 8px; border-radius:5px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#10b981; font-weight:700; font-size:11px; text-decoration:none;">Renovar</a>
+                            <a href="/admin?action=ffast_refresh&key=${encodeURIComponent(r.key)}" onclick="return confirm('Download from MTProto and re-upload this track to FFast?')" style="padding:4px 8px; border-radius:5px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#10b981; font-weight:700; font-size:11px; text-decoration:none;">Renew</a>
                         </td>
                     </tr>
-                `).join('') : '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#64748b;">Nenhuma faixa no cache. Rode npm run fuckingfast-run ou faça um request de stream.</td></tr>'}
+                `).join('') : '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#64748b;">No tracks in cache. Run npm run fuckingfast-run or make a stream request.</td></tr>'}
             </tbody>
         </table>
     </div>
 
-    <details class="adm-fold"><summary>Analytics (atividade por hora · OS · cliente)</summary>
+    <details class="adm-fold"><summary>Analytics (activity by hour · OS · client)</summary>
     <div class="analytics-grid">
         <!-- Panel 1: Hourly Distribution (SVG Heat Chart) -->
         <div class="chart-box">
@@ -3688,19 +3701,19 @@ function renderAdminHtml(
     <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.6rem;">
         <div>
             <h3 style="margin:0; font-size:1.05rem;">Mirror Server Edge Caches (Catbox + Litterbox)</h3>
-            <span style="font-size:11px; color:#94a3b8;">${(analytics?.mirrorCaches || []).length} faixas ativas em mirrors remotos &bull; 7 dias de retenção</span>
+            <span style="font-size:11px; color:#94a3b8;">${(analytics?.mirrorCaches || []).length} active tracks in remote mirrors &bull; 7-day retention</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
             ${trendingCacheActive ? `
-                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Pausar o trending cache? As músicas passarão a ser transmitidas direto pelas engines padrão (upstream).')" style="padding:6px 12px; border-radius:6px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-                    <span>⏸️</span> <span>Pausar Trending Cache (Bypass Ativo)</span>
+                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Pause the trending cache? Tracks will stream directly from the default engines (upstream).')" style="padding:6px 12px; border-radius:6px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#ef4444; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                    <span>⏸️</span> <span>Pause Trending Cache (Bypass Active)</span>
                 </a>
             ` : `
-                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Reativar o trending cache com Catbox e Litterbox?')" style="padding:6px 12px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#10b981; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-                    <span>▶️</span> <span>Ativar Trending Cache (Catbox/Litterbox)</span>
+                <a href="/admin?action=toggle_trending_cache" onclick="return confirm('Re-enable the trending cache with Catbox and Litterbox?')" style="padding:6px 12px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#10b981; font-weight:700; font-size:11px; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
+                    <span>▶️</span> <span>Enable Trending Cache (Catbox/Litterbox)</span>
                 </a>
             `}
-            <a href="/admin?action=purge_cache" onclick="return confirm('ATENÇÃO: Limpar todo o trending cache e zerar a tabela do D1?')" style="padding:6px 12px; border-radius:6px; background:#ef4444; color:#fff; font-weight:700; font-size:11px; text-decoration:none;">
+            <a href="/admin?action=purge_cache" onclick="return confirm('WARNING: Clear the entire trending cache and wipe the D1 table?')" style="padding:6px 12px; border-radius:6px; background:#ef4444; color:#fff; font-weight:700; font-size:11px; text-decoration:none;">
                 Purgar Todo o Cache
             </a>
         </div>
@@ -3711,15 +3724,15 @@ function renderAdminHtml(
                 <tr>
                     <th style="width:30px;">#</th>
                     <th>Track / Metadata</th>
-                    <th>Destino Mirror</th>
-                    <th>Ouvintes (7d)</th>
+                    <th>Mirror Destination</th>
+                    <th>Listeners (7d)</th>
                     <th>Hits</th>
-                    <th>Expira em</th>
-                    <th>Ações</th>
+                    <th>Expires in</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
-                ${mirrorCacheRows || '<tr><td colspan="7" style="text-align:center; padding:1.2rem; color:#94a3b8;">Nenhuma faixa em mirror cache armazenada no momento.</td></tr>'}
+                ${mirrorCacheRows || '<tr><td colspan="7" style="text-align:center; padding:1.2rem; color:#94a3b8;">No tracks stored in mirror cache right now.</td></tr>'}
             </tbody>
         </table>
     </div>
@@ -3751,10 +3764,10 @@ function renderAdminHtml(
     <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.5rem;">
         <div>
             <h3 style="margin:0; font-size:1.05rem;">Connected Users & Telemetry</h3>
-            <span style="font-size:11px; color:#94a3b8;">Status atualizado em tempo real (telemetria ao vivo a cada 3s) &bull; IPs censurados por padrão</span>
+            <span style="font-size:11px; color:#94a3b8;">Status updated in real time (live telemetry every 3s) &bull; IPs censored by default</span>
         </div>
         <button type="button" onclick="toggleIpModal()" style="padding:5px 12px; background:#1e293b; color:#fafafa; border:1px solid rgba(56,189,248,0.3); border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-            <span>🛡️</span> <span>Ver IPs (Painel de Auditoria)</span>
+            <span>🛡️</span> <span>View IPs (Audit Panel)</span>
         </button>
     </div>
 
@@ -3763,9 +3776,9 @@ function renderAdminHtml(
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px;">
             <div style="display:flex; align-items:center; gap:8px;">
                 <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#fafafa; box-shadow:0 0 8px #fafafa;"></span>
-                <span style="font-weight:700; font-size:12px; color:#fafafa; text-transform:uppercase; letter-spacing:0.04em;">Auditoria de Rede &bull; IPs Desmascarados (Formato IPv4 Limpo)</span>
+                <span style="font-weight:700; font-size:12px; color:#fafafa; text-transform:uppercase; letter-spacing:0.04em;">Network Audit &bull; Unmasked IPs (Clean IPv4 Format)</span>
             </div>
-            <button onclick="toggleIpModal()" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:13px; font-weight:700;" title="Fechar">✕ Fechar</button>
+            <button onclick="toggleIpModal()" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:13px; font-weight:700;" title="Close">✕ Close</button>
         </div>
         <div class="table-wrap" style="margin-top:0;">
             <table>
@@ -3773,9 +3786,9 @@ function renderAdminHtml(
                     <tr>
                         <th style="width:30px;">#</th>
                         <th>Discord User</th>
-                        <th>País</th>
-                        <th>IP IPv4 (Revelado)</th>
-                        <th>Ações</th>
+                        <th>Country</th>
+                        <th>IPv4 IP (Revealed)</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody id="ip-audit-tbody">
@@ -3810,16 +3823,16 @@ function renderAdminHtml(
 
     ${(bans.length > 0 || ipBans.length > 0) ? `
         <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0;">
-            <h3 style="margin: 0; font-size: 1.05rem;">Alvos Bloqueados (IDs e IPs)</h3>
+            <h3 style="margin: 0; font-size: 1.05rem;">Blocked Targets (IDs and IPs)</h3>
             <span style="font-size:11px; color:#94a3b8;">${bans.length + ipBans.length} bloqueios ativos no gateway</span>
         </div>
         <div class="table-wrap" style="max-width: 650px;">
             <table>
                 <thead>
                     <tr>
-                        <th>Alvo (Discord ID / IP)</th>
-                        <th>Tipo</th>
-                        <th>Ação</th>
+                        <th>Target (Discord ID / IP)</th>
+                        <th>Type</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody id="bans-tbody">
@@ -3894,7 +3907,7 @@ function renderAdminHtml(
         }
         setInterval(fetchLiveTelemetry, 10000);
     </script>
-    <script src="/js/index.min.js?v=6.1" defer></script>
+    <script src="/js/index.min.js?v=7.7" defer></script>
 </body>
 </html>`;
 }
@@ -3927,8 +3940,10 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <title>Verification Checkpoint (24h) | prodpwh addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
+    <title>Verification Checkpoint (24h) | palv addon</title>
+    <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -4113,11 +4128,12 @@ function renderCheckpointHtml(options: { user: any; step: string; sitekey: strin
         </section>
 
         <footer class="footer">
-            <p>prodpwh addon gateway &bull; quality depends on source and track</p>
+            <p>palv addon gateway &bull; quality depends on source and track</p>
         </footer>
     </div>
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
-    <script src="/js/index.min.js?v=6.0" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
+    <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
 </body>
 </html>`;
 }
@@ -4136,7 +4152,9 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>Session Activated &bull; BitChord Addon Gateway</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
+    <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -4228,7 +4246,8 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
         }
     </script>
     <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
-    <script src="/js/index.min.js?v=6.0" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
+    <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
 </body>
 </html>`;
 }
@@ -4265,7 +4284,7 @@ export default {
     if (isRateLimited(rateLimitKey)) {
       return new Response(JSON.stringify({
         error: 'rate_limited',
-        message: 'Limite de 100 requisicoes por minuto excedido. Aguarde antes de realizar novas requisicoes.',
+        message: 'Rate limit of 100 requests per minute exceeded. Please wait before making new requests.',
         retryAfter: 60
       }), {
         status: 429,
@@ -4281,7 +4300,7 @@ export default {
 
     // IP Ban Check
     if (await isIpBanned(clientIp, env)) {
-      return buildBlockedJsonResponse('Endereço IP suspenso por atividade de bot/datacenter');
+      return buildBlockedJsonResponse('IP address suspended for bot/datacenter activity');
     }
 
     // Ping check & latency telemetry
@@ -4302,7 +4321,7 @@ export default {
       const lat = url.searchParams.get('latency');
       const token = url.searchParams.get('token');
       const latNum = Number(lat);
-      // Descarta amostras inválidas: valores antigos vindos de parseInt(query)
+      // Descarta samples inválidas: valores antigos vindos de parseInt(query)
       // poluíam a métrica de latência com até 4,4s.
       if (lat && token && Number.isFinite(latNum) && latNum >= 5 && latNum <= 1000) {
         const dId = await verifyDiscordToken(token, secret, env);
@@ -4361,42 +4380,42 @@ export default {
     }
     if (path === 'docs') {
       return new Response(DOCS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'help') {
       return new Response(HELP_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'about') {
       return new Response(ABOUT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'contact') {
       return new Response(CONTACT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'privacy') {
       return new Response(PRIVACY_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'safelink' || path === 'safelink.html') {
       return new Response(SAFELINK_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=86400', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60', ...corsHeaders }
       });
     }
     if (path === 'js/safelink.js') {
@@ -4557,7 +4576,7 @@ export default {
                 track_id: r.track_id,
                 title: r.title && r.title !== r.track_id ? r.title : 'Master Audio Track',
                 artist: r.artist || 'BitChord Lossless',
-                artwork_url: r.artwork_url || '',
+                artwork_url: flyArtwork(r.artwork_url || ''),
                 hits: r.hits || 1,
                 live_listeners: Number(r.live_listeners) || 0,
                 host_provider: (r.host_provider || 'CDN').toUpperCase(),
@@ -4584,7 +4603,7 @@ export default {
                     track_id: r.track_id,
                     title: meta?.title || String(r.track_id).replace(/^netease_/, 'Master Track #'),
                     artist: meta?.artist || '',
-                    artwork_url: meta?.pic || '',
+                    artwork_url: flyArtwork(meta?.pic || ''),
                     hits: r.hits || 1,
                     live_listeners: Number(r.live_listeners) || 0,
                     host_provider: 'EDGE-MIRROR',
@@ -4796,10 +4815,10 @@ export default {
         try {
           manifestObj = JSON.parse(MANIFEST_JSON);
         } catch {
-          manifestObj = { id: 'bsm-palv', name: 'prodpwh addon', version: '2.5.0' };
+          manifestObj = { id: 'bsm-palv', name: 'palv addon', version: '2.5.1' };
         }
         if (authorized && timeStr) {
-          manifestObj.name = `prodpwh addon [${timeStr}]`;
+          manifestObj.name = `palv addon [${timeStr}]`;
           manifestObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
           // Liga o JSON ao usuário que o está usando. O ID vem do token HMAC
           // (v4) atual ou antigo — nenhum token existente é invalidado.
@@ -4817,10 +4836,10 @@ export default {
           }
         } else if (candToken && !authorized) {
           // Token is present in path or query but expired or invalid
-          manifestObj.name = `prodpwh addon [SESSÃO EXPIRADA]`;
-          manifestObj.description = `[⚠️ SESSÃO EXPIRADA - Renove em https://addon.palv.org] Seu token de 24h expirou. Acesse o portal para renovar o acesso sem perder suas configurações.`;
+          manifestObj.name = `palv addon [SESSION EXPIRED]`;
+          manifestObj.description = `[⚠️ SESSION EXPIRED - Renew at https://addon.palv.org] Your 24-hour token has expired. Visit the portal to renew access without losing your settings.`;
         } else {
-          manifestObj.name = 'prodpwh addon';
+          manifestObj.name = 'palv addon';
           manifestObj.description = 'high-fidelity BitChord streaming gateway - Conecte sua conta em https://addon.palv.org';
         }
 
@@ -4838,13 +4857,13 @@ export default {
         try {
           indexObj = JSON.parse(INDEX_JSON);
         } catch {
-          indexObj = { id: 'bsm-palv', name: 'prodpwh addon', version: '2.5.0' };
+          indexObj = { id: 'bsm-palv', name: 'palv addon', version: '2.5.1' };
         }
         if (authorized && timeStr) {
-          indexObj.name = `prodpwh addon [${timeStr}]`;
+          indexObj.name = `palv addon [${timeStr}]`;
           indexObj.description = `[Session Active: ${timeStr} left] high-fidelity BitChord streaming gateway`;
         } else {
-          indexObj.name = 'prodpwh addon';
+          indexObj.name = 'palv addon';
           indexObj.description = 'high-fidelity BitChord streaming gateway';
         }
 
@@ -5284,7 +5303,7 @@ export default {
               const generatedManifestUrl = `https://${host}/${token}/manifest.json`;
               return redirectAdmin(`Link de 24h gerado para "${manualName}": ${generatedManifestUrl}`);
             } else {
-              return redirectAdmin(undefined, 'Nome do usuário ou identificador é obrigatório.');
+              return redirectAdmin(undefined, 'Username or identifier is required.');
             }
           }
 
@@ -5314,7 +5333,7 @@ export default {
               }
               return redirectAdmin(`${type.toUpperCase()} ${rawTarget} banido com sucesso.`);
             }
-            return redirectAdmin(undefined, 'Alvo (ID ou IP) é obrigatório.');
+            return redirectAdmin(undefined, 'Target (ID or IP) is required.');
           }
 
           if (adminLogged && formData.get('action') === 'manual_revoke') {
@@ -5390,7 +5409,7 @@ export default {
         if (env?.BITCHORD_KV) {
           try { await env.BITCHORD_KV.put(`revoked_user:${targetId}`, nowSec, { expirationTtl: 86400 }); } catch {}
         }
-        return redirectAdmin(`Usuário ${targetId} banido e tokens revogados.`);
+        return redirectAdmin(`User ${targetId} banned and tokens revoked.`);
       } else if (action === 'unban' && targetId) {
         if (env.DB) {
           try {
@@ -5400,7 +5419,7 @@ export default {
         if (env.BITCHORD_KV) {
           await env.BITCHORD_KV.delete(`ban:${targetId}`);
         }
-        return redirectAdmin(`Usuário ${targetId} desbanido.`);
+        return redirectAdmin(`User ${targetId} unbanned.`);
       } else if (action === 'ban_ip' && targetIp) {
         if (env.DB) {
           try {
@@ -5457,7 +5476,7 @@ export default {
         const curVal = await getSystemSetting(env, 'registration_closed', '0');
         const nextVal = curVal === '1' ? '0' : '1';
         await setSystemSetting(env, 'registration_closed', nextVal);
-        return redirectAdmin(nextVal === '1' ? 'Modo Manutenção LIGADO. Registro novo bloqueado, tokens existentes continuam válidos.' : 'Modo Manutenção DESLIGADO. Registro novo liberado.');
+        return redirectAdmin(nextVal === '1' ? 'Maintenance Mode ON. New registrations blocked; existing tokens remain valid.' : 'Maintenance Mode OFF. New registrations allowed.');
       } else if (action === 'set_dmca' && adminLogged) {
         const raw = ((formData.get('dmca_ids') as string) || '').trim();
         const ids = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 5000);
@@ -5469,14 +5488,14 @@ export default {
         if (env?.BITCHORD_KV) {
           try { await env.BITCHORD_KV.put('setting:tokens_revoked_at', nowSec); } catch {}
         }
-        return redirectAdmin('Todos os tokens ativos foram invalidados globalmente.');
+        return redirectAdmin('All active tokens have been invalidated globally.');
       } else if (action === 'revoke_user_token' && targetId) {
         const nowSec = String(Math.floor(Date.now() / 1000));
         await setSystemSetting(env, `revoked_user_${targetId}`, nowSec);
         if (env?.BITCHORD_KV) {
           try { await env.BITCHORD_KV.put(`revoked_user:${targetId}`, nowSec, { expirationTtl: 86400 }); } catch {}
         }
-        return redirectAdmin(`Tokens do usuário ${targetId} invalidados com sucesso.`);
+        return redirectAdmin(`Tokens for user ${targetId} invalidated successfully.`);
       } else if (action === 'manual_revoke') {
         const target = (url.searchParams.get('target') || targetId || '').trim();
         if (target) {
@@ -5509,12 +5528,12 @@ export default {
               if (env?.BITCHORD_KV) {
                 try { await env.BITCHORD_KV.put(`revoked_user:${extractedUserId}`, nowSec, { expirationTtl: 86400 }); } catch {}
               }
-              return redirectAdmin(`Token revogado e usuário ${extractedUserId} invalidado.`);
+              return redirectAdmin(`Token revoked and user ${extractedUserId} invalidated.`);
             }
             return redirectAdmin('Token revogado com sucesso.');
           }
         } else {
-          return redirectAdmin(undefined, 'Alvo (User ID ou Token) é obrigatório.');
+          return redirectAdmin(undefined, 'Target (User ID or Token) is required.');
         }
       } else if (action === 'purge_cache') {
         if (env?.DB) {
@@ -5533,7 +5552,7 @@ export default {
         const curCv = parseInt(await getSystemSetting(env, 'cache_version', '1'), 10) || 1;
         const nextCv = String(curCv + 1);
         await setSystemSetting(env, 'cache_version', nextCv);
-        return redirectAdmin(`Cache purgado com sucesso. Versão do Edge Cache atualizada para v${nextCv} e faixas trending zeradas.`);
+        return redirectAdmin(`Cache purged successfully. Edge Cache version updated to v${nextCv} and trending tracks cleared.`);
       } else if (action === 'wipe_trending') {
         if (env?.DB) {
           try {
@@ -5548,10 +5567,10 @@ export default {
             await env.DB.prepare(`PRAGMA wal_checkpoint(TRUNCATE);`).run();
           } catch {}
         }
-        return redirectAdmin('Banco de dados otimizado com sucesso (WAL checkpoint e PRAGMA optimize concluídos).');
+        return redirectAdmin('Database optimized successfully (WAL checkpoint and PRAGMA optimize completed).');
       } else if (action === 'reconcile_db') {
         await autoReconcileDb(env, true);
-        return redirectAdmin('Banco de dados reconciliado com sucesso (streams duplicados limpos e métricas alinhadas).');
+        return redirectAdmin('Database reconciled successfully (duplicate streams cleaned and metrics aligned).');
       } else if (action === 'delete_cache_track') {
         const tid = (url.searchParams.get('track_id') || '').trim();
         if (tid && env?.DB) {
@@ -5574,7 +5593,7 @@ export default {
         let detail = '';
         try {
           const r = await (env as any).FFAST?.resolveByKey(key);
-          detail = r?.ok ? `Link direto resolvido: ${r.direct}` : 'Cloudflare bloqueou a resolução; tente de novo ou use o stream MTProto.';
+          detail = r?.ok ? `Direct link resolved: ${r.direct}` : 'Cloudflare blocked the resolution; try again or use the MTProto stream.';
         } catch (err: any) { detail = `Erro: ${err?.message || err}`; }
         return redirectAdmin(`FFast ${key}: ${detail}`);
       } else if (action === 'ffast_check') {
@@ -5585,21 +5604,21 @@ export default {
           detail = result?.ok
             ? `Link OK (${result.status}, ${result.kind}, via ${result.used}).`
             : `Link falhou (${result?.status ?? 'sem resposta'}): ${result?.error || result?.contentType || 'desconhecido'}.`;
-        } catch (err: any) { detail = `Erro no check: ${err?.message || err}`; }
+        } catch (err: any) { detail = `Check error: ${err?.message || err}`; }
         return redirectAdmin(`FFast ${key}: ${detail}`);
       } else if (action === 'ffast_refresh') {
         const key = (url.searchParams.get('key') || '').trim();
         let detail = '';
         try {
           const rec = await (env as any).FFAST?.refreshByKey(key);
-          detail = rec?.url ? `Reenviado: ${rec.url}` : 'Nenhum registro devolvido.';
+          detail = rec?.url ? `Re-uploaded: ${rec.url}` : 'No record returned.';
         } catch (err: any) { detail = `Erro: ${err?.message || err}`; }
         return redirectAdmin(`FFast ${key}: ${detail}`);
       } else if (action === 'toggle_trending_cache') {
         const current = (await getSystemSetting(env, 'trending_cache_enabled', 'true')) !== 'false';
         const nextVal = current ? 'false' : 'true';
         await setSystemSetting(env, 'trending_cache_enabled', nextVal);
-        return redirectAdmin(`Trending cache mirror ${nextVal === 'true' ? 'ATIVADO (Usando Catbox/Litterbox Mirrors)' : 'PAUSADO (Bypass direto para as engines padrão)'}.`);
+        return redirectAdmin(`Trending cache mirror ${nextVal === 'true' ? 'ENABLED (using Catbox/Litterbox mirrors)' : 'PAUSED (direct bypass to the default engines)'}.`);
       } else if (action === 'live_kpis') {
         // Endpoint leve para o polling de 3s: só 5 contagens, sem as ~10
         // agregações do dashboard completo (que agora roda a cada 30s).
@@ -5753,7 +5772,7 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VPN or Proxy Detected - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -5772,7 +5791,7 @@ export default {
         <p style="font-size: 0.85rem; margin-bottom: 1.25rem;">Please disconnect your VPN, proxy, or relay and retry signing in.</p>
         <a href="/login" class="btn">Try Again</a>
     </div>
-    <script src="/js/index.min.js?v=6.0" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
 </body>
 </html>`, {
           status: 403,
@@ -5857,8 +5876,8 @@ export default {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manutenção &bull; BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=6.0">
+    <title>Maintenance &bull; BitChord Addon</title>
+    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
@@ -5869,11 +5888,11 @@ export default {
 </head>
 <body>
     <div class="box">
-        <h1>Em Manutenção</h1>
+        <h1>Under Maintenance</h1>
         <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
         <a href="/">&larr; Return to Home</a>
     </div>
-    <script src="/js/index.min.js?v=6.0" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
 </body>
 </html>`, {
                     status: 403,
@@ -6020,7 +6039,7 @@ export default {
       const cpUserId = await verifyCheckpointToken(cpToken, secret);
 
       if (!cpUserId) {
-        return new Response(JSON.stringify({ error: 'unauthorized', message: 'Sessao de checkpoint expirada. Reconecte o Discord.' }), {
+        return new Response(JSON.stringify({ error: 'unauthorized', message: 'Checkpoint session expired. Please reconnect Discord.' }), {
           status: 401,
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
@@ -6033,7 +6052,7 @@ export default {
       } catch {}
 
       if (!turnstileToken) {
-        return new Response(JSON.stringify({ error: 'missing_captcha', message: 'Token do Turnstile ausente.' }), {
+        return new Response(JSON.stringify({ error: 'missing_captcha', message: 'Missing Turnstile token.' }), {
           status: 400,
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
@@ -6041,7 +6060,7 @@ export default {
 
       const turnstileSecret = env.TURNSTILE_SECRET_KEY || '';
       if (!turnstileSecret) {
-        return new Response(JSON.stringify({ error: 'captcha_not_configured', message: 'Validacao de captcha nao configurada no servidor.' }), {
+        return new Response(JSON.stringify({ error: 'captcha_not_configured', message: 'Captcha validation is not configured on the server.' }), {
           status: 503,
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
         });
@@ -6066,7 +6085,7 @@ export default {
       }
 
       if (!turnstilePassed) {
-        return new Response(JSON.stringify({ error: 'captcha_failed', message: 'Validacao Cloudflare Turnstile falhou. Tente novamente.' }), {
+        return new Response(JSON.stringify({ error: 'captcha_failed', message: 'Cloudflare Turnstile validation failed. Please try again.' }), {
           status: 400,
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
@@ -6173,7 +6192,7 @@ export default {
         if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'search', q, userAgent, referrer, 'search');
 
         // Quem tem o catálogo Telegram não pode dividir cache com outros
-        // usuários: as respostas incluem IDs tg_ que só o manifesto dele libera.
+        // users: as respostas incluem IDs tg_ que só o manifesto dele libera.
         const privateSearch = canUseTelegram(validDiscordId, env);
         const searchCacheControl = privateSearch
           ? 'private, no-store, must-revalidate'

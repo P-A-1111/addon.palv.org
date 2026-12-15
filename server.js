@@ -93,10 +93,10 @@ function checkRateLimit(ip) {
 // e cada match() clona de novo, prendendo a ponta não consumida no armazenamento
 // (RSS cresce mesmo com poucas entradas). Guardamos bytes+headers e criamos uma
 // Response nova por hit — nenhum tee fica retido no cache.
-const MAX_CACHE_ENTRIES = 500;
-const MAX_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_CACHE_ENTRIES = 2500;
+const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 64 * 1024;
-const MAX_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const memoryCache = new Map();
 let cacheBytes = 0;
 
@@ -138,7 +138,7 @@ globalThis.caches = {
         memoryCache.delete(url);
         return null;
       }
-      return new Response(new Uint8Array(item.bytes), {
+      return new Response(item.body, {
         status: item.status,
         headers: item.headers
       });

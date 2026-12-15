@@ -111,10 +111,10 @@
     container.innerHTML = `
         <div class="sl-widget-box">
             <h3 style="margin:0 0 8px 0; font-size:1.2rem; color:#fff;">
-                <span class="sl-emoji">&#x1F512;</span> Verificação de Link Seguro
+                <span class="sl-emoji">&#x1F512;</span> Secure Link Verification
             </h3>
             <p style="margin:0 0 14px 0; font-size:14px; color:#94a3b8;">
-                Seu link está sendo gerado. Aguarde o contador regressivo abaixo.
+                Your link is being generated. Please wait for the countdown below.
             </p>
             <div class="sl-widget-progress">
                 <div class="sl-widget-fill" id="slWFill"></div>
@@ -123,7 +123,7 @@
                 ${waitSeconds}s
             </div>
             <button class="sl-widget-btn" id="slWBtn" disabled>
-                <span class="sl-emoji">&#x23F3;</span> Aguarde...
+                <span class="sl-emoji">&#x23F3;</span> Please wait...
             </button>
         </div>
     `;
