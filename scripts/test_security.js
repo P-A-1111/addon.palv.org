@@ -13,6 +13,8 @@
 // - manifest/index contract shape
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 let failures = 0;
@@ -113,10 +115,15 @@ check('index has no showcase fields',
         body: { appendChild() {} },
         querySelectorAll() { return []; }
       };
-      const fn = new Function('document', 'location', 'confirm', 'addCsrf', 't',
-        m[0] + '; return document.handler;');
-      const handler = fn(documentStub, { origin: 'https://addon.palv.org' },
-        () => { calls.confirm++; return confirmAnswer; }, () => {}, 'csrf');
+      const context = vm.createContext({
+        document: documentStub,
+        location: { origin: 'https://addon.palv.org' },
+        confirm: () => { calls.confirm++; return confirmAnswer; },
+        addCsrf: () => {},
+        t: 'csrf'
+      });
+      vm.runInContext(m[0], context);
+      const handler = documentStub.handler;
       handler(event);
       return calls;
     };
@@ -172,10 +179,10 @@ async function behavioral() {
   const env = {
     DB: fakeDb,
     BITCHORD_KV: fakeKv,
-    TOKEN_SECRET: 'test-token-secret-0123456789abcdef0123456789',
-    ADMIN_PASSWORD: 'test-admin-password',
+    TOKEN_SECRET: crypto.randomBytes(32).toString('hex'),
+    ADMIN_PASSWORD: crypto.randomBytes(18).toString('hex'),
     DISCORD_CLIENT_ID: '123456789012345678',
-    DISCORD_CLIENT_SECRET: 'test-client-secret',
+    DISCORD_CLIENT_SECRET: crypto.randomBytes(24).toString('hex'),
     METING_MIRRORS: [],
     DMCA_BLOCKLIST: new Set()
   };
