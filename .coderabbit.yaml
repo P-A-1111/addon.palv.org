@@ -1,0 +1,39 @@
+# CodeRabbit configuration
+language: en-US
+tone_instructions: >
+  Be direct and specific. Prioritize security issues, correctness bugs,
+  and performance regressions over style nitpicks. Reference exact files
+  and lines, and suggest concrete fixes.
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - main
+  path_filters:
+    - "!dist/**"
+    - "!node_modules/**"
+    - "!**/*.min.js"
+    - "!**/*.map"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "src/**"
+      instructions: >
+        Check authentication, token handling, input validation, rate limiting,
+        SSRF and injection risks, and error handling. Flag any hardcoded
+        secret, fallback credential, or bypassable access control as critical.
+    - path: "public/**"
+      instructions: >
+        Check for XSS, unsafe DOM injection, and exposed internal endpoints
+        or credentials in client-side code.
+chat:
+  auto_reply: true
+knowledge_base:
+  opt_out: false
