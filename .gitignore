@@ -1,37 +1,39 @@
-*.local.json
+# Secrets and local configuration
 .env
-.idea/
-build/
-.wrangler/
-.retype/
-retype.manifest
+.env.*
+!.env.example
+*.pem
+*.key
+creds.txt
+bot_internal.env
+
+# Databases and dumps: production data lives only on the server
 *.db
 *.db-*
-*.sqlite*
-*.sql
-*.log
-*.bak
-*.pyc
-__pycache__/
-*.tar.gz
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.sql.gz
 data/
 db/
+
+# Build output and generated assets
 node_modules/
 dist/
+build/
 src/assets.ts
 public/changelog.json
-creds.txt
-*.bak.*
-.env.bak*
+.wrangler/
 
-
-bot_internal.env
+# Local noise
+*.log
+*.bak
 *.bak-*
-superpinto
-db
-pinto_online.js
-agent-docs/
+*.bak.*
+*.tar.gz
+*.pyc
+__pycache__/
+.idea/
 .playwright-mcp/
-security_best_practices_report.md
-*.env
-!.env.example
+agent-docs/
