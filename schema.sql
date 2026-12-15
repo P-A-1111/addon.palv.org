@@ -1,6 +1,6 @@
--- ============================================================================
--- Cloudflare D1 Database Schema - palv BitChord Addon Gateway
--- ============================================================================
+-- SQLite schema for the palv BitChord addon gateway.
+-- The database file itself never belongs in this repository; point DB_PATH
+-- at a file outside the repo (see .env.example).
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -16,8 +16,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_last_active ON users(last_active);
-CREATE INDEX IF NOT EXISTS idx_users_country ON users(country);
-CREATE INDEX IF NOT EXISTS idx_users_os ON users(os);
 
 CREATE TABLE IF NOT EXISTS user_activity (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,21 +42,29 @@ CREATE TABLE IF NOT EXISTS bans (
 
 CREATE INDEX IF NOT EXISTS idx_bans_target ON bans(target);
 
-CREATE TABLE IF NOT EXISTS trending_tracks (
-  track_id TEXT PRIMARY KEY,
-  title TEXT,
-  artist TEXT,
-  direct_url TEXT NOT NULL,
-  host_provider TEXT NOT NULL, -- 'fileditch' or 'nestrip'
-  hits INTEGER DEFAULT 1,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_trending_expires_at ON trending_tracks(expires_at);
-
 CREATE TABLE IF NOT EXISTS system_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS session_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT NOT NULL,
+  session_id TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER,
+  revoked_at INTEGER,
+  user_agent TEXT,
+  ip_hash TEXT,
+  fingerprint TEXT,
+  status TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_history_discord ON session_history(discord_id);
+
+CREATE TABLE IF NOT EXISTS user_tokens (
+  discord_id TEXT PRIMARY KEY,
+  token TEXT,
+  expires_at INTEGER
 );
