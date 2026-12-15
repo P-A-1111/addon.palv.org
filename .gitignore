@@ -29,3 +29,9 @@ bot_internal.env
 *.bak-*
 superpinto
 db
+pinto_online.js
+agent-docs/
+.playwright-mcp/
+security_best_practices_report.md
+*.env
+!.env.example
