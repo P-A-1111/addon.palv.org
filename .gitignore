@@ -35,3 +35,12 @@ agent-docs/
 security_best_practices_report.md
 *.env
 !.env.example
+tracking.js
+modules/audius.js
+modules/audius_flac.js
+modules/deemix_bridge.js
+modules/kugou.js
+modules/migu.js
+modules/melon.js
+modules/qq.js
+modules/arweave_audio.js

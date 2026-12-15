@@ -108,7 +108,7 @@
                     
                     <div class="callout callout-info">
                         <strong>Source-dependent audio delivery</strong>
-                        Streams are resolved from upstream sources. FLAC, Hi-Res and Atmos depend on what the source returns for that track; they are not guaranteed for every result.
+                        Streams are resolved from upstream sources. FLAC and Hi-Res depend on what the source returns for that track; they are not guaranteed for every result.
                     </div>
                 </section>
 
@@ -281,7 +281,7 @@
                     <h2>9. Quality Arbitration Hierarchy</h2>
                     <p>When a track exists on multiple upstream audio backends, our arbitration engine ranks candidates by acoustic resolution before presenting the result to the listener:</p>
                     <ul>
-                        <li><strong>Rank 1:</strong> verified Atmos/Hi-Res when the source actually delivers it.</li>
+                        <li><strong>Rank 1:</strong> verified Hi-Res when the source actually delivers it.</li>
                         <li><strong>Rank 2:</strong> CD lossless FLAC when delivered. Lower formats may still appear as fallback.</li>
                         <li><strong>Fallback:</strong> lossy results are deprioritized, but not every catalog item has a lossless version.</li>
                     </ul>
@@ -315,7 +315,7 @@
                                     <td>16-bit</td>
                                     <td>44.1 kHz</td>
                                     <td>1411 kbps</td>
-                                    <td>JOOX / archive items</td>
+                                    <td>Archive items</td>
                                 </tr>
                                 <tr>
                                     <td><span class="retype-badge">Preservation Archive</span></td>
@@ -380,7 +380,7 @@ module.exports.getTrackStreamUrl = function(id, quality, context) {
                     <a href="/contact">Contact</a>
                     <a href="/privacy">Privacy</a>
                     <a href="/terms">Terms</a>
-                    <a href="/dmca">DMCA</a>
+                    <a href="/dmca">DMCA</a><a href="https://github.com/P-A-1111/addon.palv.org" rel="noopener">GitHub</a>
                 </nav>
             </div>
         </footer>
