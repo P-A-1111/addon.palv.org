@@ -1215,7 +1215,6 @@ dialog,.dialog,.drawer{background:rgba(16,16,19,.88)!important;backdrop-filter:v
  .flip-card:last-child{grid-column:1/-1}
  .discord-btn{width:100%;max-width:100%;justify-content:center;min-height:52px}
  .provider-header{flex-wrap:wrap;gap:.4rem}
- .changelog-card{overflow:hidden}
  body{padding-left:.7rem;padding-right:.7rem}
 }
 
@@ -1226,7 +1225,7 @@ dialog,.dialog,.drawer{background:rgba(16,16,19,.88)!important;backdrop-filter:v
 .pulse-warn{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.18)}
 
 /* v6 Signal Deck — identidade própria do addon: gateway de áudio como mesa de sinal.
-   Vidro líquido sky/emerald, equalizador vivo, cantos de "deck", fundo aurora leve (GPU). */
+   Sky/emerald liquid glass, live equalizer, deck corners, light aurora backdrop (GPU). */
 :root{--sky:#38bdf8;--sky2:#7dd3fc;--em:#34d399;--em2:#10b981;--deck:26px 26px 26px 8px;--ease6:cubic-bezier(.22,1,.36,1)}
 html{background:radial-gradient(120% 90% at 50% 0%,#0a1a24 0%,#04070a 55%) fixed #04070a}
 body{background:transparent!important;color:#f4f7f9;overflow-x:clip;position:relative}
@@ -1247,7 +1246,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .container>*:nth-child(4){animation-delay:.17s}.container>*:nth-child(5){animation-delay:.23s}
 .container>*:nth-child(n+6){animation-delay:.28s}
 @keyframes rise6{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-/* dock: barra de vidro única, não pill dupla */
+/* dock: single glass bar, not a double pill */
 .top-bar{position:sticky;top:.7rem;z-index:50;width:100%!important;border-radius:20px!important;
  padding:.5rem .6rem!important;background:linear-gradient(120deg,rgba(56,189,248,.14),rgba(255,255,255,.05) 42%,rgba(16,185,129,.12))!important;
  border:1px solid rgba(186,230,253,.22)!important;backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);
@@ -1284,7 +1283,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .card-title{font-size:1.14rem!important;letter-spacing:-.01em}
 .card-title svg{color:var(--sky2)}
 .card-desc,.provider-desc,.benefit-desc,.service-desc{color:#b7c8d2!important;line-height:1.65!important}
-/* botão principal: gradiente sinal */
+/* primary button: signal gradient */
 .discord-btn,.btn-primary{position:relative;overflow:hidden;border:none!important;color:#03202e!important;font-weight:800!important;
  background:linear-gradient(92deg,var(--sky2),var(--em))!important;border-radius:999px!important;
  box-shadow:0 14px 38px rgba(16,185,129,.34),0 8px 26px rgba(56,189,248,.44),inset 0 1px 0 rgba(255,255,255,.65)!important;
@@ -1301,7 +1300,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
  border-radius:999px!important;backdrop-filter:blur(10px)}
 .pill-accent{background:rgba(56,189,248,.16)!important;border:1px solid rgba(56,189,248,.45)!important;color:#bae6fd!important}
 .pill-emerald{background:rgba(16,185,129,.15)!important;border:1px solid rgba(52,211,153,.45)!important;color:#a7f3d0!important}
-/* telemetria: deck escuro, dígitos brilhando */
+/* stats deck: dark panel, glowing digits */
 .flip-card{border-radius:18px 18px 18px 6px!important;background:linear-gradient(160deg,rgba(2,18,28,.82),rgba(4,26,22,.78))!important;
  border:1px solid rgba(52,211,153,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 16px 36px rgba(0,0,0,.45)!important}
 .flip-unit{background:linear-gradient(180deg,#0b2233,#06141f)!important;border:1px solid rgba(125,211,252,.30)!important;border-radius:7px!important;
@@ -1309,11 +1308,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .flip-title{font-family:'JetBrains Mono',monospace!important;letter-spacing:.14em;color:#8fb8c9!important}
 .pulse{box-shadow:0 0 0 0 rgba(52,211,153,.55);animation:pulse6 1.8s ease-out infinite}
 @keyframes pulse6{70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
-/* providers / changelog / docs / status */
+/* providers / docs / status */
 .provider-card{border-left:3px solid rgba(56,189,248,.65)!important}
-.changelog-card{border-radius:18px 18px 18px 6px!important;background:linear-gradient(155deg,rgba(56,189,248,.09),rgba(255,255,255,.04))!important;
  border:1px solid rgba(186,230,253,.16)!important;transition:transform .3s var(--ease6),border-color .3s}
-.changelog-card:hover{transform:translateY(-3px);border-color:rgba(52,211,153,.45)!important}
 .code-block,.docs-sidebar,.docs-search-box{border-radius:16px 16px 16px 6px!important;background:rgba(2,14,22,.66)!important;border:1px solid rgba(125,211,252,.18)!important;backdrop-filter:blur(14px)}
 input,select,textarea{background:rgba(2,14,22,.6)!important;border:1px solid rgba(125,211,252,.25)!important;border-radius:14px!important;color:#f4f7f9!important}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sky)!important;box-shadow:0 0 0 4px rgba(56,189,248,.20)!important}
@@ -1391,7 +1388,7 @@ body{font-feature-settings:"ss01","cv11";-webkit-font-smoothing:antialiased;text
 .eq6{display:flex!important;align-items:flex-end!important;height:46px!important;margin:1.7rem 0 .4rem!important;max-width:620px;opacity:.95;-webkit-mask-image:linear-gradient(90deg,#000 78%,transparent);mask-image:linear-gradient(90deg,#000 78%,transparent)}
 .eq6 i{border-radius:4px 4px 1px 1px!important;min-height:7px;opacity:1!important}
 /* cards: consistent deck, calmer depth */
-.card,.benefit-card,.provider-card,.changelog-card,.pg-faq,.pg-article,.pg-banner,.docs-sidebar{border-radius:var(--deck-r)!important;border:1px solid var(--line)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 20px 48px rgba(0,0,0,.38)!important}
+.card,.benefit-card,.provider-card,.pg-faq,.pg-article,.pg-banner,.docs-sidebar{border-radius:var(--deck-r)!important;border:1px solid var(--line)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 20px 48px rgba(0,0,0,.38)!important}
 .card{padding:clamp(1.4rem,3.4vw,2.1rem)!important;margin-bottom:1.25rem!important}
 .card-title{font-size:clamp(1.15rem,2.4vw,1.45rem)!important;letter-spacing:-.02em;display:flex;align-items:center;gap:.65rem}
 .card-desc,.benefit-desc,.provider-desc{color:var(--mut)!important;line-height:1.7!important;max-width:72ch}
@@ -1413,8 +1410,7 @@ body{font-feature-settings:"ss01","cv11";-webkit-font-smoothing:antialiased;text
 .flip-unit .half.bottom span{top:-19px!important}
 .flip-title{margin-top:.45rem;font-size:.62rem!important}
 .flip-card .mono,.flip-card [id]{font-variant-numeric:tabular-nums}
-/* changelog + footer */
-.changelog-card{padding:1.05rem 1.25rem!important}
+/* footer */
 .footer-row{border-top:1px solid rgba(186,230,253,.12);padding-top:1.4rem;margin-top:2.2rem}
 .footer-links a{transition:color .25s}
 .footer-links a:hover{color:#fff!important}
@@ -1472,7 +1468,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 .hero h1{font-size:clamp(3rem,7.5vw,5.6rem)!important;letter-spacing:-.045em!important;line-height:.98!important;background:none!important;-webkit-text-fill-color:#fafafa!important;color:#fafafa!important;text-shadow:0 0 44px rgba(56,189,248,.18)}
 .lead{color:var(--og-ink2)!important;font-size:1.13rem!important;line-height:1.65!important;max-width:640px}
 /* cards = glass */
-.card,.provider-card,.benefit-card,.changelog-card,.flip-card{background:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 55%,rgba(56,189,248,.035))!important;border:1px solid var(--og-line)!important;border-radius:var(--og-r)!important;backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);box-shadow:var(--og-shadow);transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,background .35s}
+.card,.provider-card,.benefit-card,.flip-card{background:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 55%,rgba(56,189,248,.035))!important;border:1px solid var(--og-line)!important;border-radius:var(--og-r)!important;backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);box-shadow:var(--og-shadow);transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,background .35s}
 .card:hover,.provider-card:hover,.benefit-card:hover{transform:translateY(-3px);border-color:var(--og-line2)!important}
 .card-title,.benefit-title{color:#fafafa!important;letter-spacing:-.01em}
 .card-desc,.provider-desc,.benefit-desc{color:var(--og-ink2)!important;line-height:1.6}
