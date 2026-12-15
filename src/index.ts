@@ -216,9 +216,7 @@ async function adminCsrfToken(session: string, secret: string): Promise<string> 
 
 async function createAdminSession(secret: string): Promise<string> {
   const issued = String(Date.now());
-  const nonce = typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : Math.random().toString(36).slice(2);
+  const nonce = randomHex(16);
   const payload = `${issued}.${nonce}`;
   const sig = await getHmacSignature(payload, secret + '|admin-session');
   return `${payload}.${sig}`;
@@ -774,8 +772,8 @@ async function trackUserActivity(
         }
       }
       // Batched cleanup, at most once an hour. Never deletes users/tokens/sessions.
-      if (Math.random() < 0.02) await cleanupOldData(env);
-      if (Math.random() < 0.02) await autoReconcileDb(env, false);
+      if (crypto.getRandomValues(new Uint8Array(1))[0] < 5) await cleanupOldData(env);
+      if (crypto.getRandomValues(new Uint8Array(1))[0] < 5) await autoReconcileDb(env, false);
     } catch (e) {
       console.error('Activity record error:', e);
     }
@@ -1215,7 +1213,7 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
   let parsed: URL;
   try { parsed = new URL(url.trim()); } catch { return false; }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.protocol !== 'https:') return false;
   if (parsed.username || parsed.password) return false;
   if (isPrivateOrReservedHost(parsed.hostname)) return false;
   const lower = parsed.toString().toLowerCase();
@@ -1400,7 +1398,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
       const tag = `mirror_${index}`;
       let parsed: URL;
       try { parsed = new URL(base); } catch { return; }
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+      if (parsed.protocol !== 'https:') return;
       if (isPrivateOrReservedHost(parsed.hostname)) return;
 
       if (parsed.searchParams.has('types')) {
@@ -2222,7 +2220,7 @@ function renderDashboardHtml(
                         var statusLabel = s.status === 'active' ? 'Active' : (s.status === 'revoked' ? 'Revoked' : 'Expired');
                         html += '<div style="padding:0.75rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px; font-size:0.7rem;">' +
                             '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">' +
-                                '<span class="pill mono" style="font-size:0.55rem;">' + (s.session_id || '').slice(0, 12) + '...</span>' +
+                                '<span class="pill mono" style="font-size:0.55rem;">' + esc((s.session_id || '').slice(0, 12)) + '...</span>' +
                                 '<span class="pill" style="font-size:0.55rem; background:' + statusColor + '22; border:1px solid ' + statusColor + '44; color:' + statusColor + '; font-weight:700;">' + statusLabel + '</span>' +
                             '</div>' +
                             '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:0.5rem; color:#94a3b8; font-family:monospace;">' +
