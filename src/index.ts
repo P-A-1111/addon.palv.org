@@ -106,7 +106,6 @@ declare global {
   }
 }
 
-const DEFAULT_SECRET = '';
 const DISCORD_CLIENT_ID = '';
 const DISCORD_REDIRECT_URI = '';
 const DEFAULT_DISCORD_CLIENT_SECRET = '';
@@ -4259,8 +4258,8 @@ export default {
     let path = url.pathname.replace(/^\/+|\/+$/g, '');
     // Strip token prefix (50+ hex chars) from path for routing
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
-    const secret = env.TOKEN_SECRET || DEFAULT_SECRET;
-    const adminPass = env.ADMIN_PASSWORD || '';
+    const secret = env.TOKEN_SECRET || "";
+    const adminPass = env.ADMIN_PASSWORD || "";
 
     // cf-connecting-ip is set by server.js from the trusted local proxy hop.
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || '127.0.0.1';
@@ -4775,7 +4774,7 @@ export default {
       let hours = 24;
 
       // 1. Check Master Secret Key (written in script / environment)
-      const masterKey = env.TOKEN_SECRET || secret || DEFAULT_SECRET;
+      const masterKey = env.TOKEN_SECRET || secret || "";
       if (
         (pathToken && pathToken === masterKey) ||
         (queryKey && queryKey === masterKey) ||
@@ -6134,7 +6133,7 @@ export default {
     let isAuthorized = false;
 
     // 1. Check Master Key
-    const masterKey = env.TOKEN_SECRET || secret || DEFAULT_SECRET;
+    const masterKey = env.TOKEN_SECRET || secret || "";
     const legacyKeys = [masterKey, (env as any)?.TOKEN_SECRET_LEGACY].filter(Boolean);
     if (
       (pathParts[0] && legacyKeys.includes(pathParts[0])) ||
