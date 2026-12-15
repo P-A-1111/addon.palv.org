@@ -1,9 +1,10 @@
 /**
- * Gera config/hi192.json: catálogo estático de FLAC 24-bit/192 kHz verificados
- * por cabeçalho STREAMINFO no Internet Archive. Rode com `npm run refresh-hi192`.
+ * Generates config/hi192.json: a static catalog of 24-bit/192 kHz FLAC
+ * files verified by STREAMINFO header on Internet Archive.
+ * Run with `npm run refresh-hi192`.
  *
- * O objetivo é evitar advancedsearch.php no caminho crítico do /search: a busca
- * do BitChord consulta só este arquivo, com zero chamadas externas.
+ * Keeps advancedsearch.php out of the /search hot path: search reads only
+ * this file, with zero external calls for the hi-res catalog.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,13 +19,13 @@ const SEARCHES = [
 ];
 const MAX_ITEMS = 20;
 const MAX_FILES_PER_ITEM = 4;
-// Itens musicais já verificados por STREAMINFO em execuções anteriores.
-// Mantidos no catálogo mesmo quando a busca do Archive muda de ordem.
+// Musical items already STREAMINFO-verified in earlier runs. Kept in the
+// catalog even when Archive search ordering changes.
 const PINNED_IDS = [
   'carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz',
   'groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192'
 ];
-// Filtro semântico anti-ruído: o Archive indexa audiolivros/palestras como audio.
+// Anti-noise filter: the Archive indexes audiobooks/lectures as audio.
 const NON_MUSIC = /\b(audiobook|audio book|podcast|lecture|sermon|sutra|bible|course|interview|reading)\b/i;
 
 async function json(url, timeout = 10000) {
@@ -84,7 +85,7 @@ async function probe(url) {
     const label = [m.title, m.album, ...(Array.isArray(m.creator) ? m.creator : [m.creator])]
       .filter(Boolean).join(' ');
     if (NON_MUSIC.test(label)) {
-      console.log(`[skip] ${id} (não musical)`);
+      console.log(`[skip] ${id} (non-musical)`);
       continue;
     }
     const files = (meta?.files || [])
