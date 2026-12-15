@@ -3,13 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const defaultDb = fs.existsSync('/home/addon.palv.org/data/addon.db')
-  ? '/home/addon.palv.org/data/addon.db'
-  : (fs.existsSync(path.join(__dirname, '..', 'data', 'addon.db'))
-      ? path.join(__dirname, '..', 'data', 'addon.db')
-      : path.join(__dirname, '..', 'db', 'addon.db'));
-
-const dbPath = process.argv[2] || process.env.DB_PATH || defaultDb;
+// The database lives outside the repo: pass its path as an argument or
+// set DB_PATH. The local default is the gitignored development folder.
+const dbPath = process.argv[2] || process.env.DB_PATH || path.join(__dirname, '..', 'db', 'addon.db');
 
 if (!fs.existsSync(dbPath)) {
   console.error(`Database file not found: ${dbPath}`);
@@ -41,10 +37,6 @@ if (integrityStatus !== 'ok') {
 
 // 3. Stale data cleanup
 const now = Math.floor(Date.now() / 1000);
-
-// Cleanup expired trending tracks
-const expiredTrending = db.prepare('DELETE FROM trending_tracks WHERE expires_at < ?;').run(now);
-console.log(`[DB Optimizer] Purged expired trending tracks: ${expiredTrending.changes}`);
 
 // Retention: keep last 90 days of activity logs (or keep all if under 100k)
 const daysRetention = 90;
