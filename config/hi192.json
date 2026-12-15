@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-11-23",
   "source": "archive.org",
-  "note": "FLAC 24-bit/192 kHz confirmados por STREAMINFO. Atualizar com npm run refresh-hi192.",
+  "note": "24-bit/192 kHz FLAC verified by STREAMINFO. Refresh with npm run refresh-hi192.",
   "items": [
     {
       "id": "carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz",

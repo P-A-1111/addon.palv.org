@@ -1,10 +1,10 @@
 /**
  * Safelink Universal Widget - Anti-IVT & Emoji Sized
- * Compatível com WordPress, Blogger e Sites Customizados.
- * Não requer clique em anúncios (elimina risco de banimento por tráfego inválido - IVT).
+ * Works with WordPress, Blogger and custom sites.
+ * Requires no ad clicks (removes invalid-traffic ban risk).
  */
 (function() {
-    // 1. Injeta CSS isolado para conter emojis e formatar a caixa
+    // 1. Inject isolated CSS to contain emojis and format the box
     var style = document.createElement('style');
     style.innerHTML = `
         .sl-widget-box {
@@ -19,7 +19,7 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             box-shadow: 0 8px 24px rgba(0,0,0,0.3);
         }
-        /* Fix de emoji gigante em qualquer tema WordPress ou Blogger */
+        /* Giant-emoji fix for any WordPress or Blogger theme */
         .sl-widget-box .sl-emoji,
         .sl-widget-box img.emoji,
         .sl-widget-box .wp-smiley {
@@ -79,7 +79,7 @@
     `;
     document.head.appendChild(style);
 
-    // 2. Extrai parâmetro ?go=
+    // 2. Read the ?go= parameter
     function getDestination() {
         try {
             var params = new URLSearchParams(window.location.search);
@@ -99,7 +99,7 @@
     var waitSeconds = 10;
     var startTime = Date.now();
 
-    // 3. Monta elemento caso não exista na página
+    // 3. Build the element if the page does not have one
     var container = document.getElementById('safelink-container');
     if (!container) {
         container = document.createElement('div');

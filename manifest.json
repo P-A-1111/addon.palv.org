@@ -1,10 +1,9 @@
 {
   "id": "bitchord-gateway",
-  "name": "BitChord Audio Gateway",
-  "version": "2.5.1",
-  "description": "Personal BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on source and track.",
-  "author": "Community",
-  "contributors": [],
+  "name": "palv addon",
+  "version": "2.6.0",
+  "description": "BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on the source and track.",
+  "author": "palv",
   "allowDownloads": 1,
   "checkValidLossless": 0,
   "settings": [
@@ -15,28 +14,16 @@
       "default": "hires",
       "options": [
         {
-          "value": "atmos",
-          "label": "Dolby Atmos / E-AC-3 JOC (quando disponível na fonte)"
-        },
-        {
           "value": "hires",
-          "label": "Hi-Res Master (24-bit / 192 kHz quando disponível na fonte)"
+          "label": "Hi-Res (only when the source delivers it)"
         },
         {
           "value": "lossless",
-          "label": "CD Lossless (16-bit / 44.1 kHz FLAC, when available from the source)"
+          "label": "Lossless FLAC (when the source delivers it)"
         },
         {
           "value": "high",
-          "label": "High Fidelity (320 kbps MP3 / AAC)"
-        },
-        {
-          "value": "medium",
-          "label": "Standard (192 kbps MP3)"
-        },
-        {
-          "value": "low",
-          "label": "Data Saver (128 kbps Opus / MP3)"
+          "label": "High (lower bitrate fallback)"
         }
       ]
     }

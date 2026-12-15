@@ -1,129 +1,101 @@
-# BitChord Audio Gateway
+# palv addon
 
-A self-hosted addon gateway for the [BitChord](https://github.com/kushagrasinghx/BitChord) music player. It exposes a token-protected manifest with `search`, `stream`, and `isrc` resources, resolves tracks across multiple configured sources, and serves a small public website with documentation, status, help, and legal pages.
+BitChord addon gateway running at [addon.palv.org](https://addon.palv.org).
+Discord sign-in issues a personal 24-hour manifest with three resources:
+`search`, `stream` and `isrc`. A module index (`index.json`) offers one
+standalone module, Classical Archive.
 
-Live instance: [addon.palv.org](https://addon.palv.org)
+Part of the [P-A-1111](https://github.com/P-A-1111) organization.
 
-> Audio quality depends on the source and the individual track. The gateway reports the format it can verify and falls back gracefully when a lossless or hi-res version is not available.
+## Sources and honest quality
 
-## Features
+Only sources that deliver complete tracks are kept. Labels come from the
+delivered file, never from the catalog entry alone.
 
-- **BitChord addon protocol** — `manifest.json`, search, stream resolution, and ISRC lookup behind a signed token.
-- **Discord OAuth access flow** — users authenticate with Discord and receive a short-lived, HMAC-signed manifest token. No streaming-service credentials are stored in the client.
-- **Multi-source resolution** — parallel source lookup with quality-aware ranking and automatic fallback when an upstream fails.
-- **Honest quality labels** — lossless and hi-res badges are tied to the actual delivered format, verified by probing stream metadata where possible.
-- **Admin panel** — operational dashboard for stats, sessions, and abuse controls.
-- **Checkpoint / safelink flow** — a lightweight interstitial step before token delivery, with rate limiting per user.
-- **Public pages** — home, about, docs, help, status, privacy, terms, contact, and DMCA pages in English.
-- **SQLite storage** — embedded database for sessions, stats, and cache; no external database required.
-- **Optional integrations** — Telegram MTProto source and weekly mirror jobs, both disabled unless configured.
+| Source | What it delivers | Quality rule |
+| --- | --- | --- |
+| NetEase | Primary catalog search; stream resolved through mirrors configured on the server | The delivered file is probed before any lossless/hi-res label is shown. Some tracks fall back to a lower format. |
+| Classical Archive | Complete FLAC files from Internet Archive classical items (classical queries) | Lossless FLAC. Hi-res only when the file header proves it. |
+| Hi-Res Archive Catalog | Small local catalog (`config/hi192.json`) of Archive FLAC files | 24-bit/192 kHz verified from the STREAMINFO header at catalog build time. |
 
-## Tech stack
+Removed on purpose: sources that were broken, showcase-only, preview-only
+or mismatched tracks are not listed anywhere as active. There is no Atmos
+source, and nothing is labeled hi-res by default.
 
-- **Runtime:** Node.js (`server.js`)
-- **Application code:** TypeScript (`src/index.ts`), bundled with esbuild into `dist/worker_bundle.js`
-- **Database:** SQLite via `sqlite3`, with a D1-compatible adapter layer
-- **Frontend:** static HTML/CSS/JS in `public/`
-- **Auth:** Discord OAuth2, HMAC-signed tokens, optional Cloudflare Turnstile
+## Install and run
 
-## Getting started
-
-### Requirements
-
-- Node.js 22 or newer
-- A Discord application (for OAuth), if you enable Discord auth
-
-### Install and run
+Requires Node.js 22+.
 
 ```bash
-git clone https://github.com/palv1111/addon.palv.org.git
-cd addon.palv.org
-npm install
-cp .env.example .env
-# edit .env with your own values
+npm ci
+cp .env.example .env   # fill in real values on the server only
 npm run build
 npm start
 ```
 
-The server listens on the port configured in `server.js` (default `3300`) and is normally placed behind a reverse proxy such as Angie, nginx, or Cloudflare.
+The server listens on `HOST:PORT` (default `127.0.0.1:3300`) and serves the
+bundled worker in `dist/worker_bundle.js`. Put it behind your reverse proxy.
 
-## Configuration
+Configuration is environment-only; see `.env.example` for the full list.
+Two rules that matter:
 
-All configuration is done through environment variables. See `.env.example` for the full list. The most important ones:
+- **Meting mirrors** (`METING_MIRRORS`) are deployment configuration. Real
+  mirror endpoints live only in the server `.env` — never in this repo,
+  its README, tests or commits. With no mirrors configured, NetEase stream
+  resolution fails cleanly instead of guessing.
+- **The database** (`DB_PATH`) lives outside the repo. Database files,
+  dumps and `.env` are gitignored; never commit them.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `TOKEN_SECRET` | Yes | Secret used to sign manifest tokens. Use a long random value. |
-| `ADMIN_PASSWORD` | Yes | Password for the admin panel. |
-| `DISCORD_CLIENT_ID` | For Discord auth | Discord OAuth application client ID. |
-| `DISCORD_CLIENT_SECRET` | For Discord auth | Discord OAuth application client secret. |
-| `BITCHORD_AUTH_MODE` | No | Auth mode: `none`, `discord`, or `turnstile`. |
-| `TURNSTILE_SITEKEY` / `TURNSTILE_SECRET_KEY` | For Turnstile | Cloudflare Turnstile keys. |
-| `DB_PATH` | No | Path to the SQLite database file. |
-| `METING_MIRRORS` | No | Comma-separated mirror base URLs. |
-| `DMCA_IDS` | No | Comma-separated track IDs to block for takedown requests. |
+## Use
 
-Never commit a real `.env` file. Secrets belong on the server only.
+1. Open [addon.palv.org](https://addon.palv.org) and sign in with Discord.
+2. Complete the checkpoint step if shown; you get a personal manifest URL
+   valid for 24 hours.
+3. Add that URL in BitChord under Settings → Addons / Sources.
+
+API shape (token required for search/stream/isrc):
+
+- `GET /<token>/manifest.json` — personal manifest (`search`, `stream`, `isrc`)
+- `GET /index.json` — module index (Classical Archive module)
+- `GET /<token>/search?q=...` — track search
+- `GET /<token>/stream/<trackId>` — resolved stream URL with verified quality
+- `GET /<token>/isrc?isrc=...` — ISRC lookup
+- `GET /api/stats` — public counters and source distribution
 
 ## Scripts
 
-| Command | Description |
+| Script | Purpose |
 | --- | --- |
-| `npm run build` | Build static assets and bundle `src/index.ts` with esbuild. |
-| `npm start` | Start the gateway server. |
-| `npm test` | Run the engine, Telegram, and mirror test scripts. |
-| `npm run optimize-db` | Vacuum and optimize the SQLite database. |
-| `npm run refresh-hi192` | Refresh the local hi-res catalog index. |
-| `npm run telegram-login` | Create a Telegram MTProto session (optional integration). |
+| `npm run build` | Generate embedded assets and bundle the worker |
+| `npm start` | Run the server |
+| `npm test` | Security and contract tests (`scripts/test_security.js`) |
+| `npm run optimize-db` | SQLite maintenance on `DB_PATH` (or a path argument) |
+| `npm run refresh-hi192` | Rebuild the verified hi-res catalog (`config/hi192.json`) |
 
-## Project structure
+`scripts/build_assets.js` runs as part of the build and embeds the public
+pages, CSS/JS, manifest, index and the Classical module into the bundle.
 
-```text
-.
-├── server.js              # Node HTTP server entry point
-├── src/
-│   ├── index.ts           # Main gateway application
-│   ├── assets.ts          # Embedded static assets
-│   ├── sqlite_d1_adapter.js
-│   ├── telegram_service.js
-│   └── telegram_download.js
-├── public/                # Public website pages, CSS, and JS
-├── scripts/               # Build, test, and maintenance scripts
-├── modules/               # BitChord module definitions
-├── manifest.json          # Addon manifest template
-├── schema.sql             # SQLite schema
-└── .env.example           # Configuration template (no real secrets)
-```
+## Security
 
-## How access works
+- Admin actions are POST-only with CSRF tokens; a POST that cannot be
+  parsed or verified fails closed and never reaches the mutation handler.
+- OAuth state cookies are never cleared by a mismatched or successful
+  callback, so parallel sign-in attempts do not kill each other.
+- Stream probing validates redirect hops and rejects private/reserved
+  targets, including IPv4-mapped IPv6 forms.
+- Tokens are HMAC-signed and expire in 24 hours; bans and revocations are
+  enforced server-side.
+- No tracking scripts, no telemetry beacons. Server logs are operational
+  only (hashed IP, path, status, latency) and never contain tokens,
+  mirrors or secrets.
 
-1. The user opens the gateway website and signs in with Discord.
-2. After a short checkpoint step, the gateway issues a signed manifest URL.
-3. The user adds that URL as an addon in BitChord.
-4. BitChord calls `search`, `stream`, and `isrc` resources with the token; tokens expire and can be renewed through the website.
+## Bots and contribution
 
-## Security notes
+Automated clients: respect rate limits, do not scrape the manifest/search
+endpoints, and do not redistribute resolved stream URLs. Datacenter/proxy
+traffic is restricted on the authenticated routes.
 
-- Tokens are HMAC-signed and time-limited; treat manifest URLs as credentials.
-- Keep `TOKEN_SECRET`, `ADMIN_PASSWORD`, and OAuth secrets only in the server environment.
-- Rotate any secret that has ever been pasted into a chat, issue, or commit.
-- Put the gateway behind HTTPS and a reverse proxy with sensible rate limits.
-- Blocked track IDs for takedown requests can be listed in `DMCA_IDS`.
-
-## Deployment
-
-The production instance runs as a container behind a reverse proxy with Cloudflare in front. Any host that can run Node.js 22, keep a persistent SQLite file, and terminate HTTPS can run the gateway. Build before deploying:
-
-```bash
-npm install --omit=dev
-npm run build
-npm start
-```
-
-## License
-
-Private project. All rights reserved unless a license file is added to this repository.
-
-## Disclaimer
-
-This gateway is an interoperability layer for the BitChord player. It does not host audio files. Availability and quality of any track depend entirely on the configured upstream sources and the rights attached to them.
+Contributions are welcome via pull requests to this repository. Keep the
+rules above: real sources only, honest quality labels, no mirror endpoints
+or secrets in code, tests or docs, and English in code, comments and UI.
+Run `npm test` and `npm run build` before opening a PR.

@@ -1,75 +1,57 @@
 /**
- * Standalone High-Performance Server for BitChord Addon Gateway
- * Replaces Cloudflare Worker with native Node.js (v22+) + native SQLite WAL mode.
- * Zero npm dependencies. Ready for OpenLiteSpeed reverse proxy and systemd.
- *
- * ponytail: node:http + node:sqlite handles 15k+ req/sec; upgrade to cluster mode if CPU saturates.
+ * Standalone server for the palv BitChord addon gateway.
+ * Node.js 22+ with native SQLite (WAL). Zero runtime npm dependencies.
+ * Run `npm run build` first; this file serves dist/worker_bundle.js.
  */
 const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-const { createTelegramService } = require('./src/telegram_service.js');
-const { createFuckingfastResolver } = require('./src/fuckingfast_service.js');
 
-// Load .env file (Node 20+ supports --env-file flag, this is fallback)
+// Load .env next to this file (real environment variables win).
 function loadEnvFile() {
   const envPath = path.join(__dirname, '.env');
-  if (fs.existsSync(envPath)) {
-    const content = fs.readFileSync(envPath, 'utf8');
-    for (const line of content.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eqIndex = trimmed.indexOf('=');
-      if (eqIndex > 0) {
-        const key = trimmed.slice(0, eqIndex).trim();
-        const value = trimmed.slice(eqIndex + 1).trim().replace(/^["']|["']$/g, '');
-        if (!process.env[key]) process.env[key] = value;
-      }
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIndex = trimmed.indexOf('=');
+    if (eqIndex > 0) {
+      const key = trimmed.slice(0, eqIndex).trim();
+      const value = trimmed.slice(eqIndex + 1).trim().replace(/^["']|["']$/g, '');
+      if (!process.env[key]) process.env[key] = value;
     }
   }
 }
 loadEnvFile();
 
-// Validate required secrets at boot
-const REQUIRED_SECRETS = ['TOKEN_SECRET', 'ADMIN_PASSWORD'];
-for (const secret of REQUIRED_SECRETS) {
-  const minLen = secret === 'TOKEN_SECRET' ? 32 : 8;
-  if (!process.env[secret] || process.env[secret].length < minLen) {
-    console.error(`[FATAL] ${secret} must be set in environment/.env and be at least ${minLen} chars`);
+// Validate required secrets at boot.
+for (const [name, minLen] of [['TOKEN_SECRET', 32], ['ADMIN_PASSWORD', 8]]) {
+  if (!process.env[name] || process.env[name].length < minLen) {
+    console.error(`[FATAL] ${name} must be set in the environment/.env and be at least ${minLen} chars`);
     process.exit(1);
   }
 }
 
-// Structured logger
-function createLogger() {
-  return {
-    info: (msg, meta = {}) => console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), msg, ...meta })),
-    warn: (msg, meta = {}) => console.warn(JSON.stringify({ level: 'warn', time: new Date().toISOString(), msg, ...meta })),
-    error: (msg, meta = {}) => console.error(JSON.stringify({ level: 'error', time: new Date().toISOString(), msg, ...meta })),
-    access: (meta = {}) => console.log(JSON.stringify({ level: 'access', time: new Date().toISOString(), ...meta }))
-  };
-}
-const logger = createLogger();
-
-// Rate limiter: token bucket per IP (in-memory, resets on restart)
-const RATE_LIMIT = {
-  windowMs: 60_000,        // 1 minute window
-  maxRequests: 120,        // 120 req/min per IP (adjust as needed)
-  maxBuckets: 2000,        // teto absoluto (antes: 10000 com sweep quase sempre inútil)
-  buckets: new Map()
+// Structured operational logger. No tokens, mirrors or secrets are logged.
+const logger = {
+  info: (msg, meta = {}) => console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), msg, ...meta })),
+  warn: (msg, meta = {}) => console.warn(JSON.stringify({ level: 'warn', time: new Date().toISOString(), msg, ...meta })),
+  error: (msg, meta = {}) => console.error(JSON.stringify({ level: 'error', time: new Date().toISOString(), msg, ...meta })),
+  access: (meta = {}) => console.log(JSON.stringify({ level: 'access', time: new Date().toISOString(), ...meta }))
 };
+
+// Rate limiter: fixed window per IP (in-memory, resets on restart).
+const RATE_LIMIT = { windowMs: 60_000, maxRequests: 120, maxBuckets: 2000, buckets: new Map() };
 let rateSweepCounter = 0;
 function sweepRateBuckets(now) {
   for (const [k, v] of RATE_LIMIT.buckets) {
     if (now - v.windowStart > RATE_LIMIT.windowMs) RATE_LIMIT.buckets.delete(k);
   }
   let excess = RATE_LIMIT.buckets.size - RATE_LIMIT.maxBuckets;
-  if (excess > 0) {
-    for (const [k] of RATE_LIMIT.buckets) {
-      if (excess-- <= 0) break;
-      RATE_LIMIT.buckets.delete(k);
-    }
+  for (const [k] of RATE_LIMIT.buckets) {
+    if (excess-- <= 0) break;
+    RATE_LIMIT.buckets.delete(k);
   }
 }
 function checkRateLimit(ip) {
@@ -85,14 +67,12 @@ function checkRateLimit(ip) {
   return bucket.count <= RATE_LIMIT.maxRequests;
 }
 
-// Cache em memória do VPS. O worker normaliza a chave (remove o token do path
-// em getEdgeCacheKey), então buscas iguais de usuários diferentes compartilham
-// a mesma entrada aqui — sem precisar de Worker na Cloudflare.
+// In-memory edge cache. The worker normalizes cache keys (token stripped),
+// so identical searches from different users share one entry.
 //
-// NÃO guardar Response.clone(): no Node/undici clone() cria um tee da stream,
-// e cada match() clona de novo, prendendo a ponta não consumida no armazenamento
-// (RSS cresce mesmo com poucas entradas). Guardamos bytes+headers e criamos uma
-// Response nova por hit — nenhum tee fica retido no cache.
+// Never store Response.clone(): on Node/undici clone() tees the stream and
+// each match() clones again, pinning the unconsumed side in memory. Store
+// bytes + headers and build a fresh Response per hit.
 const MAX_CACHE_ENTRIES = 2500;
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 64 * 1024;
@@ -105,12 +85,10 @@ function pruneMemoryCache(now = Date.now()) {
     if (now > v.expiresAt) { cacheBytes -= v.bytes; memoryCache.delete(k); }
   }
   let excess = memoryCache.size - MAX_CACHE_ENTRIES;
-  if (excess > 0) {
-    for (const [k] of memoryCache) {
-      if (excess-- <= 0) break;
-      cacheBytes -= memoryCache.get(k).bytes;
-      memoryCache.delete(k);
-    }
+  for (const [k] of memoryCache) {
+    if (excess-- <= 0) break;
+    cacheBytes -= memoryCache.get(k).bytes;
+    memoryCache.delete(k);
   }
   while (cacheBytes > MAX_CACHE_BYTES && memoryCache.size > 0) {
     const k = memoryCache.keys().next().value;
@@ -138,15 +116,13 @@ globalThis.caches = {
         memoryCache.delete(url);
         return null;
       }
-      return new Response(item.body, {
-        status: item.status,
-        headers: item.headers
-      });
+      return new Response(item.body, { status: item.status, headers: item.headers });
     },
     async put(req, res) {
       const url = typeof req === 'string' ? req : (req.url || req);
       if (res.status === 204 || res.status === 205 || res.status === 304) return false;
       const cc = res.headers.get('cache-control') || '';
+      if (cc.includes('private') || cc.includes('no-store')) return false;
       const m = cc.match(/max-age=(\d+)/);
       const ttlMs = Math.min(m ? parseInt(m[1], 10) * 1000 : 5000, MAX_CACHE_TTL_MS);
       let buf;
@@ -169,8 +145,6 @@ globalThis.caches = {
     }
   }
 };
-
-// Sweep periódico independente de tráfego.
 setInterval(() => pruneMemoryCache(), 60_000).unref();
 
 const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
@@ -179,74 +153,54 @@ const worker = workerModule.default || workerModule;
 
 const PORT = parseInt(process.env.PORT || '3300', 10);
 const HOST = process.env.HOST || '127.0.0.1';
-const defaultDbPath = fs.existsSync('/home/addon.palv.org/data/addon.db')
-  ? '/home/addon.palv.org/data/addon.db'
-  : path.join(__dirname, 'db', 'addon.db');
-
-const DB_PATH = process.env.DB_PATH || defaultDbPath;
+// The database lives outside the public repo. DB_PATH points at it in
+// production; the local default is a gitignored folder for development.
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'db', 'addon.db');
 const dbDir = path.dirname(DB_PATH);
-if (!fs.existsSync(dbDir)) { fs.mkdirSync(dbDir, { recursive: true }); }
+if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
 
 const db = createSqliteD1(DB_PATH);
+// Fresh installs get their tables from schema.sql (CREATE IF NOT EXISTS
+// only; existing production databases are untouched).
+try {
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  if (fs.existsSync(schemaPath)) db.exec(fs.readFileSync(schemaPath, 'utf8'));
+} catch (err) {
+  console.error('[addon] schema apply failed:', err.message);
+}
 const kv = createKvAdapter(db);
 
-// Parse comma-separated env vars
-const METING_MIRRORS = (process.env.METING_MIRRORS || '').split(',').map(s => s.trim()).filter(Boolean);
-const DMCA_BLOCKLIST = new Set((process.env.DMCA_IDS || '').split(',').map(s => s.trim()).filter(Boolean));
+const splitList = (value) => (value || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const env = {
   DB: db,
   BITCHORD_KV: kv,
   TOKEN_SECRET: process.env.TOKEN_SECRET,
+  TOKEN_SECRET_LEGACY: process.env.TOKEN_SECRET_LEGACY || '',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
   DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID || '',
-  BOT_INTERNAL_SECRET: process.env.BOT_INTERNAL_SECRET || '',
   DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET || '',
-  BITCHORD_AUTH_MODE: process.env.BITCHORD_AUTH_MODE || 'none',
+  BOT_INTERNAL_SECRET: process.env.BOT_INTERNAL_SECRET || '',
   TURNSTILE_SITEKEY: process.env.TURNSTILE_SITEKEY || '',
   TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || '',
-  // Injected config for worker
-  METING_MIRRORS: METING_MIRRORS.length ? METING_MIRRORS : [
-    'https://api.qijieya.cn/meting/?server=netease&type=url',
-    'https://api.injahow.cn/meting/?server=netease&type=url',
-    'https://music.gdstudio.xyz/api.php?types=url&source=netease'
-  ],
-  DMCA_BLOCKLIST,
-  // Randomized generic UA to avoid fingerprinting upstream
-  GENERIC_UA: (() => {
-    const browsers = ['Chrome/120.0.0.0', 'Chrome/119.0.0.0', 'Firefox/121.0', 'Safari/537.36'];
-    const os = ['Windows NT 10.0; Win64; x64', 'Macintosh; Intel Mac OS X 10_15_7', 'X11; Linux x86_64'];
-    const ua = `Mozilla/5.0 (${os[Math.floor(Math.random() * os.length)]}) AppleWebKit/537.36 (KHTML, like Gecko) ${browsers[Math.floor(Math.random() * browsers.length)]} Safari/537.36`;
-    const domains = ['example.com', 'example.org', 'example.net', 'test.local', 'localhost'];
-    return `${ua} (+https://${domains[Math.floor(Math.random() * domains.length)]})`;
-  })()
+  PUBLIC_BASE_URL: process.env.PUBLIC_BASE_URL || '',
+  // Meting mirrors are deployment configuration only: real endpoints live
+  // in the server .env, never in this repository. Empty = NetEase stream
+  // resolution has no mirror to call.
+  METING_MIRRORS: splitList(process.env.METING_MIRRORS),
+  CHECKPOINT_START_URL: process.env.CHECKPOINT_START_URL || '',
+  ARTWORK_PROXY_URL: process.env.ARTWORK_PROXY_URL || '',
+  DMCA_BLOCKLIST: new Set(splitList(process.env.DMCA_IDS)),
+  GENERIC_UA: process.env.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 };
-
-// Telegram MTProto: uma sessão de usuário compartilhada, canais via .env.
-// Sem API ID/hash/sessão o serviço fica desabilitado e o gateway segue normal.
-const telegramService = createTelegramService({
-  logger,
-  apiId: process.env.TELEGRAM_API_ID,
-  apiHash: process.env.TELEGRAM_API_HASH,
-  session: process.env.TELEGRAM_ENABLED === 'false' ? '' : (process.env.TELEGRAM_SESSION || process.env.TELEGRAM_SESSION_STRING),
-  channels: process.env.TELEGRAM_CHANNELS,
-  secret: process.env.TELEGRAM_STREAM_SECRET || process.env.TOKEN_SECRET,
-  publicBaseUrl: process.env.PUBLIC_BASE_URL || process.env.TELEGRAM_PUBLIC_URL
-});
-env.TELEGRAM = telegramService;
-
-// Mirror Telegram -> fuckingfast. Lista pré-aquecida pelo cron semanal; quando
-// o trackId não está nela, baixa sob demanda e grava para a próxima requisição.
-const ffastResolver = createFuckingfastResolver({ logger, telegram: telegramService });
-env.FFAST = ffastResolver;
 
 const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
 
 const server = http.createServer(async (req, res) => {
   const startTime = Date.now();
   const requestId = crypto.randomBytes(8).toString('hex');
-  
-  // Só confia em headers de proxy quando a conexão vem do proxy local.
+
+  // Only trust proxy headers when the connection comes from the local proxy.
   const directIp = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const isLoopback = directIp === '127.0.0.1' || directIp === '::1';
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -255,11 +209,8 @@ const server = http.createServer(async (req, res) => {
     : directIp;
   const hashedIp = crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 12);
 
-  // Rate limiting (skip for health checks)
   const rawPath = (req.url || '/').split('?')[0].toLowerCase();
-  // Streams /tg/stream já são autenticados por HMAC com expiração; não devem
-  // ser limitados por req/min (cada seek do player gera uma nova requisição).
-  if (rawPath !== '/health' && rawPath !== '/favicon.ico' && !rawPath.startsWith('/tg/stream/')) {
+  if (rawPath !== '/health' && rawPath !== '/favicon.ico') {
     if (!checkRateLimit(clientIp)) {
       logger.warn('Rate limit exceeded', { requestId, ipHash: hashedIp, path: rawPath });
       res.statusCode = 429;
@@ -270,7 +221,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Security headers
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -300,16 +250,13 @@ const server = http.createServer(async (req, res) => {
     if (Array.isArray(host)) host = host[0];
     if (typeof host === 'string' && host.includes(',')) host = host.split(',')[0].trim();
 
-    const fullUrl = `${protocol}://${host}${req.url}`;
-
     const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers)) {
-      if (value !== undefined) {
-        if (Array.isArray(value)) {
-          for (const v of value) headers.append(key, v);
-        } else {
-          headers.set(key, value);
-        }
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        for (const v of value) headers.append(key, v);
+      } else {
+        headers.set(key, value);
       }
     }
     headers.set('cf-connecting-ip', clientIp);
@@ -317,47 +264,31 @@ const server = http.createServer(async (req, res) => {
     headers.set('x-request-id', requestId);
 
     const init = { method: req.method, headers };
-
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const chunks = [];
-      for await (const chunk of req) { chunks.push(chunk); }
+      for await (const chunk of req) chunks.push(chunk);
       init.body = Buffer.concat(chunks);
     }
 
-    // Stream Telegram: rota direta (Range/206) antes do bundle do worker.
-    // A URL é assinada com HMAC e expira, então não passa pelo guard de token.
-    const tgStreamMatch = req.url.match(/^\/tg\/stream\/([^/?#]+)/);
-    if (tgStreamMatch) {
-      let streamToken;
-      try { streamToken = decodeURIComponent(tgStreamMatch[1]); } catch { streamToken = ''; }
-      await telegramService.handleStreamRequest(req, res, streamToken);
-      logger.access({
-        requestId,
-        ipHash: hashedIp,
-        method: req.method,
-        path: '/tg/stream/*',
-        status: res.statusCode,
-        latencyMs: Date.now() - startTime
-      });
-      return;
-    }
-
-    // Base pública usada pelo worker para gerar URLs de stream assinadas.
-    env.PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL ||
-      process.env.TELEGRAM_PUBLIC_URL || `${protocol}://${host}`;
-
-    const request = new Request(fullUrl, init);
+    const request = new Request(`${protocol}://${host}${req.url}`, init);
     const response = await worker.fetch(request, env);
 
     res.statusCode = response.status;
+    // Deliver every Set-Cookie as its own header. forEach would merge them
+    // into one comma-joined value and corrupt cookie attributes.
+    const setCookies = typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [];
     response.headers.forEach((val, key) => {
-      if (key.toLowerCase() !== 'content-encoding') { res.setHeader(key, val); }
+      const lower = key.toLowerCase();
+      if (lower === 'content-encoding' || lower === 'set-cookie') return;
+      res.setHeader(key, val);
     });
+    if (setCookies.length) res.setHeader('Set-Cookie', setCookies);
 
     const cc = response.headers.get('cache-control') || '';
-    // O LiteSpeed cacheia GET por padrão se não receber uma diretiva explícita.
-    // Respostas privadas/no-store (admin, /api/changelog, manifest de token)
-    // precisam de no-cache, senão ficam stale mesmo com Cache-Control: no-store.
+    // LiteSpeed caches GET by default without an explicit directive, so
+    // private/no-store responses need the no-cache hint to stay fresh.
     if (cc.includes('no-store') || cc.includes('no-cache') || cc.includes('private')) {
       res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
     } else if (cc.includes('public')) {
@@ -374,19 +305,16 @@ const server = http.createServer(async (req, res) => {
     }
     res.end();
 
-    // Structured access log
     logger.access({
       requestId,
       ipHash: hashedIp,
       method: req.method,
       path: rawPath,
       status: response.status,
-      latencyMs: Date.now() - startTime,
-      ua: req.headers['user-agent']?.slice(0, 100) || 'unknown'
+      latencyMs: Date.now() - startTime
     });
-
   } catch (err) {
-    logger.error('Server error', { requestId, ipHash: hashedIp, path: rawPath, error: err.message, stack: err.stack });
+    logger.error('Server error', { requestId, ipHash: hashedIp, path: rawPath, error: err.message });
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json');
@@ -398,58 +326,30 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[BitChord Gateway] Running on http://${HOST}:${PORT}`);
-  console.log(`[BitChord Gateway] SQLite Database: ${DB_PATH} (WAL mode enabled)`);
-
-  if (telegramService.enabled) {
-    telegramService.start().then(ok => {
-      if (!ok) console.warn('[Telegram] conexão falhou; buscas Telegram retornarão vazias até reconexão.');
-    });
-  } else {
-    console.warn('[Telegram] desabilitado (defina TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_SESSION e canais em .env).');
+  console.log(`[addon] Running on http://${HOST}:${PORT}`);
+  console.log(`[addon] SQLite database: ${DB_PATH} (WAL mode)`);
+  if (!env.METING_MIRRORS.length) {
+    console.warn('[addon] METING_MIRRORS is empty: NetEase stream resolution will fail until mirrors are configured in .env');
   }
 
-  // Entrada gradual: 1 canal/grupo por hora, em ordem de prioridade.
-  if (telegramService.enabled) {
-    setInterval(() => {
-      telegramService.joinNext()
-        .then(r => {
-          if (r.status === 'joined' || r.status === 'unresolved' || r.status === 'error') {
-            console.log('[Telegram joinNext]', JSON.stringify(r));
-          }
-        })
-        .catch(e => console.warn('[Telegram joinNext] falhou:', e.message));
-    }, telegramService.joinIntervalMs).unref();
-  }
-
-  // Trending cache health check: run 2min after boot, then every 8h.
-  // Native Node runtime (PM2), so we invoke the worker's scheduled handler ourselves.
-  const runTrendingHealth = (reason) => {
+  // Retention cleanup: 2 minutes after boot, then every 8 hours.
+  const runCleanup = () => {
     if (typeof worker.scheduled !== 'function') return;
     const ctx = {
       waitUntil: (p) => { Promise.resolve(p).catch(() => {}); },
       passThroughOnException: () => {}
     };
-    console.log(`[Trending Health] Starting (${reason})`);
     Promise.resolve()
       .then(() => worker.scheduled({ cron: '0 */8 * * *', scheduledTime: Date.now() }, env, ctx))
-      .catch((e) => console.error('[Trending Health] Failed:', e?.message || e));
+      .catch((e) => console.error('[cleanup] Failed:', e?.message || e));
   };
-  if (process.env.TRENDING_JOB_ENABLED === 'true') {
-    setTimeout(() => runTrendingHealth('post-boot'), 2 * 60 * 1000).unref();
-    setInterval(() => runTrendingHealth('cron-8h'), 8 * 60 * 60 * 1000).unref();
-  } else {
-    console.log('[Trending Health] job desligado (defina TRENDING_JOB_ENABLED=true para religar)');
-  }
+  setTimeout(runCleanup, 2 * 60 * 1000).unref();
+  setInterval(runCleanup, 8 * 60 * 60 * 1000).unref();
 });
 
-// Graceful shutdown
 function shutdown() {
   console.log('Shutting down gracefully...');
-  server.close(async () => {
-    await telegramService.close();
-    process.exit(0);
-  });
+  server.close(() => process.exit(0));
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
