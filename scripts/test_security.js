@@ -120,7 +120,8 @@ check('index has no showcase fields',
         location: { origin: 'https://addon.palv.org' },
         confirm: () => { calls.confirm++; return confirmAnswer; },
         addCsrf: () => {},
-        t: 'csrf'
+        t: 'csrf',
+        URL
       });
       vm.runInContext(m[0], context);
       const handler = documentStub.handler;
