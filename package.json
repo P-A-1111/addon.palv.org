@@ -1,26 +1,20 @@
 {
   "name": "addon-palv",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "private": true,
-  "description": "palv BitChord Addon Gateway",
+  "description": "BitChord addon gateway by P.A.",
   "main": "server.js",
-  "dependencies": {
-    "big-integer": "^1.6.52",
-    "sqlite3": "^5.1.7",
-    "telegram": "^2.26.22"
+  "engines": {
+    "node": ">=22"
   },
   "scripts": {
-    "build": "node scripts/build_assets.js && npx esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/worker_bundle.js",
+    "build": "node scripts/build_assets.js && esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/worker_bundle.js",
     "start": "node server.js",
-    "test": "node scripts/test_engine.js && node scripts/test_telegram.js && node scripts/test_fuckingfast.js",
+    "test": "node scripts/test_security.js",
     "optimize-db": "node scripts/optimize_db.js",
-    "refresh-hi192": "node scripts/refresh_hi192.js",
-    "telegram-login": "node scripts/telegram_login.js",
-    "telegram-login-watch": "node scripts/telegram_login.js --watch",
-    "telegram-setup": "node scripts/telegram_setup.js",
-    "telegram-probe": "node scripts/telegram_probe.js",
-    "fuckingfast-status": "node scripts/fuckingfast_upload.js status",
-    "fuckingfast-list": "node scripts/fuckingfast_upload.js list",
-    "fuckingfast-run": "node scripts/fuckingfast_upload.js run"
+    "refresh-hi192": "node scripts/refresh_hi192.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
