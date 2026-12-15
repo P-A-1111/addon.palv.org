@@ -1,4 +1,4 @@
-﻿import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, ADS_TXT, HI192_JSON, MODULES } from './assets';
+import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, ADS_TXT, HI192_JSON, MODULES } from './assets';
 
 // IDs de faixas do Archive precisam ser seguros em path de URL: base64url,
 // não base64 comum (/ e + quebram o parsing de pathParts do /stream).
@@ -147,6 +147,88 @@ function escHtml(value: any): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data:; font-src 'self' https: data:; connect-src 'self' https:; media-src 'self' https:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY'
+};
+
+function randomHex(bytes = 32): string {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function passwordMatches(candidate: string, expected: string): Promise<boolean> {
+  if (!expected) return false;
+  const [a, b] = await Promise.all([sha256Hex(candidate || ''), sha256Hex(expected)]);
+  return safeEqual(a, b);
+}
+
+function safeAvatarUrl(value: any): string {
+  try {
+    const u = new URL(String(value || ''));
+    if (u.protocol === 'https:' && (u.hostname === 'cdn.discordapp.com' || u.hostname === 'media.discordapp.net')) return u.toString();
+  } catch {}
+  return 'https://cdn.discordapp.com/embed/avatars/0.png';
+}
+
+function base64UrlEncodeText(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlDecodeText(value: string): string | null {
+  try {
+    const norm = value.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = norm + (norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : '');
+    const bin = atob(padded);
+    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  } catch { return null; }
+}
+
+// palv_discord is display-only, but it must be server-signed: an unsigned
+// JSON cookie let anyone inject username/avatar HTML into the dashboard.
+async function signDiscordCookie(user: any, secret: string): Promise<string> {
+  const clean = {
+    id: String(user?.id || ''),
+    username: String(user?.username || '').slice(0, 64),
+    avatar: safeAvatarUrl(user?.avatar)
+  };
+  const payload = base64UrlEncodeText(JSON.stringify(clean));
+  const sig = await sha256Hex(payload + '|' + secret + '|discord-cookie');
+  return `${payload}.${sig}`;
+}
+
+async function verifyDiscordCookie(value: string, secret: string): Promise<any | null> {
+  if (!value || !secret) return null;
+  const dot = value.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = value.slice(0, dot);
+  const sig = value.slice(dot + 1);
+  const expected = await sha256Hex(payload + '|' + secret + '|discord-cookie');
+  if (!safeEqual(sig, expected)) return null;
+  const text = base64UrlDecodeText(payload);
+  if (!text) return null;
+  try {
+    const user = JSON.parse(text);
+    if (!/^\d{16,21}$/.test(String(user?.id || ''))) return null;
+    return { id: String(user.id), username: String(user.username || '').slice(0, 64), avatar: safeAvatarUrl(user.avatar) };
+  } catch { return null; }
+}
+
+async function adminCsrfToken(session: string, secret: string): Promise<string> {
+  return sha256Hex(session + '|' + secret + '|admin-csrf');
 }
 
 async function createAdminSession(secret: string): Promise<string> {
@@ -1145,11 +1227,41 @@ async function executeSearch(query: string, env?: Env, userId?: string | null): 
 }
 
 // ── Anti-Mismatch & Audio Stream URL Validator ─────────────────────────────
+function isPrivateOrReservedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home') || host.endsWith('.lan')) return true;
+  // Single-integer / hex IP encodings (e.g. 2130706433, 0x7f000001).
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/.test(host)) return true;
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if ([a, b, Number(v4[3]), Number(v4[4])].some(n => n > 255)) return true;
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 0 || b === 88 || b === 168)) ||
+      (a === 198 && (b === 18 || b === 19 || b === 51)) ||
+      (a === 203 && b === 0);
+  }
+  if (host.includes(':')) {
+    if (host === '::' || host === '::1') return true;
+    if (/^fe[89ab]/.test(host) || /^f[cd]/.test(host) || host.startsWith('ff')) return true;
+    const mapped = host.match(/::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+    if (mapped) return isPrivateOrReservedHost(mapped[1]);
+    if (host.startsWith('2001:db8:') || host === '2001:db8::') return true;
+  }
+  return false;
+}
+
 function isValidAudioStreamUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) return false;
-  const lower = trimmed.toLowerCase();
+  let parsed: URL;
+  try { parsed = new URL(url.trim()); } catch { return false; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (isPrivateOrReservedHost(parsed.hostname)) return false;
+  const lower = parsed.toString().toLowerCase();
   if (
     lower.includes('fileditch') ||
     lower.includes('nest.rip') ||
@@ -1162,9 +1274,9 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
     lower.includes('notfound') ||
     lower.includes('blocked') ||
     lower.includes('undefined') ||
-    lower.endsWith('.html') ||
-    lower.endsWith('.htm') ||
-    lower.endsWith('.json')
+    parsed.pathname.toLowerCase().endsWith('.html') ||
+    parsed.pathname.toLowerCase().endsWith('.htm') ||
+    parsed.pathname.toLowerCase().endsWith('.json')
   ) {
     return false;
   }
@@ -2275,10 +2387,10 @@ function renderDashboardHtml(
             ` : `
                 <div class="token-meta">
                     <div style="display: flex; align-items: center; gap: 0.8rem">
-                        <img src="${user.avatar}" style="width: 42px; height: 42px; border-radius: 50%; border:2px solid #5865F2" alt="${user.username} Discord avatar">
+                        <img src="${escHtml(safeAvatarUrl(user.avatar))}" style="width: 42px; height: 42px; border-radius: 50%; border:2px solid #5865F2" alt="${escHtml(user.username)} Discord avatar">
                         <div>
-                            <div style="font-size:0.95rem; font-weight:700; color:#fff;">${user.username}</div>
-                            <div style="font-size:0.75rem; color:var(--muted); font-family:'JetBrains Mono', monospace">Discord ID: ${user.id}</div>
+                            <div style="font-size:0.95rem; font-weight:700; color:#fff;">${escHtml(user.username)}</div>
+                            <div style="font-size:0.75rem; color:var(--muted); font-family:'JetBrains Mono', monospace">Discord ID: ${escHtml(user.id)}</div>
                         </div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.25rem;">
@@ -2978,11 +3090,11 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
         const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
         avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
       }
-      avatarHtml = `<img src="${avatarUrl}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
+      avatarHtml = `<img src="${escHtml(safeAvatarUrl(avatarUrl))}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
     }
 
     const displayUser = (u.username && u.username !== u.id) ? u.username : (isAdminGenerated ? 'Link Sem Auth' : `@user_${(u.id || '').slice(0, 6)}`);
-    const displayId = isAdminGenerated ? `<span style="color:#fafafa; font-weight:700;">gerado pelo administrador</span>` : `ID: ${u.id}`;
+    const displayId = isAdminGenerated ? `<span style="color:#fafafa; font-weight:700;">gerado pelo administrador</span>` : `ID: ${escHtml(u.id)}`;
     const realPing = u.latest_latency || (u.latency_ms && u.latency_ms > 0 ? u.latency_ms : null);
     const pingText = realPing ? `${realPing}ms` : '--';
 
@@ -2991,7 +3103,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
         <div style="display:flex; align-items:center; gap:8px;">
           ${avatarHtml}
           <div>
-            <div style="font-weight:600; color:#fff; font-size:12px;">${displayUser}</div>
+            <div style="font-weight:600; color:#fff; font-size:12px;">${escHtml(displayUser)}</div>
             <div style="font-size:10px; color:#94a3b8; font-family:monospace;">${displayId}</div>
           </div>
         </div>
@@ -3012,10 +3124,10 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
       <td>
         <span style="font-size:11px; font-weight:700; color:${renewColor}; font-family:monospace;">${renewText}</span>
       </td>
-      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="font-family:monospace; font-size:11px; font-weight:700; color:#fafafa;">${ipv4}</td>
-      <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${u.os || 'Android'}</span></td>
-      <td style="font-size:11px;">${u.client || 'BitChord'}</td>
+      <td><span class="fi fi-${escHtml(String(u.country || 'xx').toLowerCase().replace(/[^a-z]/g, '').slice(0, 2) || 'xx')}"></span> ${escHtml(u.country || 'XX')}</td>
+      <td style="font-family:monospace; font-size:11px; font-weight:700; color:#fafafa;">${escHtml(ipv4)}</td>
+      <td><span class="pill pill-emerald" style="font-size:10px; padding:1px 5px;">${escHtml(u.os || 'Android')}</span></td>
+      <td style="font-size:11px;">${escHtml(u.client || 'BitChord')}</td>
       <td style="font-size:11px; font-weight:600;">${u.requests || 1}</td>
       <td style="font-size:11px; color:#cbd5e1; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${u.last_search ? `"${escHtml(u.last_search)}"` : (u.last_stream ? `[stream] ${escHtml(u.last_stream)}` : '--')}</td>
       <td>
@@ -3089,8 +3201,8 @@ function renderAdminIpAuditRows(users: any[], ipBans: string[]): string {
     return `<tr>
       <td style="font-size:11px; color:#94a3b8;">#${idx + 1}</td>
       <td style="font-weight:600; color:#fff; font-size:12px;">${dispUser} <span style="font-family:monospace; color:#64748b; font-size:10px;">(${u.id})</span></td>
-      <td><span class="fi fi-${(u.country || 'xx').toLowerCase()}"></span> ${u.country || 'XX'}</td>
-      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#fafafa;">${ipv4}</td>
+      <td><span class="fi fi-${escHtml(String(u.country || 'xx').toLowerCase().replace(/[^a-z]/g, '').slice(0, 2) || 'xx')}"></span> ${escHtml(u.country || 'XX')}</td>
+      <td style="font-family:monospace; font-size:12px; font-weight:700; color:#fafafa;">${escHtml(ipv4)}</td>
       <td>
         <a href="/admin?action=${isIpBanned ? 'unban_ip' : 'ban_ip'}&ip=${encodeURIComponent(ipv4)}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:10px; font-weight:700; background:${isIpBanned ? '#10b981' : '#be123c'}; color:#fff;">
           ${isIpBanned ? 'Unban IP' : 'Ban IP'}
@@ -3105,7 +3217,7 @@ function renderAdminBansRows(bans: string[], ipBans: string[]): string {
     ...bans.map(id => ({ type: 'Discord ID', target: id, actionUrl: `/admin?action=unban&id=${encodeURIComponent(id)}` })),
     ...ipBans.map(ip => ({ type: 'IP Address', target: ip, actionUrl: `/admin?action=unban_ip&ip=${encodeURIComponent(ip)}` }))
   ].map(b => `<tr>
-    <td style="font-family:monospace; color:#f43f5e; font-size:12px; font-weight:700;">${b.target}</td>
+    <td style="font-family:monospace; color:#f43f5e; font-size:12px; font-weight:700;">${escHtml(b.target)}</td>
     <td><span style="background:rgba(244,63,94,0.15); color:#f43f5e; border:1px solid rgba(244,63,94,0.3); font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">${b.type}</span></td>
     <td>
       <a href="${b.actionUrl}" style="padding:3px 8px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#fff;">
@@ -4142,7 +4254,7 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
   const { user, token, discordId } = options;
   const manifestUrl = `https://addon.palv.org/${token}/manifest.json`;
   const bitchordDeepLink = `bitchord://addon.palv.org/${token}/manifest.json`;
-  const avatarUrl = user?.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+  const avatarUrl = safeAvatarUrl(user?.avatar);
   const username = user?.username || `User (${discordId.slice(0, 6)}...)`;
 
   return `<!DOCTYPE html>
@@ -4193,10 +4305,10 @@ function renderCheckpointCompleteHtml(options: { user: any; token: string; disco
             <!-- Discord Identity Card -->
             <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem 1.25rem; max-width: 480px; margin: 0 auto 2rem; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <img src="${avatarUrl}" alt="${username}" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15);">
+                    <img src="${escHtml(avatarUrl)}" alt="${escHtml(username)}" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15);">
                     <div style="text-align: left;">
-                        <div style="color: #fff; font-weight: 700; font-size: 0.95rem;">${username}</div>
-                        <div style="color: #94a3b8; font-size: 0.75rem; font-family: monospace;">ID: ${discordId}</div>
+                        <div style="color: #fff; font-weight: 700; font-size: 0.95rem;">${escHtml(username)}</div>
+                        <div style="color: #94a3b8; font-size: 0.75rem; font-family: monospace;">ID: ${escHtml(discordId)}</div>
                     </div>
                 </div>
                 <span class="pill pill-emerald" style="font-size: 11px;">Verified</span>
@@ -4369,7 +4481,7 @@ export default {
     }
     if (path === 'status' || path === 'status.html') {
       return new Response(STATUS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60', ...corsHeaders }
       });
     }
     if (path === 'ads.txt') {
@@ -4379,42 +4491,42 @@ export default {
     }
     if (path === 'docs') {
       return new Response(DOCS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'help') {
       return new Response(HELP_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'about') {
       return new Response(ABOUT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'contact') {
       return new Response(CONTACT_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'terms') {
       return new Response(TERMS_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'privacy') {
       return new Response(PRIVACY_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'dmca') {
       return new Response(DMCA_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60' }
       });
     }
     if (path === 'safelink' || path === 'safelink.html') {
       return new Response(SAFELINK_HTML, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60', ...corsHeaders }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=60', ...corsHeaders }
       });
     }
     if (path === 'js/safelink.js') {
@@ -5216,19 +5328,20 @@ export default {
         return Response.redirect(dest.toString(), 302);
       };
 
-      if (url.searchParams.get('action') === 'logout') {
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: '/admin',
-            'Set-Cookie': adminCookie('', 0)
-          }
-        });
-      }
+      let formData: any = null;
+      let postAction = '';
 
       if (request.method === 'POST') {
         try {
-          const formData = await request.formData();
+          formData = await request.formData();
+          postAction = String(formData.get('action') || '');
+          const isLoginAttempt = formData.get('admin_pass') !== null && formData.get('admin_pass') !== undefined;
+          if (adminLogged && !isLoginAttempt) {
+            const expectedCsrf = await adminCsrfToken(cookies.palv_admin || '', secret);
+            if (!safeEqual(String(formData.get('csrf_token') || ''), expectedCsrf)) {
+              return new Response('Invalid CSRF token.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS } });
+            }
+          }
           const pass = formData.get('admin_pass') as string;
           if (pass !== null && pass !== undefined) {
             const rlKey = 'admin_login_rl:' + clientIp;
@@ -5237,10 +5350,10 @@ export default {
             if (rlCount >= 5) {
               return new Response(renderAdminHtml([], [], [], 'Too many attempts. Try again in 15 minutes.', false), {
                 status: 429,
-                headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' }
+                headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' }
               });
             }
-            if (pass === adminPass) {
+            if (await passwordMatches(pass || '', adminPass)) {
               return new Response(null, {
                 status: 302,
                 headers: {
@@ -5252,7 +5365,7 @@ export default {
               try { await env.BITCHORD_KV?.put(rlKey, String(rlCount + 1), { expirationTtl: 900 }); } catch {}
               return new Response(renderAdminHtml([], [], [], 'Incorrect password.', false), {
                 headers: {
-                  'Content-Type': 'text/html; charset=utf-8',
+                  'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS,
                   'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0'
                 }
               });
@@ -5381,7 +5494,7 @@ export default {
       if (!adminLogged) {
         return new Response(renderAdminHtml([], [], [], '', false), {
           headers: {
-            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS,
             'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
             'Pragma': 'no-cache',
             'Expires': '0'
@@ -5389,10 +5502,21 @@ export default {
         });
       }
 
-      // Ban/Unban, Revoke & Delete operations
-      const action = url.searchParams.get('action');
-      const targetId = url.searchParams.get('id');
-      const targetIp = url.searchParams.get('ip');
+      // Ban/Unban, Revoke & Delete operations. State-changing actions are
+      // POST-only and CSRF-checked above; GET only serves read-only telemetry.
+      const action = request.method === 'POST' ? (postAction || url.searchParams.get('action')) : url.searchParams.get('action');
+      const targetId = url.searchParams.get('id') || (formData ? String(formData.get('id') || '') || null : null);
+      const targetIp = url.searchParams.get('ip') || (formData ? String(formData.get('ip') || '') || null : null);
+      const READ_ONLY_ADMIN_ACTIONS = new Set(['live_kpis', 'live_telemetry']);
+      if (action && request.method !== 'POST' && !READ_ONLY_ADMIN_ACTIONS.has(action)) {
+        return new Response('Admin actions require POST.', { status: 405, headers: { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'POST', ...SECURITY_HEADERS } });
+      }
+      if (action === 'logout') {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: '/admin', 'Set-Cookie': adminCookie('', 0) }
+        });
+      }
 
       if (action === 'ban' && targetId) {
         if (env.DB) {
@@ -5702,6 +5826,8 @@ export default {
         }
         const queryMsg = url.searchParams.get('msg') || '';
         const queryErr = url.searchParams.get('error') || '';
+        const csrfToken = await adminCsrfToken(cookies.palv_admin || '', secret);
+        const csrfScript = `<script>(function(){var t=${JSON.stringify('__CSRF__')};function addCsrf(f){if(!f.querySelector('input[name="csrf_token"]')){var i=document.createElement('input');i.type='hidden';i.name='csrf_token';i.value=t;f.appendChild(i);}}document.querySelectorAll('form[method="POST"],form[method="post"]').forEach(addCsrf);document.addEventListener('click',function(e){var a=e.target.closest('a[href^="/admin?action="]');if(!a)return;var u=new URL(a.href,location.origin);var act=u.searchParams.get('action');if(act==='live_kpis'||act==='live_telemetry')return;e.preventDefault();var oc=a.getAttribute('onclick')||'';var m=oc.match(/confirm\('([^']*)'\)/);if(m&&!confirm(m[1]))return;var f=document.createElement('form');f.method='POST';f.action=u.pathname+u.search;addCsrf(f);document.body.appendChild(f);f.submit();},true);})();</script>`.replace('__CSRF__', csrfToken);
         const html = renderAdminHtml(data.usersList, data.bansList, data.ipBansList, queryErr, true, {
           hourlyCounts: data.hourlyCounts,
           osStats: data.osStats,
@@ -5723,9 +5849,9 @@ export default {
           kpis: data.kpis,
           msg: queryMsg
         });
-        return new Response(html, {
+        return new Response(html.replace('</body>', csrfScript + '</body>'), {
           headers: {
-            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS,
             'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
             'Pragma': 'no-cache',
             'Expires': '0'
@@ -5743,15 +5869,22 @@ export default {
     if (path === 'login' || url.searchParams.get('action') === 'discord_login') {
       const clientId = env?.DISCORD_CLIENT_ID || (typeof process !== 'undefined' ? process.env?.DISCORD_CLIENT_ID : '') || '';
       const redirectUri = `${url.origin}/?action=discord_callback`;
-      const authUrl = `https://discord.com/oauth2/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&scope=identify`;
-      return Response.redirect(authUrl, 302);
+      const oauthState = randomHex(32);
+      const authUrl = `https://discord.com/oauth2/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&scope=identify&state=${oauthState}`;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: authUrl,
+          'Set-Cookie': `palv_oauth_state=${oauthState}; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax`
+        }
+      });
     }
 
     // Logout
     if (path === 'logout' || url.searchParams.get('action') === 'logout') {
       const headers = new Headers();
       headers.set('Location', '/');
-      headers.append('Set-Cookie', 'palv_discord=; Path=/; Max-Age=0;');
+      headers.append('Set-Cookie', 'palv_discord=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
       headers.append('Set-Cookie', 'palv_token=; Path=/; Max-Age=0;');
       return new Response(null, {
         status: 302,
@@ -5794,11 +5927,22 @@ export default {
 </body>
 </html>`, {
           status: 403,
-          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS }
         });
       }
 
       const code = url.searchParams.get('code');
+      if (code) {
+        const oauthCookies = parseCookies(request.headers.get('cookie'));
+        const expectedState = oauthCookies.palv_oauth_state || '';
+        const givenState = url.searchParams.get('state') || '';
+        if (!expectedState || !safeEqual(givenState, expectedState)) {
+          return new Response('Invalid OAuth state. Please start sign-in again.', {
+            status: 400,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS, 'Set-Cookie': 'palv_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }
+          });
+        }
+      }
       const usedRedirectUri = `${url.origin}${url.pathname === '/callback' || url.pathname === '/discord/callback' ? url.pathname : '/?action=discord_callback'}`;
       if (code) {
         try {
@@ -5895,7 +6039,7 @@ export default {
 </body>
 </html>`, {
                     status: 403,
-                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                    headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS }
                   });
                 }
               }
@@ -5942,10 +6086,11 @@ export default {
 
               const startUrl = `https://www.mrtech.cc/start.php?ticket=${encodeURIComponent(cpToken)}`;
 
-              const cookieVal = encodeURIComponent(JSON.stringify(userObj));
+              const cookieVal = await signDiscordCookie(userObj, secret);
               const headers = new Headers();
               headers.set('Location', startUrl);
-              headers.append('Set-Cookie', `palv_discord=${cookieVal}; Path=/; Max-Age=3600; Secure; SameSite=Lax`);
+              headers.append('Set-Cookie', `palv_discord=${cookieVal}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`);
+              headers.append('Set-Cookie', 'palv_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
               headers.append('Set-Cookie', `palv_cp=${cpToken}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`);
               return new Response(null, {
                 status: 302,
@@ -6341,8 +6486,10 @@ export default {
     // ── Root Dashboard (/) ──────────────────────────────────────────────────
     const cookies = parseCookies(request.headers.get('cookie'));
     let discordUser: any = null;
+    let clearDiscordCookieEarly = false;
     if (cookies.palv_discord) {
-      try { discordUser = JSON.parse(cookies.palv_discord); } catch {}
+      discordUser = await verifyDiscordCookie(cookies.palv_discord, secret);
+      if (!discordUser) clearDiscordCookieEarly = true;
     }
 
     let activeToken = cookies.palv_token || '';
@@ -6350,7 +6497,7 @@ export default {
     let setTokenCookie = false;
     let setDiscordCookie = false;
     let clearTokenCookie = false;
-    let clearDiscordCookie = false;
+    let clearDiscordCookie = clearDiscordCookieEarly;
 
     // Check query token parameter (e.g. returning from checkpoint.php: https://addon.palv.org/?token=[REDACTED]
     if (queryTokenParam && queryTokenParam.length >= 50 && /^[a-f0-9]+$/i.test(queryTokenParam)) {
@@ -6369,8 +6516,8 @@ export default {
             try {
               const uRow = await env.DB.prepare('SELECT username, avatar FROM users WHERE id = ?').bind(validQueryUser).first() as any;
               if (uRow?.username) {
-                discordUser.username = uRow.username;
-                if (uRow.avatar) discordUser.avatar = uRow.avatar;
+                discordUser.username = String(uRow.username).slice(0, 64);
+                if (uRow.avatar) discordUser.avatar = safeAvatarUrl(uRow.avatar);
               }
             } catch {}
           }
@@ -6415,8 +6562,8 @@ export default {
           try {
             const uRow = await env.DB.prepare('SELECT username, avatar FROM users WHERE id = ?').bind(valid).first() as any;
             if (uRow?.username) {
-              discordUser.username = uRow.username;
-              if (uRow.avatar) discordUser.avatar = uRow.avatar;
+              discordUser.username = String(uRow.username).slice(0, 64);
+              if (uRow.avatar) discordUser.avatar = safeAvatarUrl(uRow.avatar);
             }
           } catch {}
         }
@@ -6502,6 +6649,7 @@ export default {
     const html = renderDashboardHtml(activeToken, discordUser, clientIp, censoredIp, url.host, url.searchParams.get('error') || '', initialStats, initialChangelog);
     const headers = new Headers();
     headers.set('Content-Type', 'text/html; charset=utf-8');
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
     if (activeToken || discordUser || setTokenCookie || setDiscordCookie) {
       headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     } else {
@@ -6513,7 +6661,7 @@ export default {
       headers.append('Set-Cookie', 'palv_token=; Path=/; Max-Age=0; Secure; SameSite=Lax');
     }
     if (setDiscordCookie && discordUser) {
-      headers.append('Set-Cookie', `palv_discord=${encodeURIComponent(JSON.stringify(discordUser))}; Path=/; Max-Age=43200; Secure; SameSite=Lax`);
+      headers.append('Set-Cookie', `palv_discord=${await signDiscordCookie(discordUser, secret)}; Path=/; Max-Age=43200; HttpOnly; Secure; SameSite=Lax`);
     } else if (clearDiscordCookie) {
       headers.append('Set-Cookie', 'palv_discord=; Path=/; Max-Age=0; Secure; SameSite=Lax');
     }
