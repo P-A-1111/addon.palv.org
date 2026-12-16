@@ -1086,13 +1086,13 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
         const classicalQuery = encodeURIComponent(`mediatype:(audio) AND format:(Flac) AND (${q})`);
         const searchUrl = `https://archive.org/advancedsearch.php?q=${classicalQuery}&fl[]=identifier&fl[]=title&fl[]=creator&rows=4&output=json`;
         const d = await cachedFetchJson(searchUrl);
-        const docs = (d?.response?.docs || []).slice(0, 4);
+        const docs = (Array.isArray(d?.response?.docs) ? d.response.docs : []).slice(0, 4);
         // Metadata in parallel, cached for 6h.
         await Promise.allSettled(docs.map(async (doc: any) => {
           if (!doc.identifier) return;
           const meta = await cachedFetchJson(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
           if (!meta) return;
-          const flacs = (meta.files || []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.flac'));
+          const flacs = (Array.isArray(meta?.files) ? meta.files : []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.flac'));
           for (const f of flacs.slice(0, 2)) {
             const len = parseFloat(f.length || '0');
             if (len > 20) {
@@ -1509,7 +1509,7 @@ async function resolveStream(trackId: string, env?: Env, quality: string = 'hire
         const decoded = decodeClassicalId(trackId.slice(10));
         [archiveId, fileName] = decoded.split('|');
       } else {
-        const decoded = decodeURIComponent(trackId.replace(/^classical[:_]/, ''));
+        let decoded = ''; try { decoded = decodeURIComponent(trackId.replace(/^classical[:_]/, '')); } catch { decoded = ''; }
         [archiveId, fileName] = decoded.split('|');
       }
       if (archiveId && fileName && fileName.toLowerCase().endsWith('.flac')) {
@@ -1635,7 +1635,7 @@ function parseCookies(header: string | null): Record<string, string> {
   if (!header) return cookies;
   for (const item of header.split(';')) {
     const [k, v] = item.trim().split('=');
-    if (k && v) cookies[k] = decodeURIComponent(v);
+    if (k && v) { try { cookies[k] = decodeURIComponent(v); } catch { cookies[k] = v; } }
   }
   return cookies;
 }
@@ -3726,7 +3726,7 @@ export default {
               return new Response('Invalid CSRF token.', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS } });
             }
           }
-          const pass = formData.get('admin_pass') as string;
+          const passValue = formData.get('admin_pass'); const pass = typeof passValue === 'string' ? passValue : '';
           if (isLoginAttempt) {
             const rlKey = 'admin_login_rl:' + clientIp;
             let rlCount = 0;
@@ -3757,7 +3757,7 @@ export default {
           }
 
           if (adminLogged && formData.get('action') === 'generate_manual_link') {
-            const manualName = ((formData.get('manual_name') as string) || '').trim();
+            const manualNameValue = formData.get('manual_name'); const manualName = (typeof manualNameValue === 'string' ? manualNameValue : '').trim();
             if (manualName) {
               const adminId = `admin_${Date.now()}`;
               const exp = Math.floor(Date.now() / 1000) + 86400; // 24 hours
@@ -3804,8 +3804,8 @@ export default {
           }
 
           if (adminLogged && formData.get('action') === 'manual_ban') {
-            const rawTarget = ((formData.get('target') as string) || '').trim();
-            const reason = ((formData.get('reason') as string) || 'Banned manually via admin').trim();
+            const rawTargetValue = formData.get('target'); const rawTarget = (typeof rawTargetValue === 'string' ? rawTargetValue : '').trim();
+            const reasonValue = formData.get('reason'); const reason = (typeof reasonValue === 'string' && reasonValue ? reasonValue : 'Banned manually via admin').trim();
             if (rawTarget) {
               const isIp = rawTarget.includes('.') || rawTarget.includes(':');
               const type = isIp ? 'ip' : 'id';
@@ -3833,7 +3833,7 @@ export default {
           }
 
           if (adminLogged && formData.get('action') === 'manual_revoke') {
-            const target = ((formData.get('target') as string) || '').trim();
+            const targetValue = formData.get('target'); const target = (typeof targetValue === 'string' ? targetValue : '').trim();
             if (target) {
               if (/^\d{16,21}$/.test(target)) {
                 const nowSec = String(Math.floor(Date.now() / 1000));
@@ -3990,7 +3990,7 @@ export default {
         await setSystemSetting(env, 'registration_closed', nextVal);
         return redirectAdmin(nextVal === '1' ? 'Maintenance Mode ON. New registrations blocked; existing tokens remain valid.' : 'Maintenance Mode OFF. New registrations allowed.');
       } else if (action === 'set_dmca' && adminLogged) {
-        const raw = ((formData.get('dmca_ids') as string) || '').trim();
+        const rawValue = formData.get('dmca_ids'); const raw = (typeof rawValue === 'string' ? rawValue : '').trim();
         const ids = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 5000);
         await setSystemSetting(env, 'dmca_ids', ids.join(' '));
         return redirectAdmin(`DMCA blocklist salva com ${ids.length} ID(s). Aplicado em at\u00e9 60s.`);
@@ -4170,7 +4170,7 @@ export default {
           }
         });
       } catch (err: any) {
-        return new Response(`Admin Render Error: ${err?.stack || err?.message || err}`, {
+        return new Response(`Admin Render Error: ${err?.stack || err instanceof Error ? err.message : 'unknown error'}`, {
           status: 500,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
@@ -4420,7 +4420,7 @@ export default {
             return new Response(null, { status: 302, headers: { Location: '/?error=discord_token_failed' } });
           }
         } catch (err: any) {
-          console.error('Discord OAuth exception:', err?.message || err);
+          console.error('Discord OAuth exception:', err instanceof Error ? err.message : 'unknown error');
           return new Response(null, { status: 302, headers: { Location: '/?error=discord_exception' } });
         }
       }
