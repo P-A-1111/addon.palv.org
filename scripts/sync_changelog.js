@@ -15,7 +15,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'addon
 const VALID_TYPES = new Set(['feat', 'fix', 'chore', 'security', 'perf', 'docs', 'refactor', 'test', 'build', 'ci']);
 
 function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8', cwd: path.join(__dirname, '..') }).trim();
+  return execFileSync('/usr/bin/git', args, { encoding: 'utf8', cwd: path.join(__dirname, '..') }).trim();
 }
 
 function parseCommit(line) {
