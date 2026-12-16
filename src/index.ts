@@ -1676,7 +1676,7 @@ function renderDashboardHtml(
     <meta name="theme-color" content="#09090b">
     <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml">
     <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2264,7 +2264,7 @@ function renderDashboardHtml(
             loadSessionDetails();
         }
     </script>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.7"></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.8"></script>
     <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
 </body>
 </html>`;
@@ -2447,7 +2447,7 @@ function renderAdminHtml(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <style>
         *{box-sizing:border-box}html,body{overflow-x:clip}
         body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#09090b;color:#fafafa;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom))}
@@ -2469,7 +2469,7 @@ function renderAdminHtml(
         <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
         <button type="submit">Sign In</button>
     </form>
-    <script src="/js/index.min.js?v=7.7" defer></script>
+    <script src="/js/index.min.js?v=7.8" defer></script>
 </body>
 </html>`;
   }
@@ -2604,7 +2604,7 @@ function renderAdminHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
@@ -3007,7 +3007,7 @@ function renderAdminHtml(
         }
         setInterval(fetchLiveTelemetry, 10000);
     </script>
-    <script src="/js/index.min.js?v=7.7" defer></script>
+    <script src="/js/index.min.js?v=7.8" defer></script>
 </body>
 </html>`;
 }
@@ -4216,7 +4216,7 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VPN or Proxy Detected - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
@@ -4235,7 +4235,7 @@ export default {
         <p style="font-size: 0.85rem; margin-bottom: 1.25rem;">Please disconnect your VPN, proxy, or relay and retry signing in.</p>
         <a href="/login" class="btn">Try Again</a>
     </div>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.8" defer></script>
 </body>
 </html>`, {
           status: 403,
@@ -4334,7 +4334,7 @@ export default {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Maintenance &bull; BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.7">
+    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
         .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
@@ -4349,7 +4349,7 @@ export default {
         <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
         <a href="/">&larr; Return to Home</a>
     </div>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.7" defer></script>
+    <script data-cfasync="false" src="/js/index.min.js?v=7.8" defer></script>
 </body>
 </html>`, {
                     status: 403,
