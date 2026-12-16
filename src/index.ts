@@ -1238,15 +1238,33 @@ function isValidAudioStreamUrl(url: string | null | undefined): boolean {
 // against the SSRF host rules. A redirect to a private/reserved host is
 // refused instead of followed. (DNS rebinding cannot be pinned from this
 // runtime; host validation plus redirect validation is the mitigation.)
+function parsePublicHttpsUrl(url: string | null | undefined): URL | null {
+  if (!url || typeof url !== 'string' || !isValidAudioStreamUrl(url)) return null;
+  try {
+    const parsed = new URL(url.trim());
+    parsed.username = '';
+    parsed.password = '';
+    return parsed;
+  } catch { decoded = ''; }
+}
+
 async function fetchPublicUrl(url: string, init: RequestInit = {}, maxRedirects = 5): Promise<Response> {
-  let current = url;
+  let current = parsePublicHttpsUrl(url);
+  if (!current) throw new Error('Refused non-public URL');
+  const headers = new Headers(init.headers || {});
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    if (!isValidAudioStreamUrl(current)) throw new Error('Refused non-public URL');
-    const res = await fetch(current, { ...init, redirect: 'manual' });
+    const res = await fetch(current.toString(), { ...init, headers, redirect: 'manual' });
     if (res.status < 300 || res.status >= 400) return res;
     const location = res.headers.get('location');
     if (!location) return res;
-    current = new URL(location, current).toString();
+    const next = parsePublicHttpsUrl(new URL(location, current).toString());
+    if (!next) throw new Error('Refused non-public redirect');
+    if (next.origin !== current.origin) {
+      headers.delete('authorization');
+      headers.delete('cookie');
+      headers.delete('x-api-key');
+    }
+    current = next;
   }
   throw new Error('Too many redirects');
 }
