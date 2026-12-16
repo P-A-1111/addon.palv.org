@@ -124,7 +124,7 @@ globalThis.caches = {
       const cc = res.headers.get('cache-control') || '';
       if (cc.includes('private') || cc.includes('no-store')) return false;
       const m = cc.match(/max-age=(\d+)/);
-      const ttlMs = Math.min(m ? parseInt(m[1], 10) * 1000 : 5000, MAX_CACHE_TTL_MS);
+      const ttlMs = Math.min(m ? Number.parseInt(m[1], 10) * 1000 : 5000, MAX_CACHE_TTL_MS);
       let buf;
       try { buf = new Uint8Array(await res.arrayBuffer()); } catch { return false; }
       if (buf.byteLength > MAX_ENTRY_BYTES) return false;
@@ -151,7 +151,7 @@ const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js'
 const workerModule = require('./dist/worker_bundle.js');
 const worker = workerModule.default || workerModule;
 
-const PORT = parseInt(process.env.PORT || '3300', 10);
+const PORT = Number.parseInt(process.env.PORT || '3300', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 // The database lives outside the public repo. DB_PATH points at it in
 // production; the local default is a gitignored folder for development.
