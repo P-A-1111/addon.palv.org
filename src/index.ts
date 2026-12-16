@@ -4659,7 +4659,7 @@ export default {
       // 2. Handle Search Route with Edge Cache
       if (isSearchRoute) {
         const q = url.searchParams.get('q') || '';
-        if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'search', q, userAgent, referrer, 'search');
+        if (validDiscordId) void trackUserActivity(env, validDiscordId, clientIp, country, 'search', q, userAgent, referrer, 'search').catch(() => {}); // fire-and-forget: activity must never block search
 
         const searchCacheControl = 'public, max-age=21600, s-maxage=21600';
 
@@ -4718,7 +4718,7 @@ export default {
         const trackId = streamIdx !== -1 ? pathParts.slice(streamIdx + 1).join(':') : (pathParts[1] || '');
         const platform = trackId.includes(':') ? trackId.split(':')[0] : (trackId.includes('_') ? trackId.split('_')[0] : 'unknown');
         const quality = url.searchParams.get('quality') || 'hires';
-        if (validDiscordId) trackUserActivity(env, validDiscordId, clientIp, country, 'stream', trackId, userAgent, referrer, platform);
+        if (validDiscordId) void trackUserActivity(env, validDiscordId, clientIp, country, 'stream', trackId, userAgent, referrer, platform).catch(() => {}); // fire-and-forget: activity must never block stream
 
         const streamCacheControl = 'public, max-age=600, s-maxage=600';
 
