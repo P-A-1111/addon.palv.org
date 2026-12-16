@@ -5,10 +5,28 @@ const { DatabaseSync } = require('node:sqlite');
 
 // The database lives outside the repo: pass its path as an argument or
 // set DB_PATH. The local default is the gitignored development folder.
-const dbPath = process.argv[2] || process.env.DB_PATH || path.join(__dirname, '..', 'db', 'addon.db');
+//
+// The path is validated before it reaches DatabaseSync (Sonar S8706/S8707):
+// no SQLite URI / connection-string parameters, a sqlite file extension,
+// and the resolved real path must stay inside the repo folder or the
+// directory DB_PATH points at. Arbitrary CLI paths are refused.
+function resolveDbPath(raw) {
+  if (typeof raw !== 'string' || raw.includes('?') || /^file:/i.test(raw)) return null;
+  const resolved = path.resolve(raw);
+  if (!/\.(db|sqlite3?)$/i.test(resolved)) return null;
+  const roots = [path.resolve(__dirname, '..')];
+  if (process.env.DB_PATH) roots.push(path.dirname(path.resolve(process.env.DB_PATH)));
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return null;
+  const real = fs.realpathSync(resolved);
+  const inside = roots.some((root) => real === root || real.startsWith(root + path.sep));
+  return inside ? real : null;
+}
 
-if (!fs.existsSync(dbPath)) {
-  console.error(`Database file not found: ${dbPath}`);
+const dbPath = resolveDbPath(
+  process.argv[2] || process.env.DB_PATH || path.join(__dirname, '..', 'db', 'addon.db')
+);
+if (!dbPath) {
+  console.error('Refusing to open database: path must be an existing .db/.sqlite file inside the repo folder or the DB_PATH directory, without URI parameters.');
   process.exit(1);
 }
 
