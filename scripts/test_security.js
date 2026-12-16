@@ -160,7 +160,8 @@ async function behavioral() {
         async first() {
           if (sql.includes('FROM system_settings')) {
             const m = sql.match(/key = '([^']+)'/);
-            return null;
+            const key = m && m[1];
+            return key && settings.has(key) ? { value: settings.get(key) } : null;
           }
           return null;
         },
