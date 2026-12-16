@@ -12,7 +12,8 @@
     "start": "node server.js",
     "test": "node scripts/test_security.js",
     "optimize-db": "node scripts/optimize_db.js",
-    "refresh-hi192": "node scripts/refresh_hi192.js"
+    "refresh-hi192": "node scripts/refresh_hi192.js",
+    "sync-changelog": "node scripts/sync_changelog.js"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
