@@ -194,6 +194,20 @@ const env = {
   GENERIC_UA: process.env.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 };
 
+// Host-header allowlist: the caller-controlled Host must never reach the
+// Request URL construction (SSRF / host-header injection, Sonar S5144) or
+// the manifest URLs the worker builds from url.host. Unknown hosts fall
+// back to the loopback name; the status subdomain stays allowlisted so its
+// redirect to /status keeps working.
+const ALLOWED_HOSTS = new Map();
+for (const h of ['addon.palv.org', 'status-addon.palv.org', `localhost:${PORT}`, `127.0.0.1:${PORT}`]) {
+  ALLOWED_HOSTS.set(h, h);
+}
+try {
+  const publicHost = new URL(env.PUBLIC_BASE_URL).host.toLowerCase();
+  if (publicHost) ALLOWED_HOSTS.set(publicHost, publicHost);
+} catch { /* PUBLIC_BASE_URL unset/invalid: static allowlist only */ }
+
 const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
 
 const server = http.createServer(async (req, res) => {
@@ -250,6 +264,7 @@ const server = http.createServer(async (req, res) => {
     let host = (isLoopback ? req.headers['x-forwarded-host'] : null) || req.headers.host || `localhost:${PORT}`;
     if (Array.isArray(host)) host = host[0];
     if (typeof host === 'string' && host.includes(',')) host = host.split(',')[0].trim();
+    const safeHost = ALLOWED_HOSTS.get(String(host).toLowerCase()) || `localhost:${PORT}`;
 
     const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers)) {
@@ -260,6 +275,7 @@ const server = http.createServer(async (req, res) => {
         headers.set(key, value);
       }
     }
+    headers.set('host', safeHost);
     headers.set('cf-connecting-ip', clientIp);
     headers.set('x-forwarded-for', clientIp);
     headers.set('x-request-id', requestId);
@@ -281,7 +297,18 @@ const server = http.createServer(async (req, res) => {
       init.body = Buffer.concat(chunks);
     }
 
-    const request = new Request(`${protocol}://${host}${req.url}`, init);
+    // Origin-form paths only: absolute-form (http://evil/...) or
+    // protocol-relative (//evil/...) targets would let the caller pick the
+    // origin the worker sees. Raw whitespace/backslash can smuggle a host
+    // past URL parsing, so reject those too.
+    const rawUrl = req.url || '/';
+    if (!rawUrl.startsWith('/') || rawUrl.startsWith('//') || /[\s\\]/.test(rawUrl)) {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'bad_request', message: 'Invalid request target' }));
+      return;
+    }
+    const request = new Request(new URL(rawUrl, `${protocol}://${safeHost}`), init);
     const response = await worker.fetch(request, env);
 
     res.statusCode = response.status;

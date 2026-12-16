@@ -52,6 +52,9 @@ check('adapter uses getSetCookie array', serverSrc.includes('getSetCookie()') &&
   check('getSetCookie returns every cookie separately',
     typeof h.getSetCookie === 'function' && h.getSetCookie().length === 2);
 }
+check('host header is allowlisted before Request construction',
+  serverSrc.includes('ALLOWED_HOSTS.get(String(host).toLowerCase())') &&
+  serverSrc.includes('new URL(rawUrl, `${protocol}://${safeHost}`)'));
 check('mirrors come only from env', serverSrc.includes('METING_MIRRORS: splitList(process.env.METING_MIRRORS)'));
 
 // ── Tracked-file sweep: dead sources, tracking, hardcoded mirrors ──────────
