@@ -49,7 +49,7 @@ async function searchTracks(query, limit) {
     for (const file of files) {
       if (tracks.length >= max) break;
       if (!file || typeof file.name !== 'string' || !file.name.toLowerCase().endsWith('.flac')) continue;
-      const duration = Math.round(parseFloat(file.length || '0'));
+      const duration = Math.round(Number.parseFloat(file.length || '0'));
       if (!(duration > 20)) continue;
       tracks.push({
         id: trackId(doc.identifier, file.name),
@@ -87,7 +87,7 @@ async function getTrackStreamUrl(id) {
       title: String(file.title || parsed.fileName.replace(/\.flac$/i, '')).replace(/_/g, ' '),
       artist: 'Classical Archive',
       album: 'Classical Archive',
-      duration: Math.round(parseFloat(file.length || '0')),
+      duration: Math.round(Number.parseFloat(file.length || '0')),
       coverUrl: ARCHIVE + '/services/img/' + encodeURIComponent(parsed.identifier),
       qualities: ['LOSSLESS'],
       audioModes: ['STEREO'],

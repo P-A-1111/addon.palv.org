@@ -113,7 +113,7 @@ async function probe(url) {
     const tracks = verified.map(({ f, h }) => ({
       file: f.name,
       title: String(f.title || f.name.replace(/\.flac$/i, '').replace(/[_-]+/g, ' ')).trim(),
-      duration: Math.round(parseFloat(f.length || '0')) || 0,
+      duration: Math.round(Number.parseFloat(f.length || '0')) || 0,
       sampleRate: h.sampleRate,
       bitDepth: h.bitDepth
     }));

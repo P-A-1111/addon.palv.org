@@ -244,8 +244,8 @@ function hexDecode(hex: string): string | null {
   if (hex.length % 2 !== 0) return null;
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) {
-    const byte = parseInt(hex.slice(i, i + 2), 16);
-    if (isNaN(byte)) return null;
+    const byte = Number.parseInt(hex.slice(i, i + 2), 16);
+    if (Number.isNaN(byte)) return null;
     bytes[i / 2] = byte;
   }
   return new TextDecoder().decode(bytes);
@@ -383,9 +383,9 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   const parts = payload.split('|');
   if (parts.length < 3) return null;
   const discordId = parts[1];
-  const exp = parseInt(parts[2], 10);
+  const exp = Number.parseInt(parts[2], 10);
   const nowSec = Math.floor(Date.now() / 1000);
-  if (isNaN(exp) || nowSec > exp) return null;
+  if (Number.isNaN(exp) || nowSec > exp) return null;
 
   const expectedSign = await getHmacSignature(payload, secret + TOKEN_SALT_V4);
   if (!safeEqual(expectedSign, sign)) return null;
@@ -405,13 +405,13 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   if (env?.BITCHORD_KV) {
     try {
       const uVal = await env.BITCHORD_KV.get(`revoked_user:${discordId}`);
-      if (uVal) userRevokedAt = parseInt(uVal, 10) || 0;
+      if (uVal) userRevokedAt = Number.parseInt(uVal, 10) || 0;
     } catch {}
   }
   if (!userRevokedAt && env?.DB) {
     try {
       const uRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = ?`).bind(`revoked_user_${discordId}`).first() as any;
-      if (uRow?.value) userRevokedAt = parseInt(uRow.value, 10) || 0;
+      if (uRow?.value) userRevokedAt = Number.parseInt(uRow.value, 10) || 0;
     } catch {}
   }
   if (userRevokedAt && issuedAt <= (userRevokedAt + 2)) {
@@ -423,13 +423,13 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
   if (env?.BITCHORD_KV) {
     try {
       const gVal = await env.BITCHORD_KV.get('setting:tokens_revoked_at');
-      if (gVal) globalRevokedAt = parseInt(gVal, 10) || 0;
+      if (gVal) globalRevokedAt = Number.parseInt(gVal, 10) || 0;
     } catch {}
   }
   if (!globalRevokedAt && env?.DB) {
     try {
       const revokedRow = await env.DB.prepare(`SELECT value FROM system_settings WHERE key = 'tokens_revoked_at'`).first() as any;
-      if (revokedRow?.value) globalRevokedAt = parseInt(revokedRow.value, 10) || 0;
+      if (revokedRow?.value) globalRevokedAt = Number.parseInt(revokedRow.value, 10) || 0;
     } catch {}
   }
   if (globalRevokedAt && issuedAt <= (globalRevokedAt + 2)) {
@@ -482,8 +482,8 @@ async function verifyCheckpointToken(token: string, secret: string): Promise<str
   const parts = payload.split('|');
   if (parts.length < 3) return null;
   const discordId = parts[1];
-  const exp = parseInt(parts[2], 10);
-  if (isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
+  const exp = Number.parseInt(parts[2], 10);
+  if (Number.isNaN(exp) || Math.floor(Date.now() / 1000) > exp) return null;
 
   const expectedSign = await getHmacSignature(payload, secret);
   if (!safeEqual(expectedSign, sign)) return null;
@@ -499,8 +499,8 @@ function getTokenRemainingHours(token: string): number {
     if (!payload || !payload.includes('|')) return 24;
     const parts = payload.split('|');
     const expStr = parts[parts.length - 1];
-    const exp = parseInt(expStr, 10);
-    if (isNaN(exp)) return 24;
+    const exp = Number.parseInt(expStr, 10);
+    if (Number.isNaN(exp)) return 24;
     const remainingSeconds = (exp + 43200) - Math.floor(Date.now() / 1000);
     const hours = Math.ceil(remainingSeconds / 3600);
     return Math.max(1, Math.min(24, hours));
@@ -517,8 +517,8 @@ function getTokenRemainingDetail(token: string): { remainingSeconds: number; hou
     if (!payload || !payload.includes('|')) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
     const parts = payload.split('|');
     const expStr = parts[parts.length - 1];
-    const exp = parseInt(expStr, 10);
-    if (isNaN(exp)) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
+    const exp = Number.parseInt(expStr, 10);
+    if (Number.isNaN(exp)) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
     const effectiveExp = exp <= (Math.floor(Date.now() / 1000) + 43200) ? (exp + 43200) : exp;
     const remainingSeconds = effectiveExp - Math.floor(Date.now() / 1000);
     if (remainingSeconds <= 0) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
@@ -1094,7 +1094,7 @@ async function executeSearch(query: string, env?: Env): Promise<any[]> {
           if (!meta) return;
           const flacs = (Array.isArray(meta?.files) ? meta.files : []).filter((f: any) => typeof f.name === 'string' && f.name.toLowerCase().endsWith('.flac'));
           for (const f of flacs.slice(0, 2)) {
-            const len = parseFloat(f.length || '0');
+            const len = Number.parseFloat(f.length || '0');
             if (len > 20) {
               const title = (f.title || f.name.replace(/\.flac$/i, '')).replace(/_/g, ' ');
               const artist = Array.isArray(doc.creator) ? doc.creator.join(', ') : (doc.creator || 'Classical Symphony Orchestra');
@@ -1154,7 +1154,7 @@ function parseIpv6(host: string): number[] | null {
     const groups: number[] = [];
     for (const g of text.split(':')) {
       if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      groups.push(parseInt(g, 16));
+      groups.push(Number.parseInt(g, 16));
     }
     return groups;
   };
@@ -2011,8 +2011,8 @@ function renderDashboardHtml(
         function renderFlip(elId, val, minDigits) {
             var el = document.getElementById(elId);
             if (!el) return;
-            var num = parseInt(val, 10);
-            if (isNaN(num) || num < 0) num = 0;
+            var num = Number.parseInt(val, 10);
+            if (Number.isNaN(num) || num < 0) num = 0;
             var str = String(num);
             if (minDigits && str.length < minDigits) {
                 str = str.padStart(minDigits, '0');
@@ -2300,7 +2300,7 @@ function renderAdminUserRows(users: any[], bans: string[], ipBans: string[], now
     } else {
       let avatarUrl = u.avatar;
       if (!avatarUrl || !avatarUrl.startsWith('http')) {
-        const defIdx = Math.abs(parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
+        const defIdx = Math.abs(Number.parseInt((u.id || '0').slice(-4), 10) || 0) % 5;
         avatarUrl = `https://cdn.discordapp.com/embed/avatars/${defIdx}.png`;
       }
       avatarHtml = `<img src="${escHtml(safeAvatarUrl(avatarUrl))}" style="width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,0.12);" alt="avatar">`;
@@ -3291,7 +3291,7 @@ export default {
       try {
         const token = url.searchParams.get('token') || request.headers.get('x-bitchord-token');
         const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
-        const limit = Math.min(parseInt(url.searchParams.get('limit') || '50'), 100);
+        const limit = Math.min(Number.parseInt(url.searchParams.get('limit') || '50'), 100);
         
         if (!discordId && !env?.DB) {
           return new Response(JSON.stringify({ success: true, sessions: [] }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
@@ -3504,7 +3504,7 @@ export default {
       registrationClosed = regVal === '1';
 
       const tokVal = await getSystemSetting(env, 'tokens_revoked_at', '0');
-      if (tokVal) tokensRevokedAt = parseInt(tokVal, 10) || 0;
+      if (tokVal) tokensRevokedAt = Number.parseInt(tokVal, 10) || 0;
 
       const dmcaVal = await getSystemSetting(env, 'dmca_ids', '');
       const dmcaIds = dmcaVal.split(/[\s,;]+/).filter(Boolean);
@@ -3730,7 +3730,7 @@ export default {
           if (isLoginAttempt) {
             const rlKey = 'admin_login_rl:' + clientIp;
             let rlCount = 0;
-            try { rlCount = parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
+            try { rlCount = Number.parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
             if (rlCount >= 5) {
               return new Response(renderAdminHtml([], [], [], 'Too many attempts. Try again in 15 minutes.', false), {
                 status: 429,
@@ -4051,7 +4051,7 @@ export default {
         if (typeof caches !== 'undefined' && (caches as any).default?.delete) {
           try { await (caches as any).default.delete(); } catch {}
         }
-        const curCv = parseInt(await getSystemSetting(env, 'cache_version', '1'), 10) || 1;
+        const curCv = Number.parseInt(await getSystemSetting(env, 'cache_version', '1'), 10) || 1;
         const nextCv = String(curCv + 1);
         await setSystemSetting(env, 'cache_version', nextCv);
         return redirectAdmin(`Cache purged. Cache version is now v${nextCv}.`);
@@ -4446,7 +4446,7 @@ export default {
       const nowMs = Date.now();
       const rlKey = 'ticket_rl:' + discordId;
       let last = 0;
-      try { last = parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
+      try { last = Number.parseInt((await env.BITCHORD_KV?.get(rlKey)) || '0', 10) || 0; } catch {}
       if (nowMs - last < 60000) {
         return new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
       }
