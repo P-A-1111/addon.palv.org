@@ -6,7 +6,16 @@ function encodeClassicalId(id: string, file: string): string {
   const bytes = new TextEncoder().encode(`${id}|${file}`);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/={1,2}$/, '');
+}
+
+// Linear slash trim: /^\/+|\/+$/g backtracks super-linearly (Sonar S8786).
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === '/') start++;
+  while (end > start && value[end - 1] === '/') end--;
+  return value.slice(start, end);
 }
 
 function decodeClassicalId(payload: string): string {
@@ -168,7 +177,7 @@ function base64UrlEncodeText(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/={1,2}$/, '');
 }
 
 function base64UrlDecodeText(value: string): string | null {
@@ -3034,7 +3043,7 @@ function isRateLimited(key: string, limit: number = 100): boolean {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    let path = url.pathname.replace(/^\/+|\/+$/g, '');
+    let path = trimSlashes(url.pathname);
     // Strip token prefix (50+ hex chars) from path for routing
     path = path.replace(/^[a-f0-9]{50,}\//i, '');
     const secret = env.TOKEN_SECRET || "";
@@ -3328,7 +3337,7 @@ export default {
         return buildBlockedJsonResponse(ipBanned ? 'IP blocked for abuse' : vpnCheck.reason);
       }
 
-      const rawParts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
+      const rawParts = trimSlashes(url.pathname).split('/');
       const parts = path.split('/');
       const pathToken = (rawParts[0] && rawParts[0].length >= 50) ? rawParts[0] : (parts.length > 1 ? parts[0] : '');
       const queryToken = url.searchParams.get('token') || '';
@@ -3336,7 +3345,7 @@ export default {
       const headerToken = request.headers.get('x-bitchord-token') || '';
       const headerKey = request.headers.get('x-bitchord-key') || request.headers.get('x-addon-key') || '';
       const authHeader = request.headers.get('authorization') || '';
-      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const bearerMatch = authHeader.match(/^Bearer\s+(\S+)$/i);
       const bearerVal = bearerMatch ? bearerMatch[1].trim() : '';
       const cookies = parseCookies(request.headers.get('cookie'));
       const cookieToken = cookies.palv_token || '';
@@ -4576,7 +4585,7 @@ export default {
     }
 
     // ── Tokenized / Public BitChord API Routes ───────────────────────────
-    const rawPathParts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
+    const rawPathParts = trimSlashes(url.pathname).split('/');
     const pathParts = path.split('/');
     const urlTokenPrefix = rawPathParts[0] && rawPathParts[0].length >= 50 ? rawPathParts[0] : '';
     const queryToken = url.searchParams.get('token') || '';
@@ -4584,7 +4593,7 @@ export default {
     const headerToken = request.headers.get('x-bitchord-token') || '';
     const headerKey = request.headers.get('x-bitchord-key') || request.headers.get('x-addon-key') || '';
     const authHeader = request.headers.get('authorization') || '';
-    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const bearerMatch = authHeader.match(/^Bearer\s+(\S+)$/i);
     const bearerVal = bearerMatch ? bearerMatch[1].trim() : '';
     const reqCookies = parseCookies(request.headers.get('cookie'));
     const cookieToken = reqCookies.palv_token || '';
