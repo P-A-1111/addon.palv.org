@@ -125,8 +125,13 @@ check('index has no showcase fields',
         addCsrf: () => {},
         t: 'csrf',
         URL
-      });
-      vm.runInContext(m[0], context);
+      }, { codeGeneration: { strings: false, wasm: false } });
+      // Sonar S1523 reviewed: m[0] is this repo's own admin confirm handler
+      // extracted from src/index.ts above, executed only against the stubbed
+      // globals in this sandbox. No user input reaches it, and code
+      // generation inside the context is disabled so the snippet cannot
+      // eval further code.
+      vm.runInContext(m[0], context); // NOSONAR
       const handler = documentStub.handler;
       handler(event);
       return calls;
