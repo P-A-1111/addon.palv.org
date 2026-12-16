@@ -1581,3 +1581,16 @@ body{background-image:radial-gradient(56vw 56vw at -18vw -28vw,rgba(255,255,255,
 .hero-by{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin-top:12px;color:#a1a1aa;font-size:.82rem;font-weight:600;letter-spacing:.16em;line-height:1}
 .hero-by svg{width:60px;height:auto;display:block;opacity:.96}
 @media(max-width:640px){.brand-lockup{align-items:center;margin:0 auto;padding:2px 4px}.brand-name{font-size:1rem}.brand-by{justify-content:center}.brand-by svg{width:32px}.hero-by{margin-top:10px;font-size:.78rem}.hero-by svg{width:54px}}
+
+/* Mobile layout fix: sticky pill top bar wrapped over content */
+@media (max-width:640px){
+  .top-bar{position:static;border-radius:20px;padding:.75rem;gap:.6rem;margin-bottom:1.1rem}
+  .brand-lockup{margin:0}
+  .badge-bar{max-width:100%;flex-wrap:wrap;justify-content:center}
+  .nav-links{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+  .nav-links a{justify-content:center;min-height:44px}
+  .hero-by{margin-top:.35rem;margin-bottom:.55rem}
+  .credits{margin:0 0 .65rem;line-height:1.5}
+  .flip-counter-container{grid-template-columns:1fr 1fr!important}
+  h1{margin-bottom:.35rem}
+}
