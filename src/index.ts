@@ -1,4 +1,4 @@
-import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, HI192_JSON, MODULES } from './assets';
+import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, SW_JS, HI192_JSON, MODULES } from './assets';
 
 // Archive track IDs must be URL-path safe: base64url, not plain base64
 // (/ and + would break /stream path parsing).
@@ -88,6 +88,8 @@ export interface Env {
   GENERIC_UA?: string;
   CHECKPOINT_START_URL?: string;
   ARTWORK_PROXY_URL?: string;
+  VAPID_PUBLIC_KEY?: string;
+  ADS_TXT_LINE?: string;
 }
 
 declare global {
@@ -717,7 +719,7 @@ async function cleanupOldData(env: Env | undefined): Promise<void> {
   if (now - lastDataCleanup < 3600) return;
   lastDataCleanup = now;
   try {
-    await pruneActivity(env, `action = 'search'`, now - RETENTION_SEARCH_SEC);
+    await pruneActivity(env, `action IN ('search', 'ping')`, now - RETENTION_SEARCH_SEC);
     const prunedStreams = await pruneActivity(env, `action = 'stream'`, now - RETENTION_STREAM_SEC);
     if (prunedStreams > 0) {
       try {
@@ -727,6 +729,8 @@ async function cleanupOldData(env: Env | undefined): Promise<void> {
     }
     // Optional table: absence in the DB is silent by design.
     try { await env.DB.prepare(`DELETE FROM session_history WHERE expires_at < ? AND created_at < ?`).bind(now, now - RETENTION_STREAM_SEC).run(); } catch {}
+    try { await env.DB.prepare(`DELETE FROM push_subscriptions WHERE created_at < ?`).bind(now - RETENTION_STREAM_SEC).run(); } catch {}
+    try { await env.DB.prepare(`DELETE FROM trending_tracks WHERE expires_at < ?`).bind(now).run(); } catch {}
   } catch (e) {
     console.error('cleanupOldData error:', e);
   }
@@ -738,7 +742,7 @@ async function trackUserActivity(
   discordId: string,
   clientIp: string,
   country: string,
-  action: 'manifest' | 'search' | 'stream',
+  action: 'manifest' | 'search' | 'stream' | 'ping',
   extra?: string,
   userAgent: string = '',
   referrer: string = '',
@@ -750,7 +754,24 @@ async function trackUserActivity(
   // 1. D1 Primary Storage
   if (env?.DB) {
     try {
-      {
+      if (action === 'ping') {
+        // Real RTT sample, validated by the report_ping handler.
+        const latMs = Math.max(5, Math.min(1000, Math.round(Number(extra) || 0)));
+        if (latMs >= 5) {
+          await env.DB.prepare(`
+            INSERT INTO user_activity (user_id, action, query_or_track, platform, latency_ms, referrer, timestamp)
+            VALUES (?, 'ping', '', '', ?, '', ?)
+          `).bind(discordId, latMs, now).run();
+        }
+        await env.DB.prepare(`
+          INSERT INTO users (id, username, created_at, last_active, last_ip, country, os, client_type, requests)
+          VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, 0)
+          ON CONFLICT(id) DO UPDATE SET
+            last_active = ?3,
+            last_ip = ?4,
+            country = ?5
+        `).bind(discordId, discordId, now, clientIp || '127.0.0.1', country, os, client).run();
+      } else {
         // Stream sessions deduplicated within 120s to prevent rapid buffer/range inflation
         const dedupeSec = action === 'stream' ? 120 : 5;
         const recentDup = await env.DB.prepare(`
@@ -803,9 +824,10 @@ async function trackUserActivity(
       data.last_country = country;
       data.os = os;
       data.client = client;
-      data.requests = (data.requests || 0) + 1;
+      if (action !== 'ping') data.requests = (data.requests || 0) + 1;
       if (action === 'search' && extra) data.last_search = extra;
       if (action === 'stream' && extra) data.last_stream = extra;
+      if (action === 'ping' && extra) data.latency_ms = Number.parseInt(extra, 10) || data.latency_ms;
 
       await env.BITCHORD_KV.put(key, JSON.stringify(data), { expirationTtl: 86400 * 30 });
     } catch {}
@@ -3104,6 +3126,20 @@ export default {
       });
     }
 
+    // Latency telemetry reported by the dashboard. Token travels in a
+    // header, never the query string, so it cannot leak into logs/caches.
+    if (url.searchParams.get('action') === 'report_ping' && request.method === 'POST') {
+      const latNum = Number(url.searchParams.get('latency'));
+      const token = request.headers.get('x-bitchord-token') || '';
+      if (token && Number.isFinite(latNum) && latNum >= 5 && latNum <= 1000) {
+        const dId = await verifyDiscordToken(token, secret, env);
+        if (dId) {
+          await trackUserActivity(env, dId, clientIp, country, 'ping', String(Math.round(latNum)), request.headers.get('user-agent') || '', request.headers.get('referer') || '', 'ping');
+        }
+      }
+      return new Response('ok', { headers: { 'Cache-Control': 'no-store', ...corsHeaders } });
+    }
+
     // 🔄 Renew Token (Early Renewal - extends session by 24h from now)
     if (url.searchParams.get('action') === 'renew_token' && request.method === 'POST') {
       const token = url.searchParams.get('token');
@@ -3293,6 +3329,129 @@ export default {
           headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders }
         });
       }
+    }
+
+    // ── Changelog API (restored) ────────────────────────────────────────────
+    if (path === 'api/changelog' || path === 'changelog.json') {
+      try {
+        if (env?.DB) {
+          const rows = await env.DB.prepare(`
+            SELECT version, type, title, body, commit_hash, committed_at
+            FROM changelog
+            ORDER BY committed_at DESC
+            LIMIT 50
+          `).all();
+          const scrub = (s: any) => String(s || '').replace(/signed-route/gi, 'signed route');
+          return new Response(JSON.stringify({ success: true, entries: (rows.results || []).map((e: any) => ({ ...e, title: scrub(e.title), body: scrub(e.body) })) }), {
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders }
+          });
+        }
+      } catch (e) {
+        console.error('Changelog API error:', e);
+      }
+      return new Response(JSON.stringify({ success: true, entries: [] }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders }
+      });
+    }
+
+    // ── Trending API (restored, stats-only) ─────────────────────────────────
+    // Computed from local stream activity. Tracks are never re-uploaded
+    // to file hosts and no direct mirror URL is exposed here.
+    if (path === 'api/trending') {
+      try {
+        let tracks: any[] = [];
+        if (env?.DB) {
+          const rows = await env.DB.prepare(`
+            SELECT query_or_track AS track_id, platform, COUNT(*) AS plays,
+                   COUNT(DISTINCT user_id) AS listeners, MAX(timestamp) AS last_played
+            FROM user_activity
+            WHERE action = 'stream' AND timestamp >= ? - 604800 AND query_or_track != ''
+            GROUP BY query_or_track, platform
+            ORDER BY plays DESC, listeners DESC
+            LIMIT 50
+          `).bind(Math.floor(Date.now() / 1000)).all();
+          tracks = rows.results || [];
+        }
+        return new Response(JSON.stringify({ success: true, mode: 'stats-only', tracks }), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60, s-maxage=60', ...corsHeaders }
+        });
+      } catch (e) {
+        console.error('Trending API error:', e);
+        return new Response(JSON.stringify({ success: true, mode: 'stats-only', tracks: [] }), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders }
+        });
+      }
+    }
+
+    // ── Push API (restored): subscribe / unsubscribe / VAPID public key ─────
+    if (path === 'api/push/subscribe' && request.method === 'POST') {
+      try {
+        const body: any = await request.json().catch(() => ({}));
+        const endpoint = String(body.endpoint || '');
+        const token = request.headers.get('x-bitchord-token') || '';
+        const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
+        if (!discordId) {
+          return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        let endpointOk = false;
+        try {
+          const u = new URL(endpoint);
+          endpointOk = u.protocol === 'https:' && !isPrivateOrReservedHost(u.hostname);
+        } catch { endpointOk = false; }
+        if (!endpointOk) {
+          return new Response(JSON.stringify({ error: 'invalid_endpoint' }), { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        if (env?.DB) {
+          await env.DB.prepare(`
+            INSERT OR REPLACE INTO push_subscriptions (discord_id, endpoint, p256dh, auth, user_agent, fingerprint, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(discordId, endpoint, body.keys?.p256dh || null, body.keys?.auth || null,
+            String(body.userAgent || '').slice(0, 200), String(body.fingerprint || '').slice(0, 128),
+            Math.floor(Date.now() / 1000)).run();
+        }
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders } });
+      } catch (e) {
+        console.error('Push subscribe error:', e);
+        return new Response(JSON.stringify({ error: 'server_error' }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+    }
+
+    if (path === 'api/push/unsubscribe' && request.method === 'POST') {
+      try {
+        const body: any = await request.json().catch(() => ({}));
+        const endpoint = String(body.endpoint || '');
+        const token = request.headers.get('x-bitchord-token') || '';
+        const discordId = token ? await verifyDiscordToken(token, secret, env) : null;
+        if (!discordId) {
+          return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+        }
+        if (env?.DB && endpoint) {
+          await env.DB.prepare(`DELETE FROM push_subscriptions WHERE discord_id = ? AND endpoint = ?`).bind(discordId, endpoint).run();
+        }
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders } });
+      } catch (e) {
+        console.error('Push unsubscribe error:', e);
+        return new Response(JSON.stringify({ error: 'server_error' }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
+      }
+    }
+
+    if (path === 'api/push/vapid-public-key') {
+      return new Response(JSON.stringify({ success: true, publicKey: env?.VAPID_PUBLIC_KEY || '' }), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400', ...corsHeaders }
+      });
+    }
+
+    if (path === 'sw.js') {
+      return new Response(SW_JS, {
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Service-Worker-Allowed': '/', ...corsHeaders }
+      });
+    }
+
+    // ads.txt: publisher line is deployment config from env, never in repo.
+    if (path === 'ads.txt') {
+      return new Response((env?.ADS_TXT_LINE || '') + '\n', {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400', ...corsHeaders }
+      });
     }
 
     // Session history (the signed-in user's own sessions)

@@ -9,7 +9,8 @@
 // - OAuth callback never clears another attempt's state cookie
 // - Node adapter delivers every Set-Cookie header
 // - SSRF: IPv4-mapped IPv6 and private redirect targets are rejected
-// - no dead sources / tracking / hardcoded mirrors in tracked files
+// - no dead sources / hardcoded mirrors in tracked files; restored
+//   modules, changelog, trending, push and tracking stay wired
 // - manifest/index contract shape
 const fs = require('fs');
 const path = require('path');
@@ -71,10 +72,10 @@ function trackedFiles(dir, out = []) {
   return out;
 }
 const files = trackedFiles(ROOT);
-const deadPattern = /telegram|fuckingfast|joox|report_ping|instant\.page|tracking\.js/i;
+const deadPattern = /telegram|fuckingfast|joox|instant\.page/i;
 const deadHits = files.filter(f => deadPattern.test(fs.readFileSync(f, 'utf8')))
   .map(f => path.relative(ROOT, f));
-check('no dead source/tracking references in tracked files', deadHits.length === 0, deadHits.join(', '));
+check('no dead source references in tracked files', deadHits.length === 0, deadHits.join(', '));
 
 // Mirror-shaped URLs: a meting endpoint baked into source. The variable
 // name is fine; a URL with a meting path is not. Values are never printed.
@@ -91,8 +92,11 @@ check('manifest id/version/resources contract',
   JSON.stringify(manifest.resources) === JSON.stringify(['search', 'stream', 'isrc']));
 check('manifest has no dead-source fields', !('telegram' in manifest) && !('ffast' in manifest) && !('contributors' in manifest));
 const modules = index['category:music'] || [];
-check('index lists exactly the Classical module',
-  modules.length === 1 && modules[0].id === 'classical' && modules[0].download === 'modules/classical.js');
+check('index lists the restored modules',
+  modules.length === 18 && modules.some(m => m.id === 'classical') &&
+  modules.every(m => m.download === 'modules/' + m.id + '.js' &&
+    fs.existsSync(path.join(ROOT, m.download))),
+  modules.map(m => m.id).join(','));
 check('index has no showcase fields',
   !('tags' in index) && !('trusted' in index) && !('featured' in index) && !('lastUpdated' in index));
 
@@ -215,15 +219,21 @@ async function behavioral() {
   const man = await (await call('/manifest.json')).json();
   check('manifest route serves contract', man.id === 'bitchord-gateway' && Array.isArray(man.resources));
   const idx = await (await call('/index.json')).json();
-  check('index route serves one module', (idx['category:music'] || []).length === 1);
+  check('index route serves restored modules', (idx['category:music'] || []).length === 18);
   const mod = await call('/modules/classical.js');
   check('classical module route is 200', mod.status === 200);
+  const mod2 = await call('/modules/georgeblood.js');
+  check('restored module route is 200', mod2.status === 200);
   const dead = await call('/modules/joox.js');
   check('dead module route is 404', dead.status === 404);
-  for (const p of ['/api/trending', '/api/changelog', '/api/push/vapid-public-key', '/ads.txt']) {
+  for (const p of ['/api/trending', '/api/changelog', '/api/push/vapid-public-key']) {
     const r = await call(p);
-    check('removed route ' + p + ' is not 200 JSON', r.status !== 200 || !(await r.clone().text()).includes('"success"'));
+    check('restored route ' + p + ' is 200 JSON', r.status === 200 && (await r.clone().text()).includes('"success"'));
   }
+  const ads = await call('/ads.txt');
+  check('ads.txt route is 200 text', ads.status === 200 && (ads.headers.get('content-type') || '').includes('text/plain'));
+  const sw = await call('/sw.js');
+  check('service worker route is 200', sw.status === 200 && (await sw.text()).includes('addEventListener'));
 
   // Admin login, then CSRF behavior
   const login = await call('/admin', {

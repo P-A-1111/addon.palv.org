@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_last_active ON users(last_active);
+CREATE INDEX IF NOT EXISTS idx_users_country ON users(country);
+CREATE INDEX IF NOT EXISTS idx_users_os ON users(os);
 
 CREATE TABLE IF NOT EXISTS user_activity (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,3 +70,45 @@ CREATE TABLE IF NOT EXISTS user_tokens (
   token TEXT,
   expires_at INTEGER
 );
+
+-- Restored features (2026-12-16): trending stats, changelog and push.
+-- trending_tracks is kept for compatibility; trending is computed from
+-- user_activity and tracks are not re-uploaded to file hosts.
+CREATE TABLE IF NOT EXISTS trending_tracks (
+  track_id TEXT PRIMARY KEY,
+  title TEXT,
+  artist TEXT,
+  direct_url TEXT NOT NULL,
+  host_provider TEXT NOT NULL,
+  hits INTEGER DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  artwork_url TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_trending_expires_at ON trending_tracks(expires_at);
+
+CREATE TABLE IF NOT EXISTS changelog (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  version TEXT,
+  type TEXT,
+  title TEXT NOT NULL,
+  body TEXT,
+  commit_hash TEXT UNIQUE,
+  committed_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_changelog_committed_at ON changelog(committed_at);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT,
+  auth TEXT,
+  user_agent TEXT,
+  fingerprint TEXT,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_discord ON push_subscriptions(discord_id);

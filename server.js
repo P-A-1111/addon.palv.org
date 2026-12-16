@@ -149,6 +149,7 @@ setInterval(() => pruneMemoryCache(), 60_000).unref();
 
 const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
 const workerModule = require('./dist/worker_bundle.js');
+const { trackResponse } = require('./tracking.js');
 const worker = workerModule.default || workerModule;
 
 const PORT = Number.parseInt(process.env.PORT || '3300', 10);
@@ -190,6 +191,8 @@ const env = {
   METING_MIRRORS: splitList(process.env.METING_MIRRORS),
   CHECKPOINT_START_URL: process.env.CHECKPOINT_START_URL || '',
   ARTWORK_PROXY_URL: process.env.ARTWORK_PROXY_URL || '',
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || '',
+  ADS_TXT_LINE: process.env.ADS_TXT_LINE || '',
   DMCA_BLOCKLIST: new Set(splitList(process.env.DMCA_IDS)),
   GENERIC_UA: process.env.GENERIC_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 };
@@ -211,6 +214,7 @@ try {
 const SENSITIVE_REGEX = /\.(db|sqlite\d*|sql|bak|log|env|ini|conf|ya?ml|pem|key|pyc|sh|tar|gz|zip)($|\?)/i;
 
 const server = http.createServer(async (req, res) => {
+  trackResponse(req, res);
   const startTime = Date.now();
   const requestId = crypto.randomBytes(8).toString('hex');
 

@@ -2,8 +2,8 @@
 
 BitChord addon gateway running at [addon.palv.org](https://addon.palv.org).
 Discord sign-in issues a personal 24-hour manifest with three resources:
-`search`, `stream` and `isrc`. A module index (`index.json`) offers one
-standalone module, Classical Archive.
+`search`, `stream` and `isrc`. A module index (`index.json`) offers 18 standalone modules: Internet
+Archive collections, Audius, Arweave Audio and LibriVox.
 
 Part of the [P-A-1111](https://github.com/P-A-1111) organization.
 
@@ -16,11 +16,21 @@ delivered file, never from the catalog entry alone.
 | --- | --- | --- |
 | NetEase | Primary catalog search; stream resolved through mirrors configured on the server | The delivered file is probed before any lossless/hi-res label is shown. Some tracks fall back to a lower format. |
 | Classical Archive | Complete FLAC files from Internet Archive classical items (classical queries) | Lossless FLAC. Hi-res only when the file header proves it. |
+| Archive collections | Great 78, National Jukebox, IMSLP, CPDL, Gardner, Piano Society, BlocSonic, Kahvi, ccMixter, Thinner, Bandcamp independent, Mod Archive, HVSC (standalone modules) | Format from the delivered file; no hi-res claim without proof. |
+| Audius / Arweave / LibriVox | Independent artists, Arweave audio transactions, public-domain audiobooks (standalone modules) | Audius is not lossless; Arweave format from transaction type; LibriVox is MP3. |
 | Hi-Res Archive Catalog | Small local catalog (`config/hi192.json`) of Archive FLAC files | 24-bit/192 kHz verified from the STREAMINFO header at catalog build time. |
 
-Removed on purpose: sources that were broken, showcase-only, preview-only
-or mismatched tracks are not listed anywhere as active. There is no Atmos
-source, and nothing is labeled hi-res by default.
+Removed on purpose: the old file-host mirror and chat-channel integrations
+are out, and commercial
+catalog resolvers without a license are not listed as active modules.
+There is no Atmos source, and nothing is labeled hi-res by default.
+
+Restored features: `/api/changelog`, stats-only `/api/trending` (computed
+from local stream activity; tracks are never re-uploaded to file hosts),
+Web Push subscription endpoints with the VAPID public key from env, a
+service worker (`/sw.js`), latency telemetry (`report_ping`), optional
+self-hosted Plausible pageview tracking (`tracking.js`, endpoint from
+env) and `/ads.txt` served from env.
 
 ## Install and run
 
@@ -56,7 +66,13 @@ Two rules that matter:
 API shape (token required for search/stream/isrc):
 
 - `GET /<token>/manifest.json` — personal manifest (`search`, `stream`, `isrc`)
-- `GET /index.json` — module index (Classical Archive module)
+- `GET /index.json` — module index (18 standalone modules)
+
+- `GET /api/changelog` — changelog entries
+
+- `GET /api/trending` — trending stats from local stream activity
+
+- `GET /api/push/vapid-public-key` — Web Push VAPID public key (env)
 - `GET /<token>/search?q=...` — track search
 - `GET /<token>/stream/<trackId>` — resolved stream URL with verified quality
 - `GET /<token>/isrc?isrc=...` — ISRC lookup
@@ -71,6 +87,8 @@ API shape (token required for search/stream/isrc):
 | `npm test` | Security and contract tests (`scripts/test_security.js`) |
 | `npm run optimize-db` | SQLite maintenance on `DB_PATH` (or a path argument) |
 | `npm run refresh-hi192` | Rebuild the verified hi-res catalog (`config/hi192.json`) |
+| `npm run sync-changelog` | Sync conventional commits into the changelog table (`DB_PATH`) |
+| `bash scripts/weekly_db_cleanup.sh` | Weekly DB backup + compaction (`DB_PATH`) |
 
 `scripts/build_assets.js` runs as part of the build and embeds the public
 pages, CSS/JS, manifest, index and the Classical module into the bundle.
