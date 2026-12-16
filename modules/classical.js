@@ -21,7 +21,8 @@ function trackId(identifier, fileName) {
 
 function parseTrackId(id) {
   const raw = String(id || '').replace(/^classical[:_]/, '');
-  const decoded = decodeURIComponent(raw);
+  let decoded = '';
+  try { decoded = decodeURIComponent(raw); } catch { return null; }
   const sep = decoded.indexOf('|');
   if (sep <= 0) return null;
   return { identifier: decoded.slice(0, sep), fileName: decoded.slice(sep + 1) };
@@ -37,13 +38,13 @@ async function searchTracks(query, limit) {
     ARCHIVE + '/advancedsearch.php?q=' + search +
     '&fl[]=identifier&fl[]=title&fl[]=creator&rows=' + Math.min(max, 10) + '&output=json'
   );
-  const docs = (data && data.response && data.response.docs) || [];
+  const docs = (data && data.response && Array.isArray(data.response.docs)) ? data.response.docs : [];
   const tracks = [];
 
   await Promise.allSettled(docs.map(async (doc) => {
     if (!doc.identifier || tracks.length >= max) return;
     const meta = await fetchJson(ARCHIVE + '/metadata/' + encodeURIComponent(doc.identifier));
-    const files = (meta && meta.files) || [];
+    const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
     const artist = Array.isArray(doc.creator) ? doc.creator.join(', ') : (doc.creator || 'Unknown artist');
     for (const file of files) {
       if (tracks.length >= max) break;
@@ -73,7 +74,7 @@ async function getTrackStreamUrl(id) {
     throw new Error('Unknown classical track id');
   }
   const meta = await fetchJson(ARCHIVE + '/metadata/' + encodeURIComponent(parsed.identifier));
-  const files = (meta && meta.files) || [];
+  const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
   const file = files.find((f) => f && f.name === parsed.fileName);
   if (!file) throw new Error('FLAC file not found in Archive item');
 
