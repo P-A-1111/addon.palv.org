@@ -1,7 +1,7 @@
 {
   "id": "bitchord-gateway",
   "name": "palv addon",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on the source and track.",
   "author": "palv",
   "allowDownloads": 1,
