@@ -69,7 +69,11 @@ function createSqliteD1(dbPath) {
       // Normalize ?1, ?2 to ? for sqlite if needed, or leave as is
       return new PreparedStatement(sql);
     },
-    async exec(sql) {
+    // Synchronous on purpose: DatabaseSync.exec is sync, and an async
+    // wrapper turned the boot-time schema apply in server.js into a
+    // fire-and-forget promise (unhandled rejection + race, Sonar S9383).
+    // Callers that await the result keep working.
+    exec(sql) {
       return db.exec(sql);
     }
   };
