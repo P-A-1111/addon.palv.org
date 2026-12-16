@@ -166,7 +166,7 @@ try {
   const schemaPath = path.join(__dirname, 'schema.sql');
   if (fs.existsSync(schemaPath)) db.exec(fs.readFileSync(schemaPath, 'utf8'));
 } catch (err) {
-  console.error('[addon] schema apply failed:', err.message);
+  console.error('[addon] schema apply failed:', err instanceof Error ? err.message : 'unknown error');
 }
 const kv = createKvAdapter(db);
 
@@ -241,12 +241,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    let protocol = req.headers['x-forwarded-proto'] || 'http';
+    let protocol = isLoopback ? (req.headers['x-forwarded-proto'] || 'http') : 'http';
     if (Array.isArray(protocol)) protocol = protocol[0];
     if (typeof protocol === 'string' && protocol.includes(',')) protocol = protocol.split(',')[0].trim();
     protocol = (protocol || 'http').replace(/[^a-z]/gi, '');
+    if (protocol !== 'https') protocol = 'http';
 
-    let host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
+    let host = (isLoopback ? req.headers['x-forwarded-host'] : null) || req.headers.host || `localhost:${PORT}`;
     if (Array.isArray(host)) host = host[0];
     if (typeof host === 'string' && host.includes(',')) host = host.split(',')[0].trim();
 
@@ -266,7 +267,17 @@ const server = http.createServer(async (req, res) => {
     const init = { method: req.method, headers };
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
+      let bodyBytes = 0;
+      for await (const chunk of req) {
+        bodyBytes += chunk.length;
+        if (bodyBytes > 1024 * 1024) {
+          res.statusCode = 413;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ error: 'payload_too_large', message: 'Request body too large' }));
+          return;
+        }
+        chunks.push(chunk);
+      }
       init.body = Buffer.concat(chunks);
     }
 
@@ -314,7 +325,7 @@ const server = http.createServer(async (req, res) => {
       latencyMs: Date.now() - startTime
     });
   } catch (err) {
-    logger.error('Server error', { requestId, ipHash: hashedIp, path: rawPath, error: err.message });
+    logger.error('Server error', { requestId, ipHash: hashedIp, path: rawPath, error: err instanceof Error ? err.message : 'unknown error' });
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json');
