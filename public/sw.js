@@ -26,7 +26,7 @@ self.addEventListener('fetch', (event) => {
       const networked = fetch(event.request).then((response) => {
         if (response.ok) {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
         }
         return response;
       }).catch(() => cached);
@@ -67,5 +67,6 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'skipWaiting') self.skipWaiting();
+  if (event.origin !== self.location.origin) return;
+  if (event.data === 'skipWaiting') void self.skipWaiting();
 });
