@@ -51,8 +51,11 @@ async function searchTracks(query, limit) {
   const max = Math.max(1, Math.min(Number(limit) || 20, 50));
   if (!q) return { tracks: [], total: 0 };
   const nodes = await queryTransactions(50);
-  const tracks = nodes.map(buildTrack)
-    .filter((t) => (t.title + ' ' + t.artist).toLowerCase().includes(q))
+  const words = q.split(/\s+/).filter(Boolean);
+  const tracks = nodes
+    .filter((n) => tagValue(n, 'title') || tagValue(n, 'artist'))
+    .map(buildTrack)
+    .filter((t) => words.every((w) => (t.title + ' ' + t.artist).toLowerCase().includes(w)))
     .slice(0, max);
   return { tracks, total: tracks.length };
 }

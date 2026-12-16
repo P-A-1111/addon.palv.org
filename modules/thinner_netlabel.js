@@ -7,7 +7,7 @@
 
 const ARCHIVE = 'https://archive.org';
 const PREFIX = 'thinner_netlabel_';
-const COLLECTION_QUERY = "(creator:(thinner) OR subject:(\"thinner netlabel\" OR \"dub techno\"))";
+const COLLECTION_QUERY = "(subject:(\"thinner netlabel\"))";
 const ALBUM = "Thinner";
 
 async function fetchJson(url) {
@@ -51,7 +51,7 @@ async function searchTracks(query, limit) {
   const q = String(query || '').trim().replace(/["\\]/g, ' ');
   const max = Math.max(1, Math.min(Number(limit) || 20, 50));
   if (!q) return { tracks: [], total: 0 };
-  const search = COLLECTION_QUERY + ' AND (format:FLAC OR format:"VBR MP3" OR mediatype:audio) AND (' + q + ')';
+  const search = COLLECTION_QUERY + ' AND mediatype:audio AND (' + q + ')';
   const data = await fetchJson(
     ARCHIVE + '/advancedsearch.php?q=' + encodeURIComponent(search) +
     '&fl[]=identifier&fl[]=title&fl[]=creator&rows=' + max + '&output=json'
