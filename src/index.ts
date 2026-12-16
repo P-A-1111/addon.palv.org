@@ -2004,8 +2004,8 @@ function renderDashboardHtml(
     </div>
 
     <script>
-        window.CLIENT_IP = "${clientIp}";
-        window.CENSORED_IP = "${censoredIp}";
+        window.CLIENT_IP = ${JSON.stringify(clientIp)};
+        window.CENSORED_IP = ${JSON.stringify(censoredIp)};
         window.ACTIVE_TOKEN = "${activeToken}";
 
         function renderFlip(elId, val, minDigits) {
@@ -2465,7 +2465,7 @@ function renderAdminHtml(
     <form method="POST" action="/admin" class="box">
         <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem;">Admin Control Panel</h3>
         <p style="font-size: 0.85rem; color: #94a3b8; margin: 0 0 1.25rem 0;">Enter the master password to view connected users and audit logs.</p>
-        ${error ? `<p style="color: #f43f5e; font-size: 13px; margin-bottom: 1rem;">${error}</p>` : ''}
+        ${error ? `<p style="color: #f43f5e; font-size: 13px; margin-bottom: 1rem;">${escHtml(error)}</p>` : ''}
         <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
         <button type="submit">Sign In</button>
     </form>
@@ -2695,7 +2695,7 @@ function renderAdminHtml(
     ${analytics?.msg ? `
     <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #fff; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
         <div style="color: #10b981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
-            ✓ ${analytics.msg}
+            ✓ ${escHtml(analytics.msg)}
         </div>
         ${analytics.msg.includes('https://') ? (() => {
           const urlMatch = analytics.msg.match(/https:\/\/[^\s]+/);
@@ -2703,16 +2703,16 @@ function renderAdminHtml(
           const deepLink = rawUrl.replace('https://', 'bitchord://');
           return `
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-              <input type="text" id="genLinkUrl" value="${rawUrl}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
+              <input type="text" id="genLinkUrl" value="${escHtml(rawUrl)}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
               <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copied!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Link</button>
-              <button onclick="navigator.clipboard.writeText('${deepLink}'); this.innerText='Deep Link Copied!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Deep Link</button>
+              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value.replace('https://','bitchord://')); this.innerText='Deep Link Copied!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Deep Link</button>
             </div>
           `;
         })() : ''}
     </div>` : ''}
     ${error ? `
     <div style="background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.4); color: #f43f5e; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
-        ⚠ ${error}
+        ⚠ ${escHtml(error)}
     </div>` : ''}
 
     <!-- Manual 24-hour link generator (no auth) -->
