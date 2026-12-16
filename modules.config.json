@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "2.7.0",
+  "activeModules": [
+    "classical",
+    "georgeblood",
+    "national_jukebox",
+    "imslp_audio",
+    "choral_public_domain",
+    "gardner_museum",
+    "pianosociety",
+    "blocsonic",
+    "kahvi",
+    "ccmixter_flac",
+    "thinner_netlabel",
+    "bandcamp_free",
+    "modarchive",
+    "hvsc",
+    "audius",
+    "audius_flac",
+    "arweave_audio",
+    "librivox"
+  ],
+  "providers": {
+    "netease": {
+      "id": "netease",
+      "name": "NetEase (gateway)",
+      "status": "active",
+      "note": "Stream mirrors are deployment configuration and live only in the server .env (METING_MIRRORS). No mirror endpoints belong in this repository."
+    },
+    "classical": {
+      "id": "classical",
+      "name": "Classical Archive",
+      "status": "active"
+    },
+    "archive": {
+      "id": "archive",
+      "name": "Internet Archive collections",
+      "status": "active",
+      "modules": [
+        "classical",
+        "georgeblood",
+        "national_jukebox",
+        "imslp_audio",
+        "choral_public_domain",
+        "gardner_museum",
+        "pianosociety",
+        "blocsonic",
+        "kahvi",
+        "ccmixter_flac",
+        "thinner_netlabel",
+        "bandcamp_free",
+        "modarchive",
+        "hvsc"
+      ]
+    },
+    "audius": {
+      "id": "audius",
+      "name": "Audius",
+      "status": "active"
+    },
+    "arweave_audio": {
+      "id": "arweave_audio",
+      "name": "Arweave Audio",
+      "status": "active"
+    },
+    "librivox": {
+      "id": "librivox",
+      "name": "LibriVox",
+      "status": "active"
+    }
+  },
+  "trending": {
+    "enabled": true,
+    "mode": "stats-only",
+    "note": "Trending is computed from local stream activity. Tracks are not re-uploaded to file hosts."
+  },
+  "security": {
+    "tokenTtlSeconds": 86400,
+    "rateLimitPerMinute": 100
+  }
+}

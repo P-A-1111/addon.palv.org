@@ -1,7 +1,7 @@
 {
   "id": "bsm-palv",
   "name": "palv addon",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "BitChord addon gateway. Search, stream and ISRC resources; audio quality depends on the source and track.",
   "author": "palv",
   "allowDownloads": 1,
@@ -41,11 +41,181 @@
       "id": "classical",
       "name": "Classical Archive",
       "author": "palv",
-      "version": "2.6.0",
+      "version": "2.7.0",
       "code": 10,
       "type": "MODULE",
       "description": "Full FLAC files from Internet Archive classical items. Lossless only; hi-res is not claimed by this module.",
       "download": "modules/classical.js"
+    },
+    {
+      "id": "georgeblood",
+      "name": "The Great 78 Project",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "78 rpm recordings from the George Blood collection on Internet Archive. Format comes from the delivered file.",
+      "download": "modules/georgeblood.js"
+    },
+    {
+      "id": "national_jukebox",
+      "name": "National Jukebox",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Early recordings from the Library of Congress National Jukebox collection on Internet Archive.",
+      "download": "modules/national_jukebox.js"
+    },
+    {
+      "id": "imslp_audio",
+      "name": "IMSLP Petrucci Music Library",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Classical recordings from the IMSLP Petrucci collection on Internet Archive.",
+      "download": "modules/imslp_audio.js"
+    },
+    {
+      "id": "choral_public_domain",
+      "name": "CPDL Vocal and Choral",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Choral and vocal recordings from public-domain collections on Internet Archive.",
+      "download": "modules/choral_public_domain.js"
+    },
+    {
+      "id": "gardner_museum",
+      "name": "Gardner Museum Calderwood Hall",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Calderwood Hall concert recordings from the Gardner Museum on Internet Archive.",
+      "download": "modules/gardner_museum.js"
+    },
+    {
+      "id": "pianosociety",
+      "name": "Piano Society",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Solo piano recordings from Piano Society collections on Internet Archive.",
+      "download": "modules/pianosociety.js"
+    },
+    {
+      "id": "blocsonic",
+      "name": "BlocSonic",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Creative Commons releases from the BlocSonic netlabel on Internet Archive.",
+      "download": "modules/blocsonic.js"
+    },
+    {
+      "id": "kahvi",
+      "name": "Kahvi Collective",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Ambient and IDM releases from the Kahvi Collective netlabel on Internet Archive.",
+      "download": "modules/kahvi.js"
+    },
+    {
+      "id": "ccmixter_flac",
+      "name": "ccMixter",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Creative Commons tracks and stems from ccMixter on Internet Archive. Format comes from the delivered file.",
+      "download": "modules/ccmixter_flac.js"
+    },
+    {
+      "id": "thinner_netlabel",
+      "name": "Thinner Netlabel",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Dub techno releases from the Thinner netlabel on Internet Archive.",
+      "download": "modules/thinner_netlabel.js"
+    },
+    {
+      "id": "bandcamp_free",
+      "name": "Bandcamp Independent Releases",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Independent releases archived on Internet Archive.",
+      "download": "modules/bandcamp_free.js"
+    },
+    {
+      "id": "modarchive",
+      "name": "The Mod Archive",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Tracker and demoscene music from Mod Archive collections on Internet Archive.",
+      "download": "modules/modarchive.js"
+    },
+    {
+      "id": "hvsc",
+      "name": "High Voltage SID Collection",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Commodore 64 SID music from HVSC collections on Internet Archive.",
+      "download": "modules/hvsc.js"
+    },
+    {
+      "id": "audius",
+      "name": "Audius",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Independent artists on Audius via its public API. Streams are not lossless.",
+      "download": "modules/audius.js"
+    },
+    {
+      "id": "audius_flac",
+      "name": "Audius (legacy module id)",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Legacy Audius module id kept for compatibility. Streams are not lossless; no FLAC claim.",
+      "download": "modules/audius_flac.js"
+    },
+    {
+      "id": "arweave_audio",
+      "name": "Arweave Audio",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Audio transactions on Arweave via its public GraphQL gateway. Format comes from the transaction content type.",
+      "download": "modules/arweave_audio.js"
+    },
+    {
+      "id": "librivox",
+      "name": "LibriVox",
+      "author": "palv",
+      "version": "2.7.0",
+      "code": 10,
+      "type": "MODULE",
+      "description": "Public-domain audiobooks via the LibriVox API.",
+      "download": "modules/librivox.js"
     }
   ]
 }
