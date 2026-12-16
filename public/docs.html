@@ -8,9 +8,9 @@
     <title>Documentation & API Reference | palv's Addon</title>
     <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
     <link rel="stylesheet" href="/css/index.min.css?v=7.7">
-    <link rel="preconnect" href="REDACTED">
-    <link rel="preconnect" href="REDACTED" crossorigin>
-    <link href="REDACTED" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml"></head>
 <body>
@@ -78,7 +78,7 @@
                     <div class="docs-sidebar-title">Audio Pipeline</div>
                     <ul class="docs-sidebar-links">
                         <li><a href="#arbitration">Quality Arbitration</a></li>
-                        <li><a href="#REDACTED-specs">FLAC Container Specs</a></li>
+                        <li><a href="#flac-specs">FLAC Container Specs</a></li>
                         <li><a href="#dac-tuning">DAC & USB Optimization</a></li>
                     </ul>
                 </div>
@@ -188,7 +188,7 @@
       "album": "A Night at the Opera",
       "duration": 354,
       "artworkURL": "https://p1.music.126.net/...",
-      "format": "REDACTED",
+      "format": "flac",
       "audioQuality": "HI_RES_LOSSLESS",
       "audioModes": ["STEREO"]
     }
@@ -234,12 +234,12 @@
                             <button class="copy-btn" style="width:auto; padding:0.25rem 0.65rem; min-height:28px; font-size:0.75rem;" onclick="copySnippet(this, 'code-stream')">Copy</button>
                         </div>
                         <pre id="code-stream"><code>{
-  "url": "https://cdn.example.org/audio/stream.REDACTED",
-  "format": "REDACTED",
+  "url": "https://cdn.example.org/audio/stream.flac",
+  "format": "flac",
   "quality": "Hi-Res Lossless (24-bit / 96 kHz)",
   "audioQuality": "HI_RES_LOSSLESS",
-  "codec": "REDACTED",
-  "container": "REDACTED",
+  "codec": "flac",
+  "container": "flac",
   "manifest": "none",
   "encrypted": false,
   "sampleRate": 96000,
@@ -288,7 +288,7 @@
                 </section>
 
                 <!-- Section: FLAC Specs (Fixed missing section) -->
-                <section id="REDACTED-specs">
+                <section id="flac-specs">
                     <h2>10. FLAC Container Specifications</h2>
                     <p>Audio payloads come from upstream sources and may be FLAC, another lossless format, or a lower fallback:</p>
                     <div class="table-wrap">

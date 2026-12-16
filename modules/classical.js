@@ -4,7 +4,7 @@
 // Quality is reported as plain lossless; hi-res is never claimed here
 // because this module does not verify sample rate or bit depth.
 
-const ARCHIVE = 'REDACTED';
+const ARCHIVE = 'https://archive.org';
 
 async function fetchJson(url) {
   const res = await fetch(url, {
@@ -47,19 +47,19 @@ async function searchTracks(query, limit) {
     const artist = Array.isArray(doc.creator) ? doc.creator.join(', ') : (doc.creator || 'Unknown artist');
     for (const file of files) {
       if (tracks.length >= max) break;
-      if (!file || typeof file.name !== 'string' || !file.name.toLowerCase().endsWith('.REDACTED')) continue;
+      if (!file || typeof file.name !== 'string' || !file.name.toLowerCase().endsWith('.flac')) continue;
       const duration = Math.round(parseFloat(file.length || '0'));
       if (!(duration > 20)) continue;
       tracks.push({
         id: trackId(doc.identifier, file.name),
-        title: String(file.title || file.name.replace(/\.REDACTED$/i, '')).replace(/_/g, ' '),
+        title: String(file.title || file.name.replace(/\.flac$/i, '')).replace(/_/g, ' '),
         artist,
         album: doc.title || 'Classical Archive',
         duration,
         coverUrl: ARCHIVE + '/services/img/' + encodeURIComponent(doc.identifier),
         qualities: ['LOSSLESS'],
         audioModes: ['STEREO'],
-        format: 'REDACTED'
+        format: 'flac'
       });
     }
   }));
@@ -69,7 +69,7 @@ async function searchTracks(query, limit) {
 
 async function getTrackStreamUrl(id) {
   const parsed = parseTrackId(id);
-  if (!parsed || !parsed.fileName.toLowerCase().endsWith('.REDACTED')) {
+  if (!parsed || !parsed.fileName.toLowerCase().endsWith('.flac')) {
     throw new Error('Unknown classical track id');
   }
   const meta = await fetchJson(ARCHIVE + '/metadata/' + encodeURIComponent(parsed.identifier));
@@ -83,14 +83,14 @@ async function getTrackStreamUrl(id) {
     streamUrl,
     track: {
       id: String(id),
-      title: String(file.title || parsed.fileName.replace(/\.REDACTED$/i, '')).replace(/_/g, ' '),
+      title: String(file.title || parsed.fileName.replace(/\.flac$/i, '')).replace(/_/g, ' '),
       artist: 'Classical Archive',
       album: 'Classical Archive',
       duration: Math.round(parseFloat(file.length || '0')),
       coverUrl: ARCHIVE + '/services/img/' + encodeURIComponent(parsed.identifier),
       qualities: ['LOSSLESS'],
       audioModes: ['STEREO'],
-      format: 'REDACTED'
+      format: 'flac'
     },
     quality: 'Lossless FLAC (Internet Archive item; sample rate not verified)'
   };
