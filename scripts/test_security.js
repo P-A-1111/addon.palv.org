@@ -60,7 +60,9 @@ check('mirrors come only from env', serverSrc.includes('METING_MIRRORS: splitLis
 // ── Tracked-file sweep: dead sources, tracking, hardcoded mirrors ──────────
 function trackedFiles(dir, out = []) {
   for (const name of fs.readdirSync(dir)) {
-    if (['node_modules', 'dist', '.git', 'db', 'data'].includes(name)) continue;
+    // .env is deployment config (gitignored): mirrors legitimately live
+    // there, so the tracked-file sweep must not read it.
+    if (['node_modules', 'dist', '.git', 'db', 'data', '.env'].includes(name)) continue;
     const full = path.join(dir, name);
     const st = fs.statSync(full);
     if (st.isDirectory()) trackedFiles(full, out);
