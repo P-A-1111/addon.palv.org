@@ -23,7 +23,7 @@ const MAX_FILES_PER_ITEM = 4;
 // catalog even when Archive search ordering changes.
 const PINNED_IDS = [
   'carlos-chavez-henryk-szeryng-osn-violin-concerto-chaconne-1968-24-bit192-khz',
-  'groundhog2017-09-17.litzenberger.sbd.akg414.REDACTED24192'
+  'groundhog2017-09-17.litzenberger.sbd.akg414.flac24192'
 ];
 // Anti-noise filter: the Archive indexes audiobooks/lectures as audio.
 const NON_MUSIC = /\b(audiobook|audio book|podcast|lecture|sermon|sutra|bible|course|interview|reading)\b/i;
@@ -37,7 +37,7 @@ async function json(url, timeout = 10000) {
   return r.json();
 }
 
-function REDACTEDHeader(b) {
+function flacHeader(b) {
   if (!b || b.length < 32) return null;
   if (b[0] !== 0x66 || b[1] !== 0x4c || b[2] !== 0x61 || b[3] !== 0x43) return null;
   if (b[4] !== 0x00) return null; // STREAMINFO
@@ -55,14 +55,14 @@ async function probe(url) {
   });
   if (r.status !== 200 && r.status !== 206) return null;
   const b = Buffer.from(await r.arrayBuffer());
-  return REDACTEDHeader(b.subarray(0, 64));
+  return flacHeader(b.subarray(0, 64));
 }
 
 (async () => {
   const identifiers = new Set();
   for (const q of SEARCHES) {
     try {
-      const d = await json(`REDACTED/advancedsearch.php?q=${encodeURIComponent(q)}&fl%5B%5D=identifier&rows=25&page=1&output=json`);
+      const d = await json(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl%5B%5D=identifier&rows=25&page=1&output=json`);
       for (const doc of (d?.response?.docs || [])) if (doc.identifier) identifiers.add(doc.identifier);
     } catch (e) {
       console.error(`[search] ${q}: ${e.message}`);
@@ -76,7 +76,7 @@ async function probe(url) {
   for (const id of ids) {
     let meta;
     try {
-      meta = await json(`REDACTED/metadata/${encodeURIComponent(id)}`);
+      meta = await json(`https://archive.org/metadata/${encodeURIComponent(id)}`);
     } catch (e) {
       console.error(`[metadata] ${id}: ${e.message}`);
       continue;
@@ -89,11 +89,11 @@ async function probe(url) {
       continue;
     }
     const files = (meta?.files || [])
-      .filter(f => typeof f.name === 'string' && /\.REDACTED$/i.test(f.name))
+      .filter(f => typeof f.name === 'string' && /\.flac$/i.test(f.name))
       .slice(0, MAX_FILES_PER_ITEM);
     if (!files.length) continue;
 
-    const node = meta?.d1 || 'ia801504.us.REDACTED';
+    const node = meta?.d1 || 'ia801504.us.archive.org';
     const dir = meta?.dir || `/28/items/${id}`;
     const probes = await Promise.all(files.map(async f => {
       const url = `https://${node}${dir}/${encodeURIComponent(f.name)}`;
@@ -112,7 +112,7 @@ async function probe(url) {
 
     const tracks = verified.map(({ f, h }) => ({
       file: f.name,
-      title: String(f.title || f.name.replace(/\.REDACTED$/i, '').replace(/[_-]+/g, ' ')).trim(),
+      title: String(f.title || f.name.replace(/\.flac$/i, '').replace(/[_-]+/g, ' ')).trim(),
       duration: Math.round(parseFloat(f.length || '0')) || 0,
       sampleRate: h.sampleRate,
       bitDepth: h.bitDepth
@@ -125,8 +125,8 @@ async function probe(url) {
       album: String(m.album || m.title || ''),
       node: node,
       dir: dir,
-      fallbackUrl: `REDACTED/download/${id}/`,
-      artworkURL: `REDACTED/services/img/${encodeURIComponent(id)}`,
+      fallbackUrl: `https://archive.org/download/${id}/`,
+      artworkURL: `https://archive.org/services/img/${encodeURIComponent(id)}`,
       sampleRate: verified[0].h.sampleRate,
       bitDepth: verified[0].h.bitDepth,
       tracks
@@ -136,7 +136,7 @@ async function probe(url) {
 
   const catalog = {
     updatedAt: new Date().toISOString().slice(0, 10),
-    source: 'REDACTED',
+    source: 'archive.org',
     note: 'FLAC 24-bit/192 kHz confirmados por STREAMINFO. Atualizar com npm run refresh-hi192.',
     items
   };

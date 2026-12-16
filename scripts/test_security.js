@@ -258,8 +258,8 @@ async function behavioral() {
   // pointing at a private host never yields a stream URL. (No network:
   // resolution is rejected before fetch, or fetch fails fast.)
   const ssrfIds = [
-    'classical:[::ffff:127.0.0.1]|x.REDACTED',
-    'classical:127.0.0.1|x.REDACTED'
+    'classical:[::ffff:127.0.0.1]|x.flac',
+    'classical:127.0.0.1|x.flac'
   ];
   for (const id of ssrfIds) {
     const r = await call('/stream/' + encodeURIComponent(id), {
