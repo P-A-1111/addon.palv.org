@@ -1,0 +1,23 @@
+/* Real-Time Flip-Clock Counter (Authentic Split-Flap) */
+.flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
+.flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem 0.4rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); overflow: hidden; min-width: 0; }
+.flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; vertical-align: middle; flex-wrap: nowrap; }
+.flip-unit { position: relative; width: 20px; height: 32px; display: inline-block; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); user-select: none; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #fafafa; background: #090e17; perspective: 300px; transform-style: preserve-3d; flex-shrink: 0; }
+.flip-unit::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.95); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 10; pointer-events: none; }
+.flip-unit .half { position: absolute; left: 0; right: 0; height: 16px; overflow: hidden; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-unit .half.top { top: 0; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #152033 0%, #0e1624 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: none; transform-origin: 50% 100%; }
+.flip-unit .half.bottom { top: 16px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #0b111c 0%, #09090b 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-top: none; transform-origin: 50% 0%; }
+.flip-unit .half span { position: absolute; left: 0; right: 0; height: 32px; line-height: 32px; text-align: center; }
+.flip-unit .half.top span { top: 0; }
+.flip-unit .half.bottom span { top: -16px; }
+@keyframes flapTop {
+    0% { transform: rotateX(0deg); }
+    100% { transform: rotateX(-90deg); }
+}
+@keyframes flapBottom {
+    0% { transform: rotateX(90deg); }
+    100% { transform: rotateX(0deg); }
+}
+.flip-unit .flap-down { animation: flapTop 0.14s ease-in forwards; z-index: 5; }
+.flip-unit .flap-up { animation: flapBottom 0.14s ease-out 0.13s both; z-index: 6; }
+.flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }

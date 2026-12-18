@@ -38,7 +38,7 @@ function createSqliteDb(dbPath) {
         if (col && typeof col === 'string') return row[col] ?? null;
         return row;
       } catch (err) {
-        console.error('D1 first error on SQL:', this.sql, err.message);
+        console.error('DB first error on SQL:', this.sql, err.message);
         return null;
       }
     }
@@ -48,7 +48,7 @@ function createSqliteDb(dbPath) {
         const rows = stmt.all(...this.params);
         return { results: rows || [], success: true };
       } catch (err) {
-        console.error('D1 all error on SQL:', this.sql, err.message);
+        console.error('DB all error on SQL:', this.sql, err.message);
         return { results: [], success: false };
       }
     }
@@ -58,7 +58,7 @@ function createSqliteDb(dbPath) {
         const res = stmt.run(...this.params);
         return { success: true, meta: { changes: res.changes, last_row_id: res.lastInsertRowid } };
       } catch (err) {
-        console.error('D1 run error on SQL:', this.sql, err.message);
+        console.error('DB run error on SQL:', this.sql, err.message);
         return { success: false, meta: { changes: 0 } };
       }
     }

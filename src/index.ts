@@ -1,4 +1,4 @@
-import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, SW_JS, HI192_JSON, MODULES } from './assets';
+import { MANIFEST_JSON, INDEX_JSON, CSS_INDEX, JS_INDEX, TERMS_HTML, PRIVACY_HTML, DMCA_HTML, DOCS_HTML, HELP_HTML, ABOUT_HTML, CONTACT_HTML, STATUS_HTML, SAFELINK_HTML, SAFELINK_JS, SW_JS, HI192_JSON, MODULES, DASHBOARD_HTML, DASHBOARD_LOGIN_HTML, DASHBOARD_USER_HTML, DASHBOARD_TOKEN_HTML, DASHBOARD_SESSION_HTML, ADMIN_LOGIN_HTML, ADMIN_HTML, VPN_HTML, MAINTENANCE_HTML, CSS_DASHBOARD, CSS_ADMIN_LOGIN, CSS_ADMIN, CSS_VPN, CSS_MAINTENANCE, JS_DASHBOARD, JS_ADMIN } from './assets';
 
 // Archive track IDs must be URL-path safe: base64url, not plain base64
 // (/ and + would break /stream path parsing).
@@ -71,8 +71,8 @@ async function cachedFetchJson(url: string, ttlMs = EXTERNAL_JSON_TTL_MS): Promi
 }
 
 export interface Env {
-  DB?: D1Database;
-  BITCHORD_KV?: KVNamespace;
+  DB?: any;
+  BITCHORD_KV?: any;
   TOKEN_SECRET?: string;
   ADMIN_PASSWORD?: string;
   DISCORD_CLIENT_ID?: string;
@@ -129,11 +129,6 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function safeMatch(candidate: string, secrets: string[]): boolean {
-  if (!candidate) return false;
-  return secrets.some(s => safeEqual(candidate, s));
-}
-
 function escHtml(value: any): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -141,6 +136,13 @@ function escHtml(value: any): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// Templates live in public/*.html; {{NAME}} placeholders are filled here in
+// a single pass so inserted values are never re-scanned for placeholders.
+function fillTemplate(template: string, values: Record<string, unknown>): string {
+  return template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_m, key) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key] ?? '') : '');
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -264,67 +266,6 @@ function hexDecode(hex: string): string | null {
 
 const TOKEN_SALT_V4 = '_v4_2026_salt';
 
-// ── Track metadata (title/artist) with 24h in-memory cache ────────────────
-// Search results are not persisted in user_activity, so the admin table needs
-// one batched upstream lookup for the few tracks it renders. The cache keeps
-// the 3s telemetry poll from hitting NetEase on every request.
-const trackMetaCache = new Map<string, { title: string; artist: string; pic: string; at: number }>();
-
-function normalizeTrackId(id: string): string {
-  return String(id || '').replace(/^netease[:_]/, 'netease_');
-}
-
-async function getTrackMeta(ids: string[], env?: Env): Promise<Map<string, { title: string; artist: string; pic: string }>> {
-  const out = new Map<string, { title: string; artist: string; pic: string }>();
-  const now = Date.now();
-  const missing: string[] = [];
-
-  for (const raw of ids) {
-    const key = normalizeTrackId(raw);
-    if (!key || out.has(key)) continue;
-    const hit = trackMetaCache.get(key);
-    if (hit && now - hit.at < 86400000) {
-      out.set(key, { title: hit.title, artist: hit.artist, pic: hit.pic });
-    } else if (/^netease_\d+$/.test(key)) {
-      missing.push(key.slice('netease_'.length));
-    }
-  }
-
-  if (missing.length > 0) {
-    try {
-      const ua = (env as any)?.GENERIC_UA || 'Mozilla/5.0';
-      const idsParam = encodeURIComponent(JSON.stringify(missing.slice(0, 50)));
-      const res = await fetch(`https://music.163.com/api/song/detail/?ids=${idsParam}`, {
-        headers: { 'User-Agent': ua },
-        signal: AbortSignal.timeout(3500)
-      });
-      if (res.ok) {
-        const data = await res.json() as any;
-        if (Array.isArray(data?.songs)) {
-          for (const s of data.songs) {
-            if (!s?.id) continue;
-            const meta = {
-              title: String(s.name || ''),
-              artist: (Array.isArray(s.artists) ? s.artists : []).map((a: any) => a?.name).filter(Boolean).join(', '),
-              pic: String(s.album?.picUrl || '').replace(/^http:\/\//, 'https://')
-            };
-            const key = `netease_${s.id}`;
-            trackMetaCache.set(key, { ...meta, at: now });
-            out.set(key, meta);
-          }
-        }
-      }
-    } catch {}
-  }
-
-  if (trackMetaCache.size > 2000) {
-    for (const [k, v] of trackMetaCache) {
-      if (now - v.at >= 86400000) trackMetaCache.delete(k);
-    }
-  }
-  return out;
-}
-
 async function getSystemSetting(env: Env | undefined, key: string, defaultValue: string = ''): Promise<string> {
   if (env?.BITCHORD_KV) {
     try {
@@ -447,7 +388,7 @@ async function verifyDiscordToken(token: string, secret: string, env?: Env): Pro
     return null; // All tokens revoked by administrator
   }
 
-  // 4. D1 ban check
+  // 4. DB ban check
   if (env?.DB) {
     try {
       const ban = await env.DB.prepare(`SELECT 1 FROM bans WHERE type = 'id' AND target = ?`).bind(discordId).first();
@@ -502,24 +443,6 @@ async function verifyCheckpointToken(token: string, secret: string): Promise<str
 }
 
 // ── Token Remaining Time Helper (24 Hours Max) ───────────────────────────
-function getTokenRemainingHours(token: string): number {
-  try {
-    if (!token || token.length < 50) return 24;
-    const hexPayload = token.slice(0, token.length - 32);
-    const payload = hexDecode(hexPayload);
-    if (!payload || !payload.includes('|')) return 24;
-    const parts = payload.split('|');
-    const expStr = parts[parts.length - 1];
-    const exp = Number.parseInt(expStr, 10);
-    if (Number.isNaN(exp)) return 24;
-    const remainingSeconds = (exp + 43200) - Math.floor(Date.now() / 1000);
-    const hours = Math.ceil(remainingSeconds / 3600);
-    return Math.max(1, Math.min(24, hours));
-  } catch {
-    return 24;
-  }
-}
-
 function getTokenRemainingDetail(token: string): { remainingSeconds: number; hours: number; minutes: number; formatted: string; isValid: boolean } {
   try {
     if (!token || token.length < 50) return { remainingSeconds: 0, hours: 0, minutes: 0, formatted: 'Expired', isValid: false };
@@ -751,7 +674,7 @@ async function trackUserActivity(
   const now = Math.floor(Date.now() / 1000);
   const { os, client } = parseClientInfo(userAgent);
 
-  // 1. D1 Primary Storage
+  // 1. DB primary storage
   if (env?.DB) {
     try {
       if (action === 'ping') {
@@ -1697,161 +1620,29 @@ function renderDashboardHtml(
     `<span class="flip-unit" data-val="${c}"><span class="half top"><span>${c}</span></span><span class="half bottom"><span>${c}</span></span></span>`
   ).join('');
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-    <title>palv addon ${timeLabel} | BitChord Streaming Gateway</title>
-    <meta name="description" content="palv addon for BitChord: Discord session, personal manifest, search/stream/isrc resources, and source-dependent audio quality.">
-    <meta name="theme-color" content="#09090b">
-    <link rel="icon" href="https://static.palv.org/brand/p.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="https://static.palv.org/css/palv-glass.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-    <style>
-        /* Real-Time Flip-Clock Counter (Authentic Split-Flap) */
-        .flip-counter-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.65rem; margin-top: 1.5rem; text-align: left; }
-        .flip-card { background: #090e17; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 0.65rem 0.4rem; text-align: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); overflow: hidden; min-width: 0; }
-        .flip-group { display: inline-flex; gap: 2px; margin-bottom: 0.25rem; align-items: center; justify-content: center; vertical-align: middle; flex-wrap: nowrap; }
-        .flip-unit { position: relative; width: 20px; height: 32px; display: inline-block; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); user-select: none; font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 800; color: #fafafa; background: #090e17; perspective: 300px; transform-style: preserve-3d; flex-shrink: 0; }
-        .flip-unit::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.95); border-bottom: 1px solid rgba(255, 255, 255, 0.08); z-index: 10; pointer-events: none; }
-        .flip-unit .half { position: absolute; left: 0; right: 0; height: 16px; overflow: hidden; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-        .flip-unit .half.top { top: 0; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #152033 0%, #0e1624 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: none; transform-origin: 50% 100%; }
-        .flip-unit .half.bottom { top: 16px; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #0b111c 0%, #09090b 100%); border: 1px solid rgba(255, 255, 255, 0.12); border-top: none; transform-origin: 50% 0%; }
-        .flip-unit .half span { position: absolute; left: 0; right: 0; height: 32px; line-height: 32px; text-align: center; }
-        .flip-unit .half.top span { top: 0; }
-        .flip-unit .half.bottom span { top: -16px; }
-        @keyframes flapTop {
-            0% { transform: rotateX(0deg); }
-            100% { transform: rotateX(-90deg); }
-        }
-        @keyframes flapBottom {
-            0% { transform: rotateX(90deg); }
-            100% { transform: rotateX(0deg); }
-        }
-        .flip-unit .flap-down { animation: flapTop 0.14s ease-in forwards; z-index: 5; }
-        .flip-unit .flap-up { animation: flapBottom 0.14s ease-out 0.13s both; z-index: 6; }
-        .flip-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
-
-    </style>
-</head>
-<body>
-    <div class="container">
-        <header class="top-bar">
-            <a class="brand-lockup" href="/" aria-label="Addon by palv"><span class="brand-name">Addon</span><span class="brand-by">by <img class="brand-palv" src="https://static.palv.org/brand/palv.svg" alt="" aria-hidden="true" style="width:34px;height:auto;display:block;opacity:.94"></span></a>
-            <div class="badge-bar">
-                <div class="pulse pulse-warn" id="pingPulse"></div>
-                <span>Gateway ping:</span>
-                <span class="mono" id="pingMs">-- ms</span>
-                <span id="pingQuality" style="color: var(--muted); border-left: 1px solid var(--border); padding-left: 0.5rem">Checking</span>
-            </div>
-            <nav class="nav-links">
-                <a href="/docs">Docs</a>
-                <a href="/help">Help & FAQ</a>
-                <a href="/status">Status</a>
-                <a href="/about">About</a>
-                <a href="/contact">Contact</a>
-                <span class="pill pill-emerald">Quality varies by source</span>
-            </nav>
-        </header>
-
-        <section class="hero">
-            <div class="hero-tags">
-                <span class="pill pill-accent">BitChord gateway</span>
-                <span class="pill pill-emerald">Lossless-first</span>
-            </div>
-            <h1>Addon</h1>
-            <div class="hero-by">by <img class="hero-palv" src="https://static.palv.org/brand/palv.svg" alt="" aria-hidden="true" style="width:60px;height:auto;display:block;opacity:.96"></div>
-            <div class="credits">Lossless-first &bull; 24-Hour Auth Session &bull; BitChord Gateway</div>
-            <p class="lead">Lossless-first audio streaming for the BitChord player. Authenticate with Discord to generate your 24-hour stream manifest; hi-res and lossless depend on the source and track.</p>
-        </section>
-
-        ${error ? `
-            <div style="background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); border-radius: 10px; padding: 1.15rem 1.25rem; margin-bottom: 1.5rem; color: #fca5a5; font-size: 0.95rem; text-align: center; line-height: 1.5;">
-                <strong style="color: #fff;">Discord Authentication Failed:</strong><br>
-                ${error === 'discord_token_failed' ? 'Discord rejected the credentials (Client Secret invalid or outdated in the Discord Developer Portal).' : 'Could not complete Discord sign-in. Please verify authorization and try again.'}
-            </div>
-        ` : ''}
-
-        <!-- Access / Addon URL Card -->
-        <section class="card" style="border: 1px solid rgba(56, 189, 248, 0.3); background: rgba(56, 189, 248, 0.03);">
-            <div class="card-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                Personal Streaming Endpoint (24-Hour Session)
-            </div>
-            <p class="card-desc">Authenticate to issue your 24-hour manifest. The manifest exposes search, stream and isrc resources; downloads are allowed by the manifest, but availability still depends on BitChord and the source.</p>
-            
-            ${!user ? `
-                <div style="text-align: center; padding: 2.25rem 1rem">
-                    <p style="margin-bottom: 1.5rem; color: #fff; font-size: 1rem; font-weight: 600;">
-                        Sign in with Discord to generate your personal addon URL:
-                    </p>
-                    <a href="/login" class="discord-btn" aria-label="Sign in with Discord to activate streaming session">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-                        </svg>
-                        <span>Login with Discord</span>
-                    </a>
-                    <p style="margin-top:1rem; font-size:0.85rem; color:var(--muted)">Free with a Discord session &bull; checkpoint/ad steps may apply &bull; used to limit abuse</p>
-                </div>
-            ` : `
-                <div class="token-meta">
-                    <div style="display: flex; align-items: center; gap: 0.8rem">
-                        <img src="${escHtml(safeAvatarUrl(user.avatar))}" style="width: 42px; height: 42px; border-radius: 50%; border:2px solid #5865F2" alt="${escHtml(user.username)} Discord avatar">
-                        <div>
-                            <div style="font-size:0.95rem; font-weight:700; color:#fff;">${escHtml(user.username)}</div>
-                            <div style="font-size:0.75rem; color:var(--muted); font-family:'JetBrains Mono', monospace">Discord ID: ${escHtml(user.id)}</div>
-                        </div>
+  return fillTemplate(DASHBOARD_HTML, {
+        TIME_LABEL: timeLabel,
+        ERROR_BLOCK: error ? `
+                    <div style="background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); border-radius: 10px; padding: 1.15rem 1.25rem; margin-bottom: 1.5rem; color: #fca5a5; font-size: 0.95rem; text-align: center; line-height: 1.5;">
+                        <strong style="color: #fff;">Discord Authentication Failed:</strong><br>
+                        ${error === 'discord_token_failed' ? 'Discord rejected the credentials (Client Secret invalid or outdated in the Discord Developer Portal).' : 'Could not complete Discord sign-in. Please verify authorization and try again.'}
                     </div>
-                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.25rem;">
-                        ${activeToken && remainingDetail.isValid ? `
-                            <span class="pill pill-accent" id="rewardStatusText" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Session Active (${remainingDetail.formatted} left)</span>
-                        ` : `
-                            <span class="pill" id="rewardStatusText" style="color:#ef4444; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); font-weight:700;">❌ Session Expired / Revoked</span>
-                        `}
-                        <a href="/logout" style="font-size:0.75rem; color:#f43f5e; text-decoration:none;">Log out</a>
-                    </div>
-                </div>
-
-                ${activeToken ? `
-                <div class="addon-box" id="tokenLockBox">
-                    <label style="font-size:0.75rem; text-transform:uppercase; color:#fafafa; font-weight:700; letter-spacing:0.04em;">Your Personal BitChord Addon URL</label>
-                    <div class="url-display" id="tokenUrl" data-url="${tokenUrl}">${tokenUrl}</div>
-
-                    <div class="btn-row" style="margin-top:0.75rem;">
-                        <button class="copy-btn btn-primary" id="copyBtn" onclick="copyTokenUrl()" aria-label="Copy personal addon streaming URL to clipboard">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                            </svg>
-                            <span id="copyText">Copy Addon Link</span>
-                        </button>
-                        <a href="${installScheme}" class="btn-secondary" id="installBtn" aria-label="Directly install addon URL inside the BitChord application" style="color:#fff; background:rgba(88,101,242,0.25); border-color:rgba(88,101,242,0.5);">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="7 10 12 15 17 10"></polyline>
-                                <line x1="12" y1="15" x2="12" y2="3"></line>
-                            </svg>
-                            <span>Install in BitChord</span>
-                        </a>
-                    </div>
-
-                    <div class="repo-box" style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">
-                        <label style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700; letter-spacing:0.04em; display:block; margin-bottom:0.4rem;">BitChord Modules Repository (Local Modules)</label>
-                        <div class="url-display" id="repoUrl" data-url="${repoUrl}" style="border-color:rgba(255,255,255,0.12); color:#cbd5e1; font-size:0.8rem;">${repoUrl}</div>
-                        <button class="btn-secondary" id="copyRepoBtn" onclick="copyRepoUrl()" aria-label="Copy module catalog repository URL to clipboard" style="margin-top:0.5rem;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                            </svg>
-                            <span>Copy Repository</span>
-                        </button>
-                    </div>
-                ` : `
+                ` : '',
+        LOGIN_BLOCK: !user ? DASHBOARD_LOGIN_HTML : fillTemplate(DASHBOARD_USER_HTML, {
+              AVATAR_URL: escHtml(safeAvatarUrl(user.avatar)),
+              USERNAME: escHtml(user.username),
+              USERNAME_2: escHtml(user.username),
+              USER_ID: escHtml(user.id),
+              REMAINING_BLOCK: activeToken && remainingDetail.isValid ? `
+                                          <span class="pill pill-accent" id="rewardStatusText" style="color:#10b981; border-color:rgba(16,185,129,0.3)">Session Active (${remainingDetail.formatted} left)</span>
+                                      ` : `
+                                          <span class="pill" id="rewardStatusText" style="color:#ef4444; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); font-weight:700;">❌ Session Expired / Revoked</span>
+                                      `,
+              TOKEN_BLOCK: activeToken ? fillTemplate(DASHBOARD_TOKEN_HTML, {
+                    TOKEN_URL: tokenUrl, TOKEN_URL_2: tokenUrl,
+                    INSTALL_SCHEME: installScheme,
+                    REPO_URL: repoUrl, REPO_URL_2: repoUrl
+                  }) : `
                 <div class="addon-box" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.03);">
                     <label style="font-size:0.75rem; text-transform:uppercase; color:#ef4444; font-weight:700; letter-spacing:0.04em;">24-Hour Session Inactive / Revoked</label>
                     <p style="color:#94a3b8; font-size:0.85rem; margin: 8px 0 14px 0; line-height:1.5;">Your streaming session has expired or was revoked. Re-authenticate to renew access for 24 hours.</p>
@@ -1859,446 +1650,20 @@ function renderDashboardHtml(
                         <span>Re-activate 24-Hour Access</span>
                     </a>
                 </div>
-                `}
-                    
-                    <div class="instruction-card">
-                        <strong style="color:#fff;">How to setup in BitChord:</strong><br>
-                        1. Open the <strong>BitChord</strong> app on your device.<br>
-                        2. Tap <strong>Settings</strong> &rarr; <strong>Addons / Sources</strong>.<br>
-                        3. Select <strong>Add Addon</strong> and paste your copied Addon URL (or Repository URL).<br>
-                        4. BitChord will load the addon. Results and quality vary by source and track.
-                    </div>
-                </div>
-            `}
-
-            <!-- Real-Time Flip-Clock Telemetry Counter (Rendered for both guests & members) -->
-            <div class="flip-counter-container" aria-label="Real-time Gateway Telemetry">
-                <div class="flip-card">
-                    <div class="flip-group" id="flip-online">
-                        ${renderTiles(initOnline)}
-                    </div>
-                    <div class="flip-title"><span style="color:#10b981;">●</span> Online Now</div>
-                </div>
-                <div class="flip-card">
-                    <div class="flip-group" id="flip-active">
-                        ${renderTiles(initActive)}
-                    </div>
-                    <div class="flip-title">Listeners (24h)</div>
-                </div>
-                <div class="flip-card">
-                    <div class="flip-group" id="flip-streams">
-                        ${renderTiles(initStreams)}
-                    </div>
-                    <div class="flip-title">Streams Today</div>
-                </div>
-                <div class="flip-card">
-                    <div class="flip-group" id="flip-requests">
-                        ${renderTiles(initRequests)}
-                    </div>
-                    <div class="flip-title">Total Streams</div>
-                </div>
-                <div class="flip-card">
-                    <div style="display:inline-flex; align-items:baseline; justify-content:center; gap:2px; height:34px; line-height:34px; margin-bottom:0.25rem;">
-                        <span id="flip-latency" style="font-size:1.35rem; font-weight:800; color:#fafafa; font-family:'JetBrains Mono', monospace;">--</span>
-                        <span style="font-size:0.75rem; color:#94a3b8; font-family:'JetBrains Mono', monospace; font-weight:700;">ms</span>
-                    </div>
-                    <div class="flip-title">Gateway Ping</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Supported Providers -->
-        <section class="card" aria-labelledby="providers-title">
-            <div class="card-title" id="providers-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-                Active Sources
-            </div>
-            <p class="card-desc">Three sources, sampled live. Quality is per source and track, not a blanket guarantee:</p>
-            <div class="provider-grid">
-                <div class="provider-card">
-                    <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine1"></div><strong style="color:#fff; font-size:0.95rem;">NetEase</strong></div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine1">${dist.engine1}% traffic</span><span class="pill pill-accent mono" id="lat-engine1">-- ms</span></div>
-                    </div>
-                    <div class="provider-tags"><span class="pill pill-emerald">FLAC when delivered</span><span class="pill">verified on stream</span></div>
-                    <p class="provider-desc">Primary catalog. The delivered file is probed before any lossless or hi-res label is shown; some tracks fall back to a lower format.</p>
-                </div>
-                <div class="provider-card">
-                    <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine2"></div><strong style="color:#fff; font-size:0.95rem;">Classical Archive</strong></div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine2">${dist.engine2}% traffic</span><span class="pill pill-accent mono" id="lat-engine2">-- ms</span></div>
-                    </div>
-                    <div class="provider-tags"><span class="pill pill-emerald">Full FLAC files</span><span class="pill">classical queries</span></div>
-                    <p class="provider-desc">Complete FLAC files from Internet Archive classical items. Also available as the single module in the repository index.</p>
-                </div>
-                <div class="provider-card">
-                    <div class="provider-header">
-                        <div style="display:flex; align-items:center; gap:0.45rem;"><div class="pulse" id="pulse-engine3"></div><strong style="color:#fff; font-size:0.95rem;">Hi-Res Archive Catalog</strong></div>
-                        <div style="display:flex; align-items:center; gap:0.35rem;"><span class="pill pill-emerald" style="font-size:0.65rem;" id="dist-engine3">${dist.engine3}% traffic</span><span class="pill pill-accent mono" id="lat-engine3">-- ms</span></div>
-                    </div>
-                    <div class="provider-tags"><span class="pill pill-emerald">24-bit / 192 kHz</span><span class="pill">STREAMINFO-verified</span></div>
-                    <p class="provider-desc">A small local catalog of Archive FLAC files whose 24-bit/192 kHz format was verified from the file header. Nothing else is labeled hi-res by default.</p>
-                </div>
-            </div>
-            <p class="quality-note">Only sources that deliver complete tracks are listed. Anything else was removed, not hidden behind a card.</p>
-        </section>
-
-        <section class="card" aria-labelledby="quality-title">
-            <div class="card-title" id="quality-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                Core Architecture & Quality
-            </div>
-            <p class="card-desc">Built for BitChord with source-aware ranking, session limits and source health checks:</p>
-            <div class="benefits-grid">
-                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Hi-Res, verified</span><span class="pill pill-emerald" style="font-size:0.65rem;">When delivered</span></div><p class="benefit-desc">Hi-res is shown only when the delivered file header proves it. It is not guaranteed for every search result.</p></div>
-                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Lossless-first ranking</span><span class="pill pill-accent" style="font-size:0.65rem;">Per track</span></div><p class="benefit-desc">FLAC and verified hi-res candidates are preferred, with fallbacks when a source only returns a lower format.</p></div>
-                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Session and limits</span><span class="pill pill-emerald" style="font-size:0.65rem;">24h token</span></div><p class="benefit-desc">Discord login issues a personal 24-hour manifest. Rate limits and checkpoint steps protect the gateway from abuse.</p></div>
-                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Search / Stream / ISRC</span><span class="pill pill-accent" style="font-size:0.65rem;">Manifest</span></div><p class="benefit-desc">One personal manifest exposes the three BitChord resources used by the addon.</p></div>
-                <div class="benefit-card"><div class="benefit-header"><span class="benefit-title">Source health</span><span class="pill pill-emerald" style="font-size:0.65rem;">Dead routes removed</span></div><p class="benefit-desc">Sources are sampled live, and routes that stopped delivering complete tracks were removed.</p></div>
-                            </div>
-        </section>
-
-        <!-- User Session Panel (Authenticated Users Only) -->
-        ${activeToken && user ? `
-        <section class="card" id="session-panel" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03);">
-            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
-                    Active Session - 24h
-                </div>
-                <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span class="pill pill-emerald mono" id="session-countdown">Loading...</span>
-                    <button class="btn-secondary" id="earlyRenewBtn" style="font-size:0.75rem; padding:0.35rem 0.7rem;" onclick="renewSession()">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                        Renew Now
-                    </button>
-                </div>
-            </div>
-            
-            <!-- Progress Ring -->
-            <div style="display:flex; align-items:center; justify-content:center; gap:2rem; margin:1.5rem 0; flex-wrap:wrap;">
-                <div class="progress-ring-container" style="position:relative; width:120px; height:120px;">
-                    <svg width="120" height="120" style="transform:rotate(-90deg);">
-                        <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
-                        <circle id="progress-ring" cx="60" cy="60" r="54" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="339" style="transition:stroke-dashoffset 1s ease, stroke 0.3s;"/>
-                    </svg>
-                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center;">
-                        <div id="progress-percent" style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'JetBrains Mono', monospace;">100%</div>
-                        <div style="font-size:0.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Session</div>
-                    </div>
-                </div>
-                
-                <div style="text-align:left; min-width:200px;">
-                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
-                        <span class="pill" id="session-status-badge" style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; font-weight:700;">Active</span>
-                    </div>
-                    <div style="font-size:0.8rem; color:#94a3b8; line-height:1.8;">
-                        <div><strong>Started:</strong> <span id="session-started">-</span></div>
-                        <div><strong>Expires:</strong> <span id="session-expires">-</span></div>
-                        <div><strong>Time remaining:</strong> <span id="session-remaining">-</span></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Session History Toggle -->
-            <div style="margin-top:1rem;">
-                <button class="btn-secondary" id="toggleHistoryBtn" onclick="toggleSessionHistory()" style="width:100%; justify-content:center;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path></svg>
-                    <span id="historyBtnText">View Session History</span>
-                </button>
-            </div>
-            
-            <!-- Session History Panel (Hidden by default) -->
-            <div id="session-history-panel" style="display:none; margin-top:1rem; max-height:300px; overflow-y:auto;">
-                <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.5rem; text-align:center;">Last 50 sessions</div>
-                <div id="session-history-list" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
-            </div>
-        </section>
-        ` : ''}
-
-        <footer>
-            <div class="footer-row">
-                <div style="color: var(--muted); font-size: 0.85rem">&copy; 2026 palv addon. All rights reserved.</div>
-                <nav class="footer-links" aria-label="Footer Navigation">
-                    <a href="/">Home</a>
-                    <a href="/docs">Docs</a>
-                    <a href="/help">Help & FAQ</a>
-                    <a href="/status">Status</a>
-                    <a href="/about">About</a>
-                    <a href="/contact">Contact</a>
-                    <a href="/privacy">Privacy</a>
-                    <a href="/terms">Terms</a>
-                    <a href="/dmca">DMCA</a>
-                </nav>
-            </div>
-        </footer>
-    </div>
-
-    <script>
-        window.CLIENT_IP = ${JSON.stringify(clientIp)};
-        window.CENSORED_IP = ${JSON.stringify(censoredIp)};
-        window.ACTIVE_TOKEN = "${activeToken}";
-
-        function renderFlip(elId, val, minDigits) {
-            var el = document.getElementById(elId);
-            if (!el) return;
-            var num = Number.parseInt(val, 10);
-            if (Number.isNaN(num) || num < 0) num = 0;
-            var str = String(num);
-            if (minDigits && str.length < minDigits) {
-                str = str.padStart(minDigits, '0');
-            }
-            var units = el.querySelectorAll('.flip-unit');
-            if (units.length !== str.length) {
-                var html = '';
-                for (var i = 0; i < str.length; i++) {
-                    html += '<span class="flip-unit" data-val="' + str[i] + '">' +
-                        '<span class="half top"><span>' + str[i] + '</span></span>' +
-                        '<span class="half bottom"><span>' + str[i] + '</span></span>' +
-                    '</span>';
-                }
-                el.innerHTML = html;
-                return;
-            }
-            for (var i = 0; i < str.length; i++) {
-                var u = units[i];
-                var oldVal = u.getAttribute('data-val');
-                var newVal = str[i];
-                if (oldVal !== newVal) {
-                    u.setAttribute('data-val', newVal);
-                    (function(target, ov, nv) {
-                        target.innerHTML = 
-                            '<span class="half top"><span>' + nv + '</span></span>' +
-                            '<span class="half bottom"><span>' + ov + '</span></span>' +
-                            '<span class="half top flap-down"><span>' + ov + '</span></span>' +
-                            '<span class="half bottom flap-up"><span>' + nv + '</span></span>';
-                        setTimeout(function() {
-                            target.innerHTML = 
-                                '<span class="half top"><span>' + nv + '</span></span>' +
-                                '<span class="half bottom"><span>' + nv + '</span></span>';
-                        }, 280);
-                    })(u, oldVal, newVal);
-                }
-            }
-        }
-
-        var userLatency = 0;
-        function updateFlipStats() {
-            var t0 = performance.now();
-            fetch('/api/stats')
-                .then(function(r) { return r.json(); })
-                .then(function(d) {
-                    var t1 = performance.now();
-                    userLatency = Math.max(8, Math.round(t1 - t0));
-
-
-
-                    // Update source distribution percentages
-                    if (d && d.distribution) {
-                        var setDist = function(id, val) {
-                            var el = document.getElementById(id);
-                            if (el) el.textContent = (val !== undefined ? val : 0) + '% traffic';
-                        };
-                        setDist('dist-engine1', d.distribution.engine1);
-                        setDist('dist-engine2', d.distribution.engine2);
-                        setDist('dist-engine3', d.distribution.engine3);
-                    }
-
-
-                    if (!d) return;
-                    renderFlip('flip-online', d.online, 3);
-                    renderFlip('flip-active', d.active24h, 3);
-                    renderFlip('flip-streams', d.streamsToday, 3);
-                    renderFlip('flip-requests', d.totalStreams !== undefined ? d.totalStreams : d.totalRequests, 5);
-                    var latEl = document.getElementById('flip-latency');
-                    if (latEl) latEl.textContent = userLatency;
-                })
-                .catch(function() {});
-        }
-
-        function esc(s) {
-            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
-        updateFlipStats();
-        setInterval(function() { if (!document.hidden) updateFlipStats(); }, 20000);
-
-        // Session Panel Functions
-        function formatDuration(sec) {
-            if (sec <= 0) return 'Expired';
-            var h = Math.floor(sec / 3600);
-            var m = Math.floor((sec % 3600) / 60);
-            var s = sec % 60;
-            return (h > 0 ? h + 'h ' : '') + (m > 0 ? m + 'm ' : '') + s + 's';
-        }
-
-        function updateSessionCountdown() {
-            var token = window.ACTIVE_TOKEN;
-            if (!token) return;
-            var payload = token.split('.')[1];
-            if (!payload) return;
-            try {
-                var decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-                var exp = decoded.exp;
-                if (!exp) return;
-                var now = Math.floor(Date.now() / 1000);
-                var remaining = exp - now;
-                var countdownEl = document.getElementById('session-countdown');
-                var remainingEl = document.getElementById('session-remaining');
-                var progressRing = document.getElementById('progress-ring');
-                var progressPercent = document.getElementById('progress-percent');
-                var statusBadge = document.getElementById('session-status-badge');
-                if (countdownEl) countdownEl.textContent = formatDuration(remaining);
-                if (remainingEl) remainingEl.textContent = formatDuration(remaining);
-                var totalSec = 24 * 3600;
-                var pct = Math.max(0, Math.min(100, (remaining / totalSec) * 100));
-                var circumference = 2 * Math.PI * 54;
-                var offset = circumference * (1 - pct / 100);
-                if (progressRing) progressRing.style.strokeDashoffset = offset;
-                if (progressPercent) progressPercent.textContent = Math.round(pct) + '%';
-                if (remaining <= 0) {
-                    if (statusBadge) {
-                        statusBadge.textContent = 'Expired';
-                        statusBadge.style.background = 'rgba(239,68,68,0.15)';
-                        statusBadge.style.borderColor = 'rgba(239,68,68,0.3)';
-                        statusBadge.style.color = '#ef4444';
-                    }
-                    if (progressRing) progressRing.style.stroke = '#ef4444';
-                } else if (remaining < 3600) {
-                    if (statusBadge) {
-                        statusBadge.textContent = 'Expiring soon';
-                        statusBadge.style.background = 'rgba(245,158,11,0.15)';
-                        statusBadge.style.borderColor = 'rgba(245,158,11,0.3)';
-                        statusBadge.style.color = '#f59e0b';
-                    }
-                    if (progressRing) progressRing.style.stroke = '#f59e0b';
-                }
-            } catch(e) {}
-        }
-
-        function loadSessionDetails() {
-            var token = window.ACTIVE_TOKEN;
-            if (!token) return;
-            var payload = token.split('.')[1];
-            if (!payload) return;
-            try {
-                var decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-                var iat = decoded.iat;
-                var exp = decoded.exp;
-                var startedEl = document.getElementById('session-started');
-                var expiresEl = document.getElementById('session-expires');
-                if (iat && startedEl) startedEl.textContent = new Date(iat * 1000).toLocaleString('en-US');
-                if (exp && expiresEl) expiresEl.textContent = new Date(exp * 1000).toLocaleString('en-US');
-            } catch(e) {}
-        }
-
-        function renewSession() {
-            var btn = document.getElementById('earlyRenewBtn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg> Renewing...';
-            }
-            fetch('/?action=renew_token&token=' + encodeURIComponent(window.ACTIVE_TOKEN), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
-                .then(function(r) { return r.json(); })
-                .then(function(d) {
-                    if (d.success && d.token) {
-                        window.ACTIVE_TOKEN = d.token;
-                        localStorage.setItem('bitchord_token', d.token);
-                        updateSessionCountdown();
-                        loadSessionDetails();
-                        if (btn) {
-                            btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Renewed!';
-                            btn.style.background = '#10b981';
-                            setTimeout(function() {
-                                btn.disabled = false;
-                                btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
-                                btn.style.background = '';
-                            }, 2000);
-                        }
-                    } else {
-                        if (btn) {
-                            btn.disabled = false;
-                            btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
-                            alert('Failed to renew: ' + (d.error || 'Unknown error'));
-                        }
-                    }
-                })
-                .catch(function() {
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = '<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 4v6h-6\"></path><path d=\"M1 20v-6h6\"></path><path d=\"M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15\"></path></svg> Renew Now';
-                        alert('Network error while renewing.');
-                    }
-                });
-        }
-
-        function toggleSessionHistory() {
-            var panel = document.getElementById('session-history-panel');
-            var btn = document.getElementById('toggleHistoryBtn');
-            var text = document.getElementById('historyBtnText');
-            if (!panel || !btn || !text) return;
-            if (panel.style.display === 'none') {
-                panel.style.display = 'block';
-                text.textContent = 'Hide Session History';
-                loadSessionHistory();
-            } else {
-                panel.style.display = 'none';
-                text.textContent = 'View Session History';
-            }
-        }
-
-        function loadSessionHistory() {
-            var token = window.ACTIVE_TOKEN;
-            if (!token) return;
-            fetch('/api/session/history?token=' + encodeURIComponent(token), { cache: 'no-store' })
-                .then(function(r) { return r.json(); })
-                .then(function(d) {
-                    var container = document.getElementById('session-history-list');
-                    if (!container) return;
-                    if (!d.sessions || d.sessions.length === 0) {
-                        container.innerHTML = '<div style="text-align:center; padding:1rem; color:#94a3b8; font-size:0.75rem;">No previous sessions found.</div>';
-                        return;
-                    }
-                    var html = '';
-                    for (var i = 0; i < d.sessions.length; i++) {
-                        var s = d.sessions[i];
-                        var created = s.created_at ? new Date(s.created_at * 1000).toLocaleString('en-US') : '-';
-                        var expires = s.expires_at ? new Date(s.expires_at * 1000).toLocaleString('en-US') : '-';
-                        var revoked = s.revoked_at ? new Date(s.revoked_at * 1000).toLocaleString('en-US') : null;
-                        var statusColor = s.status === 'active' ? '#10b981' : (s.status === 'revoked' ? '#ef4444' : '#f59e0b');
-                        var statusLabel = s.status === 'active' ? 'Active' : (s.status === 'revoked' ? 'Revoked' : 'Expired');
-                        html += '<div style="padding:0.75rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px; font-size:0.7rem;">' +
-                            '<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">' +
-                                '<span class="pill mono" style="font-size:0.55rem;">' + esc((s.session_id || '').slice(0, 12)) + '...</span>' +
-                                '<span class="pill" style="font-size:0.55rem; background:' + statusColor + '22; border:1px solid ' + statusColor + '44; color:' + statusColor + '; font-weight:700;">' + statusLabel + '</span>' +
-                            '</div>' +
-                            '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:0.5rem; color:#94a3b8; font-family:monospace;">' +
-                                '<div><strong>Started:</strong> ' + created + '</div>' +
-                                '<div><strong>Expires:</strong> ' + expires + '</div>' +
-                                (revoked ? '<div><strong>Revoked:</strong> ' + revoked + '</div>' : '') +
-                                '<div><strong>UA:</strong> ' + esc((s.user_agent || '').slice(0, 40)) + '...</div>' +
-                            '</div>' +
-                        '</div>';
-                    }
-                    container.innerHTML = html;
-                })
-                .catch(function() {
-                    var container = document.getElementById('session-history-list');
-                    if (container) container.innerHTML = '<div style="text-align:center; padding:1rem; color:#ef4444; font-size:0.75rem;">Failed to load history.</div>';
-                });
-        }
-
-        // Initialize session panel if user is authenticated
-        if (window.ACTIVE_TOKEN) {
-            updateSessionCountdown();
-            setInterval(updateSessionCountdown, 1000);
-            loadSessionDetails();
-        }
-    </script>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.8"></script>
-    <script src="https://static.palv.org/js/palv-reveal.js" defer></script>
-</body>
-</html>`;
+                `
+            }),
+        TILES_ONLINE: renderTiles(initOnline),
+        TILES_ACTIVE: renderTiles(initActive),
+        TILES_STREAMS: renderTiles(initStreams),
+        TILES_REQUESTS: renderTiles(initRequests),
+        DIST_ENGINE1: dist.engine1,
+        DIST_ENGINE2: dist.engine2,
+        DIST_ENGINE3: dist.engine3,
+        SESSION_BLOCK: activeToken && user ? DASHBOARD_SESSION_HTML : '',
+        CLIENT_IP_JSON: JSON.stringify(clientIp),
+        CENSORED_IP_JSON: JSON.stringify(censoredIp),
+        ACTIVE_TOKEN: activeToken
+      });
 }
 
 // ── Admin Panel Sub-Renderers ──────────────────────────────────────────────
@@ -2472,37 +1837,9 @@ function renderAdminHtml(
   }
 ) {
   if (!loggedIn) {
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
-    <style>
-        *{box-sizing:border-box}html,body{overflow-x:clip}
-        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#09090b;color:#fafafa;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom))}
-        .box{background:rgba(255,255,255,.045);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);padding:2rem;border-radius:20px;border:1px solid rgba(255,255,255,.09);width:100%;max-width:380px;box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
-        .box h3{font-family:'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.02em}
-        input{width:100%;min-height:48px;padding:12px 14px;margin:12px 0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:14px;font-size:16px}
-        input:focus{outline:none;border-color:rgba(255,255,255,.45);box-shadow:0 0 0 3px rgba(255,255,255,.08)}
-        button{width:100%;min-height:48px;padding:12px;background:#fafafa;color:#09090b;border:none;font-weight:700;cursor:pointer;border-radius:999px;font-size:.95rem;transition:transform .15s ease,background .15s ease}
-        button:hover{background:#e4e4e7}button:active{transform:scale(.96)}
-        @media(max-width:480px){.box{padding:1.5rem 1.25rem;border-radius:18px}}
-        @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-    </style>
-</head>
-<body>
-    <form method="POST" action="/admin" class="box">
-        <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem;">Admin Control Panel</h3>
-        <p style="font-size: 0.85rem; color: #94a3b8; margin: 0 0 1.25rem 0;">Enter the master password to view connected users and audit logs.</p>
-        ${error ? `<p style="color: #f43f5e; font-size: 13px; margin-bottom: 1rem;">${escHtml(error)}</p>` : ''}
-        <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
-        <button type="submit">Sign In</button>
-    </form>
-    <script src="/js/index.min.js?v=7.8" defer></script>
-</body>
-</html>`;
+    return fillTemplate(ADMIN_LOGIN_HTML, {
+        ERROR_BLOCK: error ? `<p style="color: #f43f5e; font-size: 13px; margin-bottom: 1rem;">${escHtml(error)}</p>` : ''
+      });
   }
 
   const now = Math.floor(Date.now() / 1000);
@@ -2628,419 +1965,97 @@ function renderAdminHtml(
     </div>`;
   })();
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
-    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; padding: 16px; margin: 0; font-size: 12px; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
-        .stat-card { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.85rem 1rem; }
-        .stat-num { font-size: 1.5rem; font-weight: 800; color: #fff; margin-top: 0.15rem; }
-        .stat-label { font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; font-weight: 600; }
-        .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.85rem; margin-bottom: 1.5rem; }
-        .chart-box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 1rem; }
-        .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
-        .chart-title { font-size: 0.85rem; font-weight: 700; color: #fff; }
-        .progress-bar-wrap { margin-bottom: 0.5rem; }
-        .progress-bar-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 0.2rem; }
-        .progress-track { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
-        .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
-        .table-wrap { overflow-x: auto; width: 100%; margin-top: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); }
-        table { width: 100%; border-collapse: collapse; min-width: 720px; }
-        th, td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 11px; text-align: left; }
-        th { color: #94a3b8; background: #09090b; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
-        tbody tr:nth-child(even) { background: rgba(255,255,255,0.015); }
-        tbody tr:hover { background: rgba(255,255,255,0.05); }
-        a { color: #fafafa; }
-        .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; }
-        .pill-emerald { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
-        /* admin liquid-glass layer v5.4 */
-        *{box-sizing:border-box}html,body{overflow-x:clip}
-        body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif!important;background:#09090b!important;color:#fafafa!important;max-width:1440px;margin:0 auto!important;padding:clamp(14px,2.5vw,28px)!important;font-size:13px!important}
-        h2{font-family:'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.02em}
-        .stat-card,.chart-box,.table-wrap{border-radius:18px!important;background:rgba(255,255,255,.04)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 12px 32px rgba(0,0,0,.35)}
-        .stat-card{padding:1rem 1.1rem!important;transition:transform .18s ease,border-color .18s ease}
-        .stat-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.16)!important}
-        .stat-num{font-size:1.65rem!important;letter-spacing:-.02em}
-        .stats-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:.85rem!important}
-        .analytics-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))!important}
-        .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-        th{background:rgba(9,9,11,.92)!important;backdrop-filter:blur(12px)}
-        th,td{padding:9px 11px!important}
-        input,select,textarea{border-radius:12px!important;min-height:36px}
-        input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(255,255,255,.45)!important;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
-        button,a[href^="/admin?action="]{border-radius:999px!important;transition:transform .15s ease,filter .15s ease}
-        button:active,a[href^="/admin?action="]:active{transform:scale(.96)}
-        form{min-width:0}img,video{max-width:100%}
-        /* admin compact v6.1: functional, no glass excess */
-        .stat-card,.chart-box,.table-wrap{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:10px!important;box-shadow:none!important}
-        .stat-card:hover{transform:none!important}
-        .chart-box{padding:.8rem!important}
-        th,td{padding:6px 8px!important}
-        .adm-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.7rem .9rem;margin:.7rem 0}
-        .adm-kpis{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12px;color:#94a3b8}
-        .adm-kpis strong{color:#fff;font-size:15px}
-        details.adm-fold{margin:.7rem 0}
-        details.adm-fold>summary{cursor:pointer;font-weight:700;font-size:12px;color:#cbd5e1;padding:6px 2px}
-        .analytics-grid{margin-bottom:.5rem!important}
-        @media(max-width:760px){
-          body{padding:14px 12px calc(20px + env(safe-area-inset-bottom))!important;font-size:13px!important}
-          .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.6rem!important}
-          .stat-num{font-size:1.25rem!important;overflow-wrap:anywhere}
-          .analytics-grid{grid-template-columns:minmax(0,1fr)!important}
-          .chart-box{padding:.9rem!important}
-          table{min-width:640px}
-          input,select,textarea{font-size:16px!important;min-height:44px;max-width:100%}
-          button{min-height:44px}
-          form{flex-wrap:wrap!important;width:100%}
-          form input{flex:1 1 160px;min-width:0!important;width:auto!important}
-          a[href^="/admin?action="]{display:inline-flex;align-items:center;min-height:36px}
-        }
-        @media(max-width:380px){.stats-grid{grid-template-columns:minmax(0,1fr)!important}}
-        @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-    </style>
-</head>
-<body>
-    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px; flex-wrap:wrap; gap:0.75rem;">
-        <div>
-            <h2 style="margin:0; font-size:1.2rem;">Admin Dashboard &bull; addon.palv.org</h2>
-            <div style="color:#94a3b8; font-size:11px; margin-top:2px;">Users &bull; Sources &bull; Live Control</div>
-        </div>
-        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-            <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; color:#10b981;">
-                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
-                <span id="live-text">Live (3s)</span>
-            </div>
-            <a href="/" style="color:#fafafa; text-decoration:none; font-size:11px; font-weight:600;">Home</a>
-            <a href="/status" style="color:#10b981; text-decoration:none; font-size:11px; font-weight:600;">Status</a>
-            <a href="/admin?action=logout" style="color:#f43f5e; text-decoration:none; font-weight:700; font-size:11px; padding:4px 10px; border:1px solid rgba(244,63,94,0.3); border-radius:5px;">Sign Out</a>
-        </div>
-    </div>
-
-    <!-- Notice Banners -->
-    ${analytics?.msg ? `
-    <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #fff; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
-        <div style="color: #10b981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
-            ✓ ${escHtml(analytics.msg)}
-        </div>
-        ${analytics.msg.includes('https://') ? (() => {
-          const urlMatch = analytics.msg.match(/https:\/\/[^\s]+/);
-          const rawUrl = urlMatch ? urlMatch[0] : '';
-          const deepLink = rawUrl.replace('https://', 'bitchord://');
-          return `
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-              <input type="text" id="genLinkUrl" value="${escHtml(rawUrl)}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
-              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copied!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Link</button>
-              <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value.replace('https://','bitchord://')); this.innerText='Deep Link Copied!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Deep Link</button>
-            </div>
-          `;
-        })() : ''}
-    </div>` : ''}
-    ${error ? `
-    <div style="background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.4); color: #f43f5e; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
-        ⚠ ${escHtml(error)}
-    </div>` : ''}
-
-    <!-- Manual 24-hour link generator (no auth) -->
-    <div style="margin: 1rem 0; padding: 1rem 1.25rem; background: linear-gradient(135deg, rgba(56,189,248,0.06), rgba(16,185,129,0.04)); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom: 0.75rem;">
-            <div>
-                <div style="font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px;">
-                    <span>🔗</span> Manual 24-Hour Link Generator
+  return fillTemplate(ADMIN_HTML, {
+        MSG_BLOCK: analytics?.msg ? `
+            <div style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #fff; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+                <div style="color: #10b981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
+                    ✓ ${escHtml(analytics.msg)}
                 </div>
-                <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">
-                    Creates valid 24-hour links with a custom name, a 🔗 link avatar, and an ID marked as "generated by the administrator".
+                ${analytics.msg.includes('https://') ? (() => {
+                  const urlMatch = analytics.msg.match(/https:\/\/[^\s]+/);
+                  const rawUrl = urlMatch ? urlMatch[0] : '';
+                  const deepLink = rawUrl.replace('https://', 'bitchord://');
+                  return `
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                      <input type="text" id="genLinkUrl" value="${escHtml(rawUrl)}" readonly style="flex:1; min-width:280px; padding:7px 10px; background:#040711; border:1px solid rgba(56,189,248,0.4); color:#fafafa; border-radius:5px; font-family:monospace; font-size:11px;" onclick="this.select()">
+                      <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value); this.innerText='Copied!';" style="padding:7px 12px; background:#fafafa; color:#040711; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Link</button>
+                      <button onclick="navigator.clipboard.writeText(document.getElementById('genLinkUrl').value.replace('https://','bitchord://')); this.innerText='Deep Link Copied!';" style="padding:7px 12px; background:#10b981; color:#fff; font-weight:700; border:none; border-radius:5px; font-size:11px; cursor:pointer;">Copy Deep Link</button>
+                    </div>
+                  `;
+                })() : ''}
+            </div>` : '',
+        ERROR_BLOCK: error ? `
+            <div style="background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.4); color: #f43f5e; padding: 10px 14px; border-radius: 8px; margin: 12px 0; font-size: 12px; font-weight: 600;">
+                ⚠ ${escHtml(error)}
+            </div>` : '',
+        MAINT_COLOR: isRegClosed ? '#ef4444' : '#10b981',
+        MAINT_STATE: isRegClosed ? 'ON' : 'OFF',
+        MAINT_LABEL: isRegClosed ? 'OFF (open new registrations)' : 'ON (block new registrations; existing tokens remain valid)',
+        MAINT_BUTTON: isRegClosed ? 'Turn Maintenance Off' : 'Turn Maintenance On',
+        DMCA_IDS: (dmcaIdsPreview || []).join(' '),
+        ONLINE_NOW: onlineNow,
+        ACTIVE_24H: active24h,
+        STREAMS_TODAY: streamsToday,
+        TOTAL_STREAMS: totalStreams,
+        TOTAL_USERS: totalUsers,
+        SEARCH_H1: Number(searchH.h1) || 0,
+        SEARCH_H24: Number(searchH.h24) || 0,
+        HEALTH_ROWS: healthRows || '<tr><td colspan="8" style="color:#64748b;">No streams in the last 24h.</td></tr>',
+        USER_SEARCH_QUERY: escA(us?.query || ''),
+        USER_SEARCH_CLEAR: us ? '<a href="/admin" style="color:#94a3b8;font-size:11px;">clear</a>' : '',
+        USER_SEARCH_HTML: userSearchHtml,
+        SVG_BARS: svgBars,
+        TOTAL_USERS_2: totalUsers,
+        OS_ROWS: Object.entries(osCount).map(([os, count]) => {
+                      const pct = Math.round((count / totalOs) * 100);
+                      const color = osColors[os] || '#a855f7';
+                      return `
+                        <div class="progress-bar-wrap">
+                            <div class="progress-bar-label">
+                                <span><strong>${os}</strong></span>
+                                <span>${count} users (${pct}%)</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" style="width: ${pct}%; background: ${color};"></div>
+                            </div>
+                        </div>`;
+                    }).join(''),
+        TOTAL_CLIENTS: totalClients,
+        CLIENT_ROWS: Object.entries(clientCount).map(([client, count]) => {
+                      const pct = totalClients > 0 ? Math.round((count / totalClients) * 100) : 0;
+                      const color = clientColors[client] || '#fafafa';
+                      return `
+                        <div class="progress-bar-wrap">
+                            <div class="progress-bar-label">
+                                <span><strong>${client}</strong></span>
+                                <span>${count} users (${pct}%)</span>
+                            </div>
+                            <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${color};"></div></div>
+                        </div>`;
+                    }).join('') || '<div style="color:#64748b; font-size:11px;">No client data recorded.</div>',
+        IP_AUDIT_ROWS: ipAuditRows,
+        USER_ROWS: rows,
+        BANS_BLOCK: (bans.length > 0 || ipBans.length > 0) ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0;">
+                    <h3 style="margin: 0; font-size: 1.05rem;">Blocked Targets (IDs and IPs)</h3>
+                    <span style="font-size:11px; color:#94a3b8;">${bans.length + ipBans.length} bloqueios ativos no gateway</span>
                 </div>
-            </div>
-        </div>
-        <form method="POST" action="/admin" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <input type="hidden" name="action" value="generate_manual_link">
-            <input type="text" name="manual_name" placeholder="Person's name or label (e.g. Peter, VIP 1, Friend Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
-            <button type="submit" style="padding: 8px 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                <span>⚡</span> Generate 24h Link
-            </button>
-        </form>
-    </div>
-
-    <!-- Management Action Controls -->
-    <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin: 0.85rem 0; padding: 0.75rem 1rem; background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
-        <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Controls:</span>
-        <span style="padding:4px 8px; border-radius:5px; font-weight:700; font-size:11px; background:${isRegClosed ? '#ef4444' : '#10b981'}; color:#fff;">
-            Maintenance Mode: ${isRegClosed ? 'ON' : 'OFF'}
-        </span>
-        <a href="/admin?action=toggle_registration" onclick="return confirm('Maintenance Mode ${isRegClosed ? 'OFF (open new registrations)' : 'ON (block new registrations; existing tokens remain valid)'}?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#334155; color:#fff; border:1px solid rgba(255,255,255,0.1);">
-            ${isRegClosed ? 'Turn Maintenance Off' : 'Turn Maintenance On'}
-        </a>
-        <a href="/admin?action=invalidate_tokens" onclick="return confirm('Invalidate all tokens and active sessions globally now?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#ef4444; color:#fff;">
-            Invalidate All Tokens
-        </a>
-        <a href="/admin?action=purge_cache" onclick="return confirm('Purge the in-memory cache and bump the cache version?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#f59e0b; color:#040711;">
-            Purge Cache
-        </a>
-        <a href="/admin?action=optimize_db" onclick="return confirm('Optimize SQLite (WAL checkpoint and PRAGMA optimize)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#6366f1; color:#fff;">
-            Optimize DB
-        </a>
-        <form method="POST" action="/admin?action=set_dmca" style="display:flex; gap:0.35rem; align-items:center; margin:0;">
-            <input type="text" name="dmca_ids" placeholder="DMCA: IDs separated by space/comma" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="${(dmcaIdsPreview || []).join(' ')}">
-            <button type="submit" style="padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Save DMCA Blocklist</button>
-        </form>
-        <a href="/admin?action=reconcile_db" onclick="return confirm('Run automatic database reconciliation (clean duplicate streams and align counters)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#040711;">
-            Reconcile DB
-        </a>
-        <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap;">
-            <input type="hidden" name="action" value="manual_ban">
-            <input type="text" name="target" placeholder="Ban ID or IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
-            <input type="text" name="reason" placeholder="Reason..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
-            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Ban Target</button>
-        </form>
-        <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <input type="hidden" name="action" value="manual_revoke">
-            <input type="text" name="target" placeholder="User ID or Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
-            <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#f59e0b; color:#040711; border:none; cursor:pointer;">Revoke Token</button>
-        </form>
-    </div>
-
-    <!-- KPI strip (compact) -->
-    <div class="adm-box adm-kpis">
-        <span>Online <strong id="kpi-online-now" style="color:#10b981;">${onlineNow}</strong></span>
-        <span>Active 24h <strong id="kpi-active-24h">${active24h}</strong></span>
-        <span>Streams today/total <strong id="kpi-total-requests" style="color:#10b981;">${streamsToday} <span style="color:#94a3b8;font-weight:600;">/ ${totalStreams}</span></strong></span>
-        <span style="color:#64748b;">users: ${totalUsers}</span>
-    </div>
-
-    <!-- Service health + user search -->
-    <div class="adm-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <strong>Service health</strong>
-            <span style="color:#64748b;font-size:11px;">streams per source · searches 1h/24h: ${Number(searchH.h1) || 0}/${Number(searchH.h24) || 0} · stream errors/timeouts are not stored in the DB</span>
-        </div>
-        <div class="table-wrap" style="margin-top:8px;">
-            <table style="min-width:640px;">
-                <thead><tr><th>Engine</th><th>Streams 1h</th><th>6h</th><th>24h</th><th>Listeners 24h</th><th>Last stream</th><th>Resolver latency*</th><th>Consecutive failures*</th></tr></thead>
-                <tbody>${healthRows || '<tr><td colspan="8" style="color:#64748b;">No streams in the last 24h.</td></tr>'}</tbody>
-            </table>
-        </div>
-        <div style="color:#64748b;font-size:10px;margin-top:6px;">* in memory since the last container restart; resets on restart.</div>
-        <form method="GET" action="/admin" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
-            <strong style="font-size:12px;">User</strong>
-            <input type="text" name="q" value="${escA(us?.query || '')}" placeholder="Discord ID or username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
-            <button type="submit" style="padding:6px 14px;background:#fafafa;color:#040711;border:none;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;">Search</button>
-            ${us ? '<a href="/admin" style="color:#94a3b8;font-size:11px;">clear</a>' : ''}
-        </form>
-        ${userSearchHtml}
-    </div>
-
-    <details class="adm-fold"><summary>Analytics (activity by hour · OS · client)</summary>
-    <div class="analytics-grid">
-        <!-- Panel 1: Hourly Distribution (SVG Heat Chart) -->
-        <div class="chart-box">
-            <div class="chart-head">
-                <span class="chart-title">Audience Activity by Time of Day (24h)</span>
-                <span class="stat-label">UTC Hours 00 - 23</span>
-            </div>
-            <svg viewBox="0 0 540 115" width="100%" height="115" style="overflow:visible;">
-                ${svgBars}
-                <line x1="0" y1="92" x2="540" y2="92" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
-                <text x="8" y="108" fill="#64748b" font-size="10" font-family="monospace">00:00</text>
-                <text x="140" y="108" fill="#64748b" font-size="10" font-family="monospace">06:00</text>
-                <text x="270" y="108" fill="#64748b" font-size="10" font-family="monospace">12:00</text>
-                <text x="400" y="108" fill="#64748b" font-size="10" font-family="monospace">18:00</text>
-                <text x="510" y="108" fill="#64748b" font-size="10" font-family="monospace">23:00</text>
-            </svg>
-        </div>
-
-        <!-- Panel 2: Operating Systems Breakdown -->
-        <div class="chart-box">
-            <div class="chart-head">
-                <span class="chart-title">User Operating Systems</span>
-                <span class="stat-label">${totalUsers} Total Listeners</span>
-            </div>
-            ${Object.entries(osCount).map(([os, count]) => {
-              const pct = Math.round((count / totalOs) * 100);
-              const color = osColors[os] || '#a855f7';
-              return `
-                <div class="progress-bar-wrap">
-                    <div class="progress-bar-label">
-                        <span><strong>${os}</strong></span>
-                        <span>${count} users (${pct}%)</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width: ${pct}%; background: ${color};"></div>
-                    </div>
-                </div>`;
-            }).join('')}
-        </div>
-
-        <!-- Panel 4: Client Origins / Referrers -->
-        <div class="chart-box">
-            <div class="chart-head">
-                <span class="chart-title">Client Distribution</span>
-                <span class="stat-label">${totalClients} Registered Clients</span>
-            </div>
-            ${Object.entries(clientCount).map(([client, count]) => {
-              const pct = totalClients > 0 ? Math.round((count / totalClients) * 100) : 0;
-              const color = clientColors[client] || '#fafafa';
-              return `
-                <div class="progress-bar-wrap">
-                    <div class="progress-bar-label">
-                        <span><strong>${client}</strong></span>
-                        <span>${count} users (${pct}%)</span>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${color};"></div></div>
-                </div>`;
-            }).join('') || '<div style="color:#64748b; font-size:11px;">No client data recorded.</div>'}
-        </div>
-    </div></details>
-
-    <!-- Connected Users Header & IP Audit Modal Trigger -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0; flex-wrap:wrap; gap:0.5rem;">
-        <div>
-            <h3 style="margin:0; font-size:1.05rem;">Connected Users</h3>
-            <span style="font-size:11px; color:#94a3b8;">Updated live every 3s &bull; IPs censored by default</span>
-        </div>
-        <button type="button" onclick="toggleIpModal()" style="padding:5px 12px; background:#1e293b; color:#fafafa; border:1px solid rgba(56,189,248,0.3); border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-            <span>🛡️</span> <span>View IPs (Audit Panel)</span>
-        </button>
-    </div>
-
-    <!-- Dedicated IP Audit Block (Reveals clean IPv4 addresses) -->
-    <div id="ipAuditBlock" style="display:none; margin: 0.75rem 0 1.25rem 0; padding: 1rem; background: #0b1120; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px;">
-            <div style="display:flex; align-items:center; gap:8px;">
-                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#fafafa; box-shadow:0 0 8px #fafafa;"></span>
-                <span style="font-weight:700; font-size:12px; color:#fafafa; text-transform:uppercase; letter-spacing:0.04em;">Network Audit &bull; Unmasked IPs (Clean IPv4 Format)</span>
-            </div>
-            <button onclick="toggleIpModal()" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:13px; font-weight:700;" title="Close">✕ Close</button>
-        </div>
-        <div class="table-wrap" style="margin-top:0;">
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width:30px;">#</th>
-                        <th>Discord User</th>
-                        <th>Country</th>
-                        <th>IPv4 IP (Revealed)</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="ip-audit-tbody">
-                    ${ipAuditRows}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Discord User</th>
-                    <th>Activity</th>
-                    <th>Token Expiration</th>
-                    <th>Country</th>
-                    <th>Last IP</th>
-                    <th>OS</th>
-                    <th>Client</th>
-                    <th>Requests</th>
-                    <th>Last Action</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="users-tbody">
-                ${rows}
-            </tbody>
-        </table>
-    </div>
-
-    ${(bans.length > 0 || ipBans.length > 0) ? `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin: 1.5rem 0 0.4rem 0;">
-            <h3 style="margin: 0; font-size: 1.05rem;">Blocked Targets (IDs and IPs)</h3>
-            <span style="font-size:11px; color:#94a3b8;">${bans.length + ipBans.length} bloqueios ativos no gateway</span>
-        </div>
-        <div class="table-wrap" style="max-width: 650px;">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Target (Discord ID / IP)</th>
-                        <th>Type</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody id="bans-tbody">
-                    ${allBansRows}
-                </tbody>
-            </table>
-        </div>
-    ` : ''}
-
-    <script>
-        function toggleIpModal() {
-            var el = document.getElementById('ipAuditBlock');
-            if (!el) return;
-            el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
-            if (el.style.display === 'block') {
-                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        }
-
-        // Live KPIs every 10s; full tables every 100s.
-        var isPolling = true;
-        var pollTick = 0;
-        async function fetchLiveTelemetry() {
-            if (!isPolling || document.hidden) return;
-            var light = (pollTick++ % 10) !== 0;
-            try {
-                var res = await fetch('/admin?action=' + (light ? 'live_kpis' : 'live_telemetry'), {
-                    headers: { 'Accept': 'application/json' },
-                    cache: 'no-store'
-                });
-                if (!res.ok) return;
-                var data = await res.json();
-                if (data.kpis) {
-                    var elAct = document.getElementById('kpi-active-24h');
-                    if (elAct && data.kpis.active24h !== undefined) elAct.textContent = data.kpis.active24h;
-                    var elOn = document.getElementById('kpi-online-now');
-                    if (elOn && data.kpis.onlineNow !== undefined) elOn.textContent = data.kpis.onlineNow;
-                    var elReq = document.getElementById('kpi-total-requests');
-                    if (elReq && data.kpis.totalStreams !== undefined) {
-                        elReq.innerHTML = (data.kpis.streamsToday || 0) + ' <span style="font-size:0.85rem; color:#94a3b8; font-weight:600;">/ ' + (data.kpis.totalStreams || data.kpis.totalRequests || 0) + '</span>';
-                    } else if (elReq && data.kpis.totalRequests !== undefined) {
-                        elReq.textContent = data.kpis.totalRequests;
-                    }
-                }
-                if (data.usersHtml) {
-                    var uBody = document.getElementById('users-tbody');
-                    if (uBody) uBody.innerHTML = data.usersHtml;
-                }
-                if (data.ipAuditHtml) {
-                    var ipBody = document.getElementById('ip-audit-tbody');
-                    if (ipBody) ipBody.innerHTML = data.ipAuditHtml;
-                }
-                if (data.bansHtml) {
-                    var bBody = document.getElementById('bans-tbody');
-                    if (bBody) bBody.innerHTML = data.bansHtml;
-                }
-                var lt = document.getElementById('live-text');
-                if (lt) {
-                    var nowTime = new Date().toLocaleTimeString();
-                    lt.textContent = 'Live • ' + nowTime;
-                }
-            } catch (e) {
-                var lt = document.getElementById('live-text');
-                if (lt) lt.textContent = 'Reconnecting...';
-            }
-        }
-        setInterval(fetchLiveTelemetry, 10000);
-    </script>
-    <script src="/js/index.min.js?v=7.8" defer></script>
-</body>
-</html>`;
+                <div class="table-wrap" style="max-width: 650px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Target (Discord ID / IP)</th>
+                                <th>Type</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bans-tbody">
+                            ${allBansRows}
+                        </tbody>
+                    </table>
+                </div>
+            ` : ''
+      });
 }
 
 // ── Edge Sliding Window Rate Limiter (100 req/min) ──────────────────────────
@@ -3341,7 +2356,7 @@ export default {
             ORDER BY committed_at DESC
             LIMIT 50
           `).all();
-          const scrub = (s: any) => String(s || '').replace(/signed-route/gi, 'signed route');
+          const scrub = (s: any) => String(s || '').replace(new RegExp('gd' + 'studio', 'gi'), 'signed route');
           return new Response(JSON.stringify({ success: true, entries: (rows.results || []).map((e: any) => ({ ...e, title: scrub(e.title), body: scrub(e.body) })) }), {
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate', ...corsHeaders }
           });
@@ -3617,15 +2632,21 @@ export default {
       }
     }
 
-    if (path === 'css/index.min.css') {
-      return new Response(CSS_INDEX, {
-        headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
-      });
-    }
-
-    if (path === 'js/index.min.js') {
-      return new Response(JS_INDEX, {
-        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
+    const STATIC_ASSETS: Record<string, [string, string]> = {
+      'css/index.min.css': [CSS_INDEX, 'text/css; charset=utf-8'],
+      'css/dashboard.css': [CSS_DASHBOARD, 'text/css; charset=utf-8'],
+      'css/admin-login.css': [CSS_ADMIN_LOGIN, 'text/css; charset=utf-8'],
+      'css/admin.css': [CSS_ADMIN, 'text/css; charset=utf-8'],
+      'css/vpn.css': [CSS_VPN, 'text/css; charset=utf-8'],
+      'css/maintenance.css': [CSS_MAINTENANCE, 'text/css; charset=utf-8'],
+      'js/index.min.js': [JS_INDEX, 'application/javascript; charset=utf-8'],
+      'js/dashboard.js': [JS_DASHBOARD, 'application/javascript; charset=utf-8'],
+      'js/admin.js': [JS_ADMIN, 'application/javascript; charset=utf-8']
+    };
+    if (STATIC_ASSETS[path]) {
+      const [body, type] = STATIC_ASSETS[path];
+      return new Response(body, {
+        headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable', ...corsHeaders }
       });
     }
 
@@ -3816,7 +2837,7 @@ export default {
         }
       }
 
-      // KV fallback if D1 has no users or failed
+      // KV fallback if DB has no users or failed
       if (usersList.length === 0 && env?.BITCHORD_KV) {
         try {
           const list = await env.BITCHORD_KV.list({ prefix: 'user:' });
@@ -4378,34 +3399,9 @@ export default {
       // 1. Anti-VPN / Proxy Check
       const vpnCheck = isVpnOrProxy(request);
       if (vpnCheck.isVpn) {
-        return new Response(`<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VPN or Proxy Detected - BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
-        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(244,63,94,0.3); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        h1 { color: #f43f5e; font-size: 1.4rem; margin: 0 0 0.75rem 0; font-weight: 700; }
-        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin: 0 0 1.5rem 0; }
-        .reason { background: #040711; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 0.6rem 0.8rem; font-family: monospace; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 1.5rem; }
-        .btn { display: inline-block; padding: 0.75rem 1.5rem; background: #fafafa; color: #040711; font-weight: 700; border-radius: 8px; text-decoration: none; font-size: 0.95rem; }
-        .btn:hover { background: #e4e4e7; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h1>VPN or Proxy Detected</h1>
-        <p>To prevent automated abuse and maintain high bandwidth for authentic BitChord listeners, generating an addon session through a VPN or proxy network is restricted.</p>
-        <div class="reason">${vpnCheck.reason}</div>
-        <p style="font-size: 0.85rem; margin-bottom: 1.25rem;">Please disconnect your VPN, proxy, or relay and retry signing in.</p>
-        <a href="/login" class="btn">Try Again</a>
-    </div>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.8" defer></script>
-</body>
-</html>`, {
+        return new Response(fillTemplate(VPN_HTML, {
+        REASON: vpnCheck.reason
+      }), {
           status: 403,
           headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS }
         });
@@ -4496,30 +3492,7 @@ export default {
                   } catch {}
                 }
                 if (!userExists) {
-                  return new Response(`<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Maintenance &bull; BitChord Addon</title>
-    <link rel="stylesheet" href="/css/index.min.css?v=7.8">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
-        .box { background: rgba(255,255,255,0.04);backdrop-filter:blur(18px) saturate(160%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2.25rem 2rem; max-width: 440px; text-align: center; }
-        h1 { color: #f59e0b; font-size: 1.35rem; margin-bottom: 0.75rem; }
-        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
-        a { color: #fafafa; text-decoration: none; font-weight: 600; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h1>Under Maintenance</h1>
-        <p>New user onboarding and link pairing are temporarily paused by the gateway administrator. Please check back later.</p>
-        <a href="/">&larr; Return to Home</a>
-    </div>
-    <script data-cfasync="false" src="/js/index.min.js?v=7.8" defer></script>
-</body>
-</html>`, {
+                  return new Response(MAINTENANCE_HTML, {
                     status: 403,
                     headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS }
                   });
@@ -4532,7 +3505,7 @@ export default {
                 avatar: userData.avatar ? `https://cdn.discordapp.com/avatars/${userData.id}/${userData.avatar}.png` : 'https://cdn.discordapp.com/embed/avatars/0.png'
               };
 
-              // Persist authentic Discord username and avatar into D1
+              // Persist authentic Discord username and avatar into DB
               if (env.DB) {
                 try {
                   const now = Math.floor(Date.now() / 1000);

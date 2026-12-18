@@ -44,7 +44,7 @@ check('ssrf parses IPv6 to bytes (mapped forms covered)', src.includes('function
 check('ssrf validates redirect hops', src.includes('fetchPublicUrl') && src.includes("redirect: 'manual'"));
 check('admin password constant-time + non-empty', src.includes('passwordMatches') && !src.includes('pass === adminPass'));
 check('csp header present', src.includes('Content-Security-Policy') && src.includes("frame-ancestors 'none'"));
-check('dashboard username escaped', src.includes('${escHtml(user.username)}'));
+check('dashboard username escaped', src.includes('USERNAME: escHtml(user.username)'));
 check('adapter uses getSetCookie array', serverSrc.includes('getSetCookie()') && serverSrc.includes("res.setHeader('Set-Cookie', setCookies)"));
 {
   const h = new Headers();

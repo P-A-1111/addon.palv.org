@@ -1,0 +1,55 @@
+        <section class="card" id="session-panel" style="border: 1px solid rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.03);">
+            <div class="card-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+                    Active Session - 24h
+                </div>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <span class="pill pill-emerald mono" id="session-countdown">Loading...</span>
+                    <button class="btn-secondary" id="earlyRenewBtn" style="font-size:0.75rem; padding:0.35rem 0.7rem;" onclick="renewSession()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                        Renew Now
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Progress Ring -->
+            <div style="display:flex; align-items:center; justify-content:center; gap:2rem; margin:1.5rem 0; flex-wrap:wrap;">
+                <div class="progress-ring-container" style="position:relative; width:120px; height:120px;">
+                    <svg width="120" height="120" style="transform:rotate(-90deg);">
+                        <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+                        <circle id="progress-ring" cx="60" cy="60" r="54" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="339" style="transition:stroke-dashoffset 1s ease, stroke 0.3s;"/>
+                    </svg>
+                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center;">
+                        <div id="progress-percent" style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'JetBrains Mono', monospace;">100%</div>
+                        <div style="font-size:0.65rem; color:#94a3b8; text-transform:uppercase; letter-spacing:0.05em;">Session</div>
+                    </div>
+                </div>
+                
+                <div style="text-align:left; min-width:200px;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                        <span class="pill" id="session-status-badge" style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; font-weight:700;">Active</span>
+                    </div>
+                    <div style="font-size:0.8rem; color:#94a3b8; line-height:1.8;">
+                        <div><strong>Started:</strong> <span id="session-started">-</span></div>
+                        <div><strong>Expires:</strong> <span id="session-expires">-</span></div>
+                        <div><strong>Time remaining:</strong> <span id="session-remaining">-</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Session History Toggle -->
+            <div style="margin-top:1rem;">
+                <button class="btn-secondary" id="toggleHistoryBtn" onclick="toggleSessionHistory()" style="width:100%; justify-content:center;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path></svg>
+                    <span id="historyBtnText">View Session History</span>
+                </button>
+            </div>
+            
+            <!-- Session History Panel (Hidden by default) -->
+            <div id="session-history-panel" style="display:none; margin-top:1rem; max-height:300px; overflow-y:auto;">
+                <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.5rem; text-align:center;">Last 50 sessions</div>
+                <div id="session-history-list" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+            </div>
+        </section>
+        
