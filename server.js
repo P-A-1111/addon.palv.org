@@ -147,7 +147,7 @@ globalThis.caches = {
 };
 setInterval(() => pruneMemoryCache(), 60_000).unref();
 
-const { createSqliteD1, createKvAdapter } = require('./src/sqlite_d1_adapter.js');
+const { createSqliteDb, createKvAdapter } = require('./src/sqlite_adapter.js');
 const workerModule = require('./dist/worker_bundle.js');
 const { trackResponse } = require('./tracking.js');
 const worker = workerModule.default || workerModule;
@@ -160,7 +160,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'db', 'addon.db');
 const dbDir = path.dirname(DB_PATH);
 if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
 
-const db = createSqliteD1(DB_PATH);
+const db = createSqliteDb(DB_PATH);
 // Fresh installs get their tables from schema.sql (CREATE IF NOT EXISTS
 // only; existing production databases are untouched).
 try {
