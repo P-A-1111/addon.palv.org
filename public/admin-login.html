@@ -12,7 +12,8 @@
         <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem;">Admin Control Panel</h3>
         <p style="font-size: 0.85rem; color: #94a3b8; margin: 0 0 1.25rem 0;">Enter the master password to view connected users and audit logs.</p>
         {{ERROR_BLOCK}}
-        <input type="password" name="admin_pass" placeholder="Master Password..." required autofocus>
+        <label for="admin-pass" style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.25rem;">Master password</label>
+        <input type="password" id="admin-pass" name="admin_pass" placeholder="Master Password..." autocomplete="current-password" required>
         <button type="submit">Sign In</button>
     </form>
     <script src="/js/index.min.js?v=7.8" defer></script>

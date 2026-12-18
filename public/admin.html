@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard &bull; BitChord Addon Gateway</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" integrity="sha384-aQuvIWWIbpu/mSqULLDiUveyYiPoJzPKAWjUmGJ+Elm+N/LJhzfZqsutsfw870JS" crossorigin="anonymous">
     <link rel="stylesheet" href="/css/index.min.css?v=7.8">
     <link rel="stylesheet" href="/css/admin.css?v=1">
 </head>
@@ -43,7 +43,7 @@
         </div>
         <form method="POST" action="/admin" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <input type="hidden" name="action" value="generate_manual_link">
-            <input type="text" name="manual_name" placeholder="Person's name or label (e.g. Peter, VIP 1, Friend Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
+            <input type="text" name="manual_name" aria-label="Person name or label" placeholder="Person's name or label (e.g. Peter, VIP 1, Friend Lucas)..." required style="flex: 1; min-width: 240px; padding: 8px 12px; background: #040711; border: 1px solid rgba(255,255,255,0.18); color: #fff; border-radius: 6px; font-size: 12px;">
             <button type="submit" style="padding: 8px 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                 <span>⚡</span> Generate 24h Link
             </button>
@@ -69,7 +69,7 @@
             Optimize DB
         </a>
         <form method="POST" action="/admin?action=set_dmca" style="display:flex; gap:0.35rem; align-items:center; margin:0;">
-            <input type="text" name="dmca_ids" placeholder="DMCA: IDs separated by space/comma" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="{{DMCA_IDS}}">
+            <input type="text" name="dmca_ids" aria-label="DMCA IDs separated by space or comma" placeholder="DMCA: IDs separated by space/comma" style="background:#040711; border:1px solid rgba(255,255,255,0.15); color:#f8fafc; padding:4px 8px; border-radius:5px; font-size:11px; width:230px;" value="{{DMCA_IDS}}">
             <button type="submit" style="padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Save DMCA Blocklist</button>
         </form>
         <a href="/admin?action=reconcile_db" onclick="return confirm('Run automatic database reconciliation (clean duplicate streams and align counters)?')" style="padding:4px 10px; border-radius:5px; text-decoration:none; font-size:11px; font-weight:700; background:#10b981; color:#040711;">
@@ -77,13 +77,13 @@
         </a>
         <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap;">
             <input type="hidden" name="action" value="manual_ban">
-            <input type="text" name="target" placeholder="Ban ID or IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
-            <input type="text" name="reason" placeholder="Reason..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
+            <input type="text" name="target" aria-label="Target ID or IP" placeholder="Ban ID or IP..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:135px;">
+            <input type="text" name="reason" aria-label="Reason" placeholder="Reason..." style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:110px;">
             <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#ef4444; color:#fff; border:none; cursor:pointer;">Ban Target</button>
         </form>
         <form method="POST" action="/admin" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <input type="hidden" name="action" value="manual_revoke">
-            <input type="text" name="target" placeholder="User ID or Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
+            <input type="text" name="target" aria-label="Target ID or IP" placeholder="User ID or Token..." required style="padding:5px 8px; font-size:11px; background:#040711; border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:4px; width:145px;">
             <button type="submit" style="padding:5px 10px; border-radius:4px; font-size:11px; font-weight:700; background:#f59e0b; color:#040711; border:none; cursor:pointer;">Revoke Token</button>
         </form>
     </div>
@@ -111,7 +111,7 @@
         <div style="color:#64748b;font-size:10px;margin-top:6px;">* in memory since the last container restart; resets on restart.</div>
         <form method="GET" action="/admin" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
             <strong style="font-size:12px;">User</strong>
-            <input type="text" name="q" value="{{USER_SEARCH_QUERY}}" placeholder="Discord ID or username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
+            <input type="text" name="q" aria-label="Discord ID or username" value="{{USER_SEARCH_QUERY}}" placeholder="Discord ID or username..." style="flex:1;min-width:200px;padding:6px 10px;background:#040711;border:1px solid rgba(255,255,255,0.15);color:#fff;border-radius:6px;font-size:12px;">
             <button type="submit" style="padding:6px 14px;background:#fafafa;color:#040711;border:none;font-weight:700;font-size:12px;border-radius:6px;cursor:pointer;">Search</button>
             {{USER_SEARCH_CLEAR}}
         </form>

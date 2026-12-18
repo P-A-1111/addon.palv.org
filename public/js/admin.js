@@ -1,3 +1,26 @@
+// Server rows arrive as HTML with user data already escaped server-side.
+// Parse and strip anything executable before inserting, so a compromised
+// or buggy payload cannot inject script into the admin page.
+function setSanitizedRows(tbody, html) {
+    var doc = new DOMParser().parseFromString(
+        '<table><tbody>' + String(html || '') + '</tbody></table>', 'text/html');
+    doc.querySelectorAll('script, iframe, object, embed, link, meta, base, form')
+        .forEach(function (node) { node.remove(); });
+    doc.querySelectorAll('*').forEach(function (node) {
+        Array.from(node.attributes).forEach(function (attr) {
+            var name = attr.name.toLowerCase();
+            var value = attr.value.trim().toLowerCase();
+            if (name.startsWith('on') ||
+                ((name === 'href' || name === 'src' || name === 'xlink:href') &&
+                 (value.startsWith('javascript:') || value.startsWith('data:text/html')))) {
+                node.removeAttribute(attr.name);
+            }
+        });
+    });
+    var rows = doc.querySelector('tbody');
+    tbody.replaceChildren(...(rows ? Array.from(rows.childNodes) : []));
+}
+
 function toggleIpModal() {
     var el = document.getElementById('ipAuditBlock');
     if (!el) return;
@@ -27,22 +50,25 @@ async function fetchLiveTelemetry() {
             if (elOn && data.kpis.onlineNow !== undefined) elOn.textContent = data.kpis.onlineNow;
             var elReq = document.getElementById('kpi-total-requests');
             if (elReq && data.kpis.totalStreams !== undefined) {
-                elReq.innerHTML = (data.kpis.streamsToday || 0) + ' <span style="font-size:0.85rem; color:#94a3b8; font-weight:600;">/ ' + (data.kpis.totalStreams || data.kpis.totalRequests || 0) + '</span>';
+                var total = document.createElement('span');
+                total.style.cssText = 'font-size:0.85rem; color:#94a3b8; font-weight:600;';
+                total.textContent = '/ ' + (data.kpis.totalStreams || data.kpis.totalRequests || 0);
+                elReq.replaceChildren(document.createTextNode((data.kpis.streamsToday || 0) + ' '), total);
             } else if (elReq && data.kpis.totalRequests !== undefined) {
                 elReq.textContent = data.kpis.totalRequests;
             }
         }
         if (data.usersHtml) {
             var uBody = document.getElementById('users-tbody');
-            if (uBody) uBody.innerHTML = data.usersHtml;
+            if (uBody) setSanitizedRows(uBody, data.usersHtml);
         }
         if (data.ipAuditHtml) {
             var ipBody = document.getElementById('ip-audit-tbody');
-            if (ipBody) ipBody.innerHTML = data.ipAuditHtml;
+            if (ipBody) setSanitizedRows(ipBody, data.ipAuditHtml);
         }
         if (data.bansHtml) {
             var bBody = document.getElementById('bans-tbody');
-            if (bBody) bBody.innerHTML = data.bansHtml;
+            if (bBody) setSanitizedRows(bBody, data.bansHtml);
         }
         var lt = document.getElementById('live-text');
         if (lt) {
